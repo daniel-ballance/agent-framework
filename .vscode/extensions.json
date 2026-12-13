@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "astral-sh.ty",
+    "oxc.oxc-vscode",
+    "rvben.rumdl",
+    "tamasfe.even-better-toml"
+  ]
+}

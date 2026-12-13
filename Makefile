@@ -1,0 +1,51 @@
+SHELL := /usr/bin/env bash
+.DEFAULT_GOAL := help
+
+UV ?= uv
+PNPM ?= pnpm
+HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hypragent)
+PYTEST_ARGS ?=
+COMMIT_BASE ?=
+
+.PHONY: help sync api web hooks fmt test check gate-full check-commits
+
+##@ General
+help: ## Show available targets
+	@awk 'BEGIN {FS = ":.*##"; printf "\n\033[1magent-core Makefile\033[0m\n"} \
+		/^##@/ { printf "\n\033[1;36m%s\033[0m\n", substr($$0, 5) } \
+		/^[a-zA-Z0-9_-]+:.*##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } \
+		END { printf "\n" }' $(MAKEFILE_LIST)
+
+##@ Setup
+sync: ## Sync dependencies
+	$(UV) sync
+	$(PNPM) --dir agent-web install
+
+api: ## Run the loopback API with reload
+	$(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888 --reload --reload-dir src
+
+web: ## Run the local development UI
+	$(PNPM) --dir agent-web run dev --port 8888 --strictPort
+
+hooks: ## Sync and activate managed git hooks (.githooks/)
+	$(HYPRAGENT) hooks sync
+
+##@ Verify & Format
+fmt: ## Auto-format source and Markdown files
+	$(UV) run ruff format .
+	$(UV) run ruff check --fix .
+	$(PNPM) --dir agent-web run fmt
+	$(UV) run rumdl fmt .
+
+test: ## Run test suite (override via PYTEST_ARGS="-k ...")
+	$(UV) run pytest $(PYTEST_ARGS)
+	$(PNPM) --dir agent-web test
+
+check-commits: ## Validate commits since merge-base with target branch
+	$(HYPRAGENT) commits check --range $(if $(COMMIT_BASE),--base "$(COMMIT_BASE)")
+
+check: ## Run full Stage 1 verification gate
+	$(HYPRAGENT) gate
+
+gate-full: ## Run full Stages 0-4 verification pipeline
+	$(HYPRAGENT) gate --full

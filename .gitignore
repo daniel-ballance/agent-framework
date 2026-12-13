@@ -1,0 +1,24 @@
+# Python & tooling caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.rumdl_cache/
+.hypragent/live/
+dist/
+build/
+
+# TypeScript / Web
+node_modules/
+.vite/
+
+# OS / editor local state
+.DS_Store
+*.swp
+
+# Local console state
+.agent-core/
+.hypothesis/

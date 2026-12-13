@@ -1,0 +1,54 @@
+{
+  "name": "agent-web",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "fmt": "oxfmt --write src vite.config.ts index.html",
+    "fmt:check": "oxfmt --check src vite.config.ts index.html",
+    "lint": "oxlint --deny-warnings -D typescript/no-explicit-any -D typescript/ban-ts-comment src vite.config.ts",
+    "check": "tsc --noEmit",
+    "deadcode": "knip",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@a2ui/react": "^0.17.1",
+    "@a2ui/web_core": "^0.18.0",
+    "@ag-ui/client": "^1.0.5",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uuid": "^14.0.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.2.0",
+    "knip": "^6.55.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "knip": {
+    "ignoreBinaries": [
+      "uv"
+    ],
+    "entry": [
+      "src/main.tsx"
+    ],
+    "project": [
+      "src/**/*.{ts,tsx}"
+    ]
+  }
+}

@@ -1,0 +1,103 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+
+from agent_core.api import create_app
+from agent_core.settings import Settings
+from agent_core.surface import Snapshot
+from agent_core.tools import create_server
+from agent_core.workbench import Store
+
+
+def test_workspace(tmp_path: Path) -> None:
+    store = Store(tmp_path / "console.db")
+    asyncio.run(exercise_tools(store))
+    state = Store(store.path).read()
+    assert state.active == "My inventory"
+    assert state.group and state.group.version == 1
+    assert state.platform == "Linux"
+    assert state.selected == "SEA-019"
+    assert state.revision == 3
+
+
+async def exercise_tools(store: Store) -> None:
+    async with Client(create_server(store, False)) as client:
+        result = await client.call_tool("read_console")
+        initial = result.structured_content
+        view = Snapshot.model_validate(initial)
+        assert view.locked and not view.agent_enabled
+        assert view.groups == ["Inventory"]
+        assert initial is not None
+        group = initial["group"]
+        with pytest.raises(ToolError, match="locked"):
+            await client.call_tool("save_group", {"revision": 0, "group": group})
+        group["title"] = "My inventory"
+        await client.call_tool("save_group", {"revision": 0, "group": group})
+        with pytest.raises(ToolError, match="changed"):
+            await client.call_tool("open_page", {"revision": 0, "title": None})
+        await client.call_tool("filter_endpoints", {"revision": 1, "platform": "Linux"})
+        with pytest.raises(ToolError, match="visible"):
+            await client.call_tool(
+                "select_endpoint", {"revision": 2, "name": "SEA-014"}
+            )
+        await client.call_tool("select_endpoint", {"revision": 2, "name": "SEA-019"})
+
+
+async def filter_linux(
+    messages: list[ModelMessage], info: AgentInfo
+) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+    assert {tool.name for tool in info.function_tools} == {
+        "read_console",
+        "open_page",
+        "save_group",
+        "filter_endpoints",
+        "select_endpoint",
+    }
+    if len(messages) == 1:
+        yield {
+            0: DeltaToolCall(
+                name="filter_endpoints", json_args='{"revision":0,"platform":"Linux"}'
+            )
+        }
+    else:
+        yield "Showing Linux."
+
+
+def test_agent_changes_shared_view(tmp_path: Path) -> None:
+    settings = Settings(database=tmp_path / "test.db")
+    model = FunctionModel(stream_function=filter_linux)
+    with TestClient(create_app(settings, model)) as client:
+        response = client.post(
+            "/ag-ui",
+            json={
+                "threadId": "demo",
+                "runId": "first",
+                "protocolVersion": "1.0.0",
+                "messages": [{"id": "m1", "role": "user", "content": "Show Linux"}],
+                "state": {"revision": 0},
+                "tools": [],
+                "context": [],
+                "forwardedProps": {},
+            },
+            headers={"accept": "text/event-stream"},
+        )
+    events = [
+        json.loads(line[5:])
+        for line in response.text.splitlines()
+        if line.startswith("data:")
+    ]
+    assert events[-1]["type"] == "RUN_FINISHED", response.text
+    assert any(e["type"] == "TOOL_CALL_RESULT" for e in events)
+    view = next(e["snapshot"] for e in events if e["type"] == "STATE_SNAPSHOT")
+    rows = view["surface"]["createSurface"]["dataModel"]["inventory"]["rows"]
+    assert len(rows) == 2
+    assert {row["platform"] for row in rows} == {"Linux"}
+    assert Store(settings.database).read().platform == "Linux"

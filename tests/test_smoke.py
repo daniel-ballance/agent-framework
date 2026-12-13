@@ -1,0 +1,27 @@
+import pytest
+from fastapi.testclient import TestClient
+from hypothesis import given
+from hypothesis import strategies as st
+
+from agent_core.api import HealthResponse, app
+from agent_core.settings import load_settings
+
+client = TestClient(app)
+
+
+def test_health_endpoint_returns_ok() -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    payload = HealthResponse.model_validate(response.json())
+    assert payload.status == "ok"
+
+
+def test_debug_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_CORE_DEBUG", "1")
+    assert load_settings().debug is True
+
+
+@given(slug=st.from_regex(r"[a-z0-9-]{1,20}", fullmatch=True))
+def test_unknown_routes_return_404(slug: str) -> None:
+    response = client.get(f"/__missing__/{slug}")
+    assert response.status_code == 404
