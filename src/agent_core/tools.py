@@ -101,6 +101,15 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
         )
 
     @server.tool
+    def delete_group(revision: int, title: str) -> Snapshot:
+        """Permanently delete a previously archived workbench."""
+        return snapshot(
+            store.transact(revision, lambda ws: ws.delete_archived(title)),
+            enabled,
+            label,
+        )
+
+    @server.tool
     def save_group(
         revision: int, group: Group, replace: str | None = None, page: int | None = None
     ) -> Snapshot:

@@ -188,7 +188,7 @@
   border: 1px solid #cbd9e9;
   border-radius: 12px;
   box-shadow: 0 3px 8px #182e4408;
-  overflow: clip;
+  overflow: visible;
 }
 .preview-label,
 .preview footer span {
@@ -202,6 +202,7 @@
   padding: 11px 12px;
   color: #204777;
   background: #f0f6fd;
+  border-radius: 11px 11px 0 0;
 }
 .preview-label small {
   margin-inline-start: auto;
@@ -299,71 +300,69 @@
     display: none;
   }
 }
-.destination {
-  flex: 1 1 165px;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.destination select {
-  display: block;
-  margin-top: 3px;
+.promote-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   width: 100%;
+}
+.promote-primary {
+  font-size: 13px;
+  color: var(--action);
+}
+.promote-menu-wrap {
+  position: relative;
+}
+.promote-menu-trigger {
+  padding: 7px 8px;
+  color: var(--action);
+}
+.promote-menu {
+  position: absolute;
+  inset: auto 0 calc(100% + 4px) auto;
+  z-index: 4;
+  min-width: 190px;
+  max-width: min(280px, 85cqi);
+  max-height: 240px;
+  overflow: auto;
+  padding: 4px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #11253924;
+  display: grid;
+  gap: 2px;
+}
+.promote-menu button {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  text-align: start;
+  border-color: transparent;
+  font-size: 13px;
   color: #182839;
+  padding: 7px 9px;
+}
+.promote-menu button:hover:enabled {
+  color: var(--action);
+  background: var(--tint);
+}
+.promote-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
 }
 .preview footer {
-  align-items: flex-end;
+  align-items: center;
+  border-radius: 0 0 11px 11px;
 }
 @media (pointer: coarse) {
-  .destination select,
   dialog select,
   .grid select {
     font-size: 16px;
     min-height: 48px;
-  }
-}
-dialog footer {
-  position: sticky;
-  bottom: -1px;
-  background: white;
-  border-top: 1px solid var(--line);
-  padding-block: 12px;
-}
-dialog .editor-block {
-  padding-block: 4px 14px;
-  border-block-start: 1px solid var(--line);
-}
-.editor-block .line {
-  flex-wrap: nowrap;
-  gap: 5px;
-}
-.editor-block .line select {
-  flex: 1 1 0;
-}
-.editor-block .line button {
-  padding-inline: 8px;
-}
-.block-settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.block-settings label {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.block-settings select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  color: #182839;
-  font-size: 14px;
-}
-@media (pointer: coarse) {
-  .block-settings select {
-    font-size: 16px;
-    padding-inline: 4px;
   }
 }
 .failed-prompt {

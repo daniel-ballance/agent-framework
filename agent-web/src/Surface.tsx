@@ -4,15 +4,24 @@ import {
   useContext,
   useId,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
 import { Catalog, CommonSchemas, MessageProcessor } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
-import { Monitor, CircleCheck, CircleDashed } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleCheck,
+  CircleDashed,
+  Monitor,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import { Report } from "./Report";
-import type { Action, View } from "./lib/console";
+import { blockLabel, type Action, type Block, type View } from "./lib/console";
 
 const Actions = createContext<Action>(async () => false);
 const inventory = z.object({
@@ -31,10 +40,181 @@ const schema = z.object({
   scope: z.number().int().optional(),
 });
 export type Placement = { surfaceId: string; index: number; message: string };
+export type SurfaceEditMode = {
+  blocks: Block[];
+  datasets: string[];
+  busy: boolean;
+  openSettings: number | null;
+  advancedOpen: Record<number, boolean>;
+  focusKey: string | null;
+  onFocusHandled: () => void;
+  onToggleSettings: (index: number | null, focusAfter?: string) => void;
+  onToggleAdvanced: (index: number, open: boolean) => void;
+  onMove: (index: number, delta: -1 | 1) => void;
+  onRemove: (index: number) => void;
+  onUpdate: (index: number, patch: Partial<Block>, focusAfter?: string) => void;
+};
 const Target = createContext<Placement | undefined>(undefined);
+const EditMode = createContext<SurfaceEditMode | undefined>(undefined);
+
+function BlockSettings({
+  id,
+  index,
+  block,
+  editMode,
+}: {
+  id: string;
+  index: number;
+  block: Block;
+  editMode: SurfaceEditMode;
+}) {
+  const fieldId = useId();
+  const notifyId = useId();
+  const [noteText, setNoteText] = useState(block.text);
+  useEffect(() => {
+    setNoteText(block.text);
+  }, [block.text]);
+
+  function commitNote() {
+    if (noteText !== block.text) {
+      editMode.onUpdate(index, { text: noteText });
+    }
+  }
+
+  return (
+    <div
+      id={id}
+      className="block-config"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          setNoteText(block.text);
+          editMode.onToggleSettings(null, `block-${index}-settings`);
+        }
+      }}
+    >
+      {block.component === "Note" && (
+        <div className="block-config-note">
+          <label htmlFor={fieldId}>Note text</label>
+          <textarea
+            id={fieldId}
+            data-edit-focus={`block-${index}-note`}
+            rows={3}
+            maxLength={500}
+            placeholder="Write a note for this workbench…"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            onBlur={commitNote}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                commitNote();
+              }
+            }}
+          />
+          <div className="block-config-note-bar">
+            <small>{noteText.length}/500</small>
+            <button
+              type="button"
+              disabled={editMode.busy}
+              onClick={() => {
+                commitNote();
+                editMode.onToggleSettings(null, `block-${index}-settings`);
+              }}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      {block.component === "Records" && (
+        <div className="block-config-field">
+          <label htmlFor={fieldId}>Dataset</label>
+          <select
+            id={fieldId}
+            data-edit-focus={`block-${index}-dataset`}
+            disabled={editMode.busy}
+            value={block.dataset ?? ""}
+            onChange={(e) =>
+              editMode.onUpdate(index, { dataset: e.target.value }, `block-${index}-dataset`)
+            }
+          >
+            {editMode.datasets.map((dataset) => (
+              <option key={dataset} value={dataset}>
+                {dataset}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {block.component !== "Note" && block.component !== "Records" && (
+        <div className="block-config-field">
+          <label htmlFor={fieldId}>Starting filter</label>
+          <select
+            id={fieldId}
+            name="platform"
+            data-edit-focus={`block-${index}-platform`}
+            disabled={editMode.busy}
+            value={block.platform ?? ""}
+            onChange={(e) =>
+              editMode.onUpdate(
+                index,
+                { platform: (e.target.value || null) as Block["platform"] },
+                `block-${index}-platform`,
+              )
+            }
+          >
+            <option value="">Follow page</option>
+            <option value="All">All platforms</option>
+            <option value="Windows">Windows</option>
+            <option value="macOS">macOS</option>
+            <option value="Linux">Linux</option>
+          </select>
+        </div>
+      )}
+      {(block.component === "EndpointTable" ||
+        block.component === "Platforms" ||
+        block.component === "Records") && (
+        <details
+          className="advanced-disclosure"
+          open={!!editMode.advancedOpen[index]}
+          onToggle={(e) => editMode.onToggleAdvanced(index, e.currentTarget.open)}
+        >
+          <summary>Advanced</summary>
+          <div className="advanced-body">
+            <label htmlFor={notifyId}>Assistant notification</label>
+            <select
+              id={notifyId}
+              data-edit-focus={`block-${index}-notify`}
+              disabled={editMode.busy}
+              value={block.notify}
+              onChange={(e) =>
+                editMode.onUpdate(
+                  index,
+                  { notify: e.target.value as Block["notify"] },
+                  `block-${index}-notify`,
+                )
+              }
+            >
+              <option value="stage">Stage activity</option>
+              <option value="wake">Wake assistant</option>
+            </select>
+            <p className="field-hint">
+              Stage records activity for your next turn. Wake starts an assistant reply when
+              enabled.
+            </p>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
 
 function BlockSlot({ index, children }: { index: number; children: ReactNode }) {
   const placement = useContext(Target);
+  const editMode = useContext(EditMode);
+  const configId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const active = placement?.index === index;
   useEffect(() => {
@@ -43,12 +223,81 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: "start", behavior: "instant" });
   }, [active, placement]);
+  const block = editMode?.blocks[index];
+  const label = block ? blockLabel(block) : "";
+  const settingsOpen = editMode?.openSettings === index;
+  useEffect(() => {
+    if (!editMode?.focusKey || editMode.busy) return;
+    const target = ref.current?.querySelector<HTMLElement>(
+      `[data-edit-focus="${editMode.focusKey}"]`,
+    );
+    if (target && !target.hasAttribute("disabled")) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "nearest" });
+      editMode.onFocusHandled();
+    }
+  }, [editMode, settingsOpen]);
   return (
-    <div ref={ref} className="block-slot" tabIndex={-1} data-revealed={active || undefined}>
+    <div
+      ref={ref}
+      className={block ? "block-slot block-frame" : "block-slot"}
+      tabIndex={-1}
+      data-revealed={active || undefined}
+    >
       {active && (
         <div role="status" className="placement">
           {placement.message}
         </div>
+      )}
+      {block && editMode && (
+        <div className="block-bar">
+          <span className="block-title">{label}</span>
+          {block.platform && <small className="block-badge">{block.platform}</small>}
+          {block.notify === "wake" && <small className="block-badge wake">Wake</small>}
+          <div className="block-bar-actions">
+            <button
+              type="button"
+              data-edit-focus={`block-${index}-up`}
+              aria-label={`Move ${label} up`}
+              disabled={editMode.busy || index === 0}
+              onClick={() => editMode.onMove(index, -1)}
+            >
+              <ArrowUp aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-edit-focus={`block-${index}-down`}
+              aria-label={`Move ${label} down`}
+              disabled={editMode.busy || index === editMode.blocks.length - 1}
+              onClick={() => editMode.onMove(index, 1)}
+            >
+              <ArrowDown aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-edit-focus={`block-${index}-settings`}
+              aria-expanded={settingsOpen}
+              aria-controls={configId}
+              aria-label={`Settings for ${label}`}
+              onClick={() => editMode.onToggleSettings(settingsOpen ? null : index)}
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              <span>Settings</span>
+            </button>
+            <button
+              type="button"
+              data-edit-focus={`block-${index}-remove`}
+              aria-label={`Remove ${label}`}
+              disabled={editMode.busy}
+              onClick={() => editMode.onRemove(index)}
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+      {block && editMode && settingsOpen && (
+        <BlockSettings id={configId} index={index} block={block} editMode={editMode} />
       )}
       {children}
     </div>
@@ -202,7 +451,9 @@ const records = createComponentImplementation({ name: "Records", schema }, ({ pr
   <Report data={props.data} act={useContext(Actions)} notify={props.notify} />
 ));
 const note = createComponentImplementation({ name: "Note", schema }, ({ props }) => (
-  <section className="card note">{props.text}</section>
+  <section className={props.text ? "card note" : "card note empty-note"}>
+    {props.text || "Empty note"}
+  </section>
 ));
 const catalog = new Catalog(
   "urn:agent-core:console:v1",
@@ -224,12 +475,15 @@ export function Surface({
   message,
   act,
   placement,
+  editMode,
 }: {
   message: SurfaceMessage;
   act: Action;
   placement?: Placement;
+  editMode?: SurfaceEditMode;
 }) {
   const active = useRef<ReturnType<typeof process> | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [surface, setSurface] = useState<ReturnType<typeof process>["surface"]>();
   useEffect(
     () => () => {
@@ -238,7 +492,7 @@ export function Surface({
     },
     [],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { surfaceId, dataModel } = message.createSurface;
     if (active.current?.surface.id === surfaceId) {
       // Preserve focus and scroll while the bound data changes.
@@ -252,11 +506,21 @@ export function Surface({
     active.current = process(message);
     setSurface(active.current.surface);
   }, [message]);
+  const activeEditMode =
+    editMode && surface && surface.id === message.createSurface.surfaceId
+      ? editMode
+      : editMode
+        ? { ...editMode, focusKey: null }
+        : undefined;
   return (
     <Actions value={act}>
-      <Target value={placement?.surfaceId === surface?.id ? placement : undefined}>
-        {surface && <A2uiSurface key={surface.id} surface={surface} />}
-      </Target>
+      <EditMode value={activeEditMode}>
+        <Target value={placement?.surfaceId === surface?.id ? placement : undefined}>
+          <div ref={containerRef}>
+            {surface && <A2uiSurface key={surface.id} surface={surface} />}
+          </div>
+        </Target>
+      </EditMode>
     </Actions>
   );
 }

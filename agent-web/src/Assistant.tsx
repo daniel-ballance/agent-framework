@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Conversation, type ScrollAnchor } from "./Conversation";
-import { formatContext, type Action, type Block, type Group, type View } from "./lib/console";
+import { formatContext, type Action, type Block, type View } from "./lib/console";
 import type { ThreadState } from "./useThread";
 
 const activityTime = new Intl.DateTimeFormat(undefined, {
@@ -48,7 +48,8 @@ type AssistantProps = {
   actions: {
     act: Action;
     reveal: (index: number) => void;
-    edit: (group: Group, page: number, block: Block) => void;
+    promoteNew: (block: Block) => Promise<boolean>;
+    duplicateAndAdd: (block: Block) => Promise<boolean>;
     onNewTopic: () => void;
     onBranchOff: (purpose: string) => Promise<boolean>;
     onRename: (title: string) => Promise<boolean>;
@@ -353,7 +354,8 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
           openBranch={actions.onOpenBranch}
           act={actions.act}
           reveal={actions.reveal}
-          edit={actions.edit}
+          promoteNew={actions.promoteNew}
+          duplicateAndAdd={actions.duplicateAndAdd}
           view={view}
           lines={thread.lines}
           running={thread.running}

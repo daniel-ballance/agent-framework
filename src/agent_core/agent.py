@@ -42,8 +42,9 @@ add directly or promote to the current editable page use add_component with the 
 block from the preview, including the latest filter. For a new workbench use
 save_group. To reorder, rename, remove or edit use save_group with replace and
 preserve unrelated pages and blocks. Never replace a built-in workbench. Ask before
-copying it. Only archive or restore a workbench when explicitly requested. Always
-finish with a brief text response after using a tool, even for a card alone. Only use
+copying it. Only archive, restore or permanently delete an archived workbench
+(delete_group) when explicitly requested. Always finish with a brief text response
+after using a tool, even for a card alone. Only use
 wake when explicitly requested. Keep replies short, plain text. Do not repeat data
 displayed by a component, expose wire details, or claim failed edits."""
 

@@ -30,6 +30,7 @@ function setup(mobile = false) {
       version: 1,
       pages: [{ title: "Overview", blocks: [{ component: "Summary", notify: "stage", text: "" }] }],
     },
+    archived: ["Old bench"],
     locked: false,
     agentEnabled: false,
     recent: [],
@@ -37,10 +38,12 @@ function setup(mobile = false) {
     surface: null,
   };
   const open = vi.fn();
+  const removeArchived = vi.fn();
   const drawer = createRef<HTMLDialogElement>();
   render(
     <Navigation
       restore={vi.fn()}
+      removeArchived={removeArchived}
       {...{ view, open, drawer }}
       create={vi.fn()}
       importFile={vi.fn()}
@@ -49,6 +52,7 @@ function setup(mobile = false) {
   if (mobile) drawer.current?.setAttribute("open", "");
   return {
     open,
+    removeArchived,
     drawer,
     rail: screen.getByRole("navigation"),
     workbenches: screen.getByRole("button", { name: "Workbenches" }),
@@ -88,6 +92,14 @@ test("keyboard dismissal restores the trigger and selection opens the correct gr
   fireEvent.click(screen.getByRole("button", { name: "Endpoint Management" }));
   fireEvent.click(screen.getByRole("link", { name: "Endpoints" }));
   expect(open).toHaveBeenCalledExactlyOnceWith("Inventory", 1);
+});
+
+test("archived workbenches expose restore and permanent delete controls", () => {
+  const { workbenches, removeArchived } = setup();
+  fireEvent.click(workbenches);
+  fireEvent.click(screen.getByText("Archived (1)"));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Old bench permanently" }));
+  expect(removeArchived).toHaveBeenCalledExactlyOnceWith("Old bench");
 });
 
 test("the narrow drawer uses tap disclosures and closes after selecting a saved page", () => {

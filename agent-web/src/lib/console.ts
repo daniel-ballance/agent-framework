@@ -2,7 +2,7 @@ import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
 
-export const components = ["Summary", "Platforms", "EndpointTable", "Note", "Records"] as const;
+const components = ["Summary", "Platforms", "EndpointTable", "Note", "Records"] as const;
 const block = z
   .object({
     component: z.enum(components),
@@ -12,7 +12,7 @@ const block = z
     platform: z.enum(["All", "Windows", "macOS", "Linux"]).nullish(),
   })
   .strict();
-const page = z.object({ title: z.string(), blocks: z.array(block).nonempty() }).strict();
+const page = z.object({ title: z.string(), blocks: z.array(block) }).strict();
 export const groupSchema = z
   .object({
     version: z.literal(1),
@@ -83,6 +83,28 @@ export function formatContext(view: View): string {
   }
   return parts.join(" · ");
 }
+export function blockLabel(item: Block): string {
+  if (item.component === "EndpointTable") return "Endpoint table";
+  if (item.component === "Platforms") return "Operating systems";
+  if (item.component === "Records" && item.dataset) return item.dataset;
+  return item.component;
+}
+
+export function uniqueWorkbenchTitle(
+  base: string,
+  view: Pick<View, "groups" | "archived">,
+): string {
+  const taken = new Set([...view.groups, ...(view.archived ?? []), "Inventory"]);
+  const clean = base.trim().slice(0, 64) || "Untitled workbench";
+  if (!taken.has(clean)) return clean;
+  for (let n = 2; n < 1000; n++) {
+    const suffix = ` ${n}`;
+    const candidate = clean.slice(0, 64 - suffix.length).trimEnd() + suffix;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return clean.slice(0, 56) + " " + Date.now().toString().slice(-6);
+}
+
 export const operationNames = ["triage_alert", "update_case", "update_client_profile"] as const;
 
 export type Action = (
@@ -93,6 +115,7 @@ export type Action = (
     | "open_page"
     | "archive_group"
     | "restore_group"
+    | "delete_group"
     | "save_group"
     | "add_component"
     | "new_topic",

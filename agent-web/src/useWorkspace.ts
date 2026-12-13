@@ -109,15 +109,17 @@ export function useWorkspace() {
     args: Record<string, unknown>,
     onError?: (message: string) => void,
   ) {
-    if (!view || restoring.current || writing.current) return;
+    const current = latest.current ?? view;
+    if (!current || restoring.current || writing.current) return;
     if (!onError) setError("");
     try {
-      writing.current = call(name, { revision: view.revision, ...args });
+      writing.current = call(name, { revision: current.revision, ...args });
       const next = await writing.current;
       writing.current = undefined;
-      // A rename or new topic updates the current entry without adding a Back stop.
+      // A rename, delete, archive or new topic updates the current entry without adding a Back stop.
       const push =
         name !== "archive_group" &&
+        name !== "delete_group" &&
         name !== "new_topic" &&
         !(name === "save_group" && args.replace);
       accept(next, push);

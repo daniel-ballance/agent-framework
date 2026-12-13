@@ -75,6 +75,7 @@ async def filter_linux(
         "open_page",
         "archive_group",
         "restore_group",
+        "delete_group",
         "save_group",
         "filter_endpoints",
         "select_endpoint",
@@ -185,3 +186,71 @@ def test_agent_receives_staged_preview_and_promotes(tmp_path: Path) -> None:
         Block(component="Summary"),
         Block(component="EndpointTable", platform="macOS"),
     ]
+
+
+def test_empty_workbench_and_permanent_delete(tmp_path: Path) -> None:
+    store = Store(tmp_path / "empty-delete.db")
+
+    async def exercise() -> None:
+        async with Client(create_server(store, False)) as client:
+            # Create an empty workbench immediately (0 blocks).
+            saved = await client.call_tool(
+                "save_group",
+                {
+                    "revision": 0,
+                    "group": {
+                        "version": 1,
+                        "title": "Scratchpad",
+                        "pages": [{"title": "Overview", "blocks": []}],
+                    },
+                },
+            )
+            view = Snapshot.model_validate(saved.structured_content)
+            assert view.group and view.group.title == "Scratchpad"
+            assert view.group.pages[0].blocks == []
+            assert view.surface is not None
+            assert view.revision == 1
+
+            # Active workbenches cannot be permanently deleted before archiving.
+            with pytest.raises(ToolError, match="archived"):
+                await client.call_tool(
+                    "delete_group", {"revision": 1, "title": "Scratchpad"}
+                )
+
+            # Adding a block to an empty workbench works cleanly.
+            added = await client.call_tool(
+                "add_component",
+                {"revision": 1, "block": {"component": "Summary"}},
+            )
+            view2 = Snapshot.model_validate(added.structured_content)
+            assert view2.group and len(view2.group.pages[0].blocks) == 1
+            assert view2.revision == 2
+
+            # Archive then permanently delete with revision check.
+            archived = await client.call_tool(
+                "archive_group", {"revision": 2, "title": "Scratchpad"}
+            )
+            view3 = Snapshot.model_validate(archived.structured_content)
+            assert "Scratchpad" in view3.archived
+            assert view3.revision == 3
+
+            with pytest.raises(ToolError, match="changed"):
+                await client.call_tool(
+                    "delete_group", {"revision": 2, "title": "Scratchpad"}
+                )
+
+            deleted = await client.call_tool(
+                "delete_group", {"revision": 3, "title": "Scratchpad"}
+            )
+            view4 = Snapshot.model_validate(deleted.structured_content)
+            assert "Scratchpad" not in view4.archived
+            assert "Scratchpad" not in view4.groups
+            assert view4.revision == 4
+
+            # Re-deleting an already-deleted workbench fails cleanly.
+            with pytest.raises(ToolError, match="archived"):
+                await client.call_tool(
+                    "delete_group", {"revision": 4, "title": "Scratchpad"}
+                )
+
+    asyncio.run(exercise())

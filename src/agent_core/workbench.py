@@ -56,7 +56,7 @@ class Block(Definition):
 
 class Page(Definition):
     title: Title
-    blocks: list[Block] = Field(min_length=1, max_length=12)
+    blocks: list[Block] = Field(default_factory=list, max_length=12)
 
 
 class Group(Definition):
@@ -205,6 +205,12 @@ class Workspace(BaseModel):
         self.navigate(title, 0)
         return f"Restored {title}"
 
+    def delete_archived(self, title: str) -> str:
+        if title not in self.archived:
+            raise ValueError("Only archived workbenches can be deleted permanently")
+        del self.archived[title]
+        return f"Deleted {title}"
+
     def navigate(self, title: str | None, page: int) -> str:
         if title == "Inventory":
             title = ASSETS
@@ -225,7 +231,7 @@ class Workspace(BaseModel):
         ):
             raise ValueError(
                 "This built-in workbench is locked. "
-                "Clone it to Workbenches under another name."
+                "Duplicate it to Workbenches under another name."
             )
         if group.title in self.archived:
             raise ValueError(

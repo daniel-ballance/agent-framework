@@ -1,20 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Archive, Copy, Download, Ellipsis, Pencil } from "lucide-react";
+import { Archive, Download, Ellipsis } from "lucide-react";
 import type { Group } from "./lib/console";
 import { exportGroup } from "./lib/files";
 import "./styles/actions.css";
 
-export function GroupActions({
-  group,
-  locked,
-  archive,
-  edit,
-}: {
-  group: Group;
-  locked: boolean;
-  archive: () => void;
-  edit: (group: Group, replace?: string) => void;
-}) {
+export function GroupActions({ group, archive }: { group: Group; archive: () => void }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     function dismiss(event: PointerEvent) {
@@ -36,7 +26,11 @@ export function GroupActions({
       className="group-actions"
       ref={menu}
       onKeyDown={(e) => {
-        if (e.key === "Escape") close();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          close();
+        }
       }}
       onBlur={(e) => {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
@@ -44,46 +38,27 @@ export function GroupActions({
       }}
     >
       <summary aria-label="Workbench actions">
-        <Ellipsis />
+        <Ellipsis aria-hidden="true" />
       </summary>
       <div>
-        {locked ? (
-          <button
-            onClick={() => {
-              close();
-              edit({ ...group, title: group.title + " workbench" });
-            }}
-          >
-            <Copy /> Clone to Workbenches
-          </button>
-        ) : (
-          <>
-            <button
-              onClick={() => {
-                close();
-                edit(group, group.title);
-              }}
-            >
-              <Pencil /> Edit workbench
-            </button>
-            <button
-              onClick={() => {
-                close();
-                exportGroup(group);
-              }}
-            >
-              <Download /> Export JSON
-            </button>
-            <button
-              onClick={() => {
-                close();
-                archive();
-              }}
-            >
-              <Archive /> Archive workbench
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            exportGroup(group);
+          }}
+        >
+          <Download aria-hidden="true" /> Export JSON
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            archive();
+          }}
+        >
+          <Archive aria-hidden="true" /> Archive workbench
+        </button>
       </div>
     </details>
   );

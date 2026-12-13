@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Boxes, Menu, LockKeyhole, PanelRight, RefreshCw, X } from "lucide-react";
+import { Boxes, Menu, PanelRight, RefreshCw, X } from "lucide-react";
 import { Assistant } from "./Assistant";
 import type { ScrollAnchor } from "./Conversation";
 import { Conversations } from "./Conversations";
-import { Editor } from "./Editor";
-import { GroupActions } from "./GroupActions";
-import { importGroup } from "./lib/files";
 import { urlThread } from "./lib/routes";
-import { PageLink } from "./PageLink";
 import { Navigation } from "./Navigation";
-import { Surface, type Placement } from "./Surface";
+import type { Placement } from "./Surface";
 import { useConsole } from "./useConsole";
-import type { Block, Group, View, Action } from "./lib/console";
-
-type Draft = {
-  promotion?: { page: number; block: Block };
-  initial: Group;
-  replace: string | null;
-  revision: number;
-};
+import { useWorkbenchEditor } from "./useWorkbenchEditor";
+import { DeleteWorkbenchDialog, WorkbenchView } from "./WorkbenchControls";
+import { blockLabel, type Action, type View } from "./lib/console";
 
 type DrawerPrefs = {
   open: boolean;
@@ -111,8 +102,7 @@ export function App() {
     const timer = window.setTimeout(() => setPlacement(undefined), 5000);
     return () => window.clearTimeout(timer);
   }, [placement]);
-  const [archived, setArchived] = useState<string>();
-  const [draft, setDraft] = useState<Draft>();
+
   const toggleRef = useRef<HTMLButtonElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -200,6 +190,39 @@ export function App() {
     }
   }, []);
 
+  const dockOnPage = useCallback(() => {
+    if (drawerPrefsRef.current.expanded) {
+      updateDrawer((prev) => ({ ...prev, expanded: false }));
+    }
+  }, [updateDrawer]);
+
+  const reveal = useCallback(
+    (next: View, index: number, added = false) => {
+      const page = next.group?.pages[next.page];
+      const block = page?.blocks[index];
+      if (!page || !block || !next.surface) return;
+      const name = blockLabel(block);
+      dockOnPage();
+      dismissOnPhone();
+      setPlacement({
+        surfaceId: next.surface.createSurface.surfaceId,
+        index,
+        message: added ? name + " added to " + page.title : name + " on " + page.title,
+      });
+    },
+    [dockOnPage, dismissOnPhone],
+  );
+
+  const wb = useWorkbenchEditor({
+    view,
+    change,
+    act,
+    setError,
+    dockOnPage,
+    dismissOnPhone,
+    reveal,
+  });
+
   useEffect(() => {
     if (focusTick === 0 || !drawerOpen) return;
     const frame = requestAnimationFrame(() => focusComposer());
@@ -271,41 +294,12 @@ export function App() {
       </main>
     );
 
-  const { group, locked, revision } = view;
+  const { group, locked } = view;
   const isExpanded = drawerOpen && drawerPrefs.expanded && !group;
   isExpandedRef.current = isExpanded;
   const paneClass = isExpanded
     ? "agent-pane expanded"
     : `agent-pane ${drawerPrefs.wide ? "wide" : "show"}`;
-
-  function dockOnPage() {
-    if (drawerPrefsRef.current.expanded) {
-      updateDrawer((prev) => ({ ...prev, expanded: false }));
-    }
-  }
-
-  async function restore(title: string) {
-    if (await act("restore_group", { title })) {
-      setArchived(undefined);
-      dockOnPage();
-      dismissOnPhone();
-    }
-  }
-
-  function reveal(next: View, index: number, added = false) {
-    const page = next.group?.pages[next.page];
-    const block = page?.blocks[index];
-    if (!page || !block || !next.surface) return;
-    const name =
-      block.component === "EndpointTable" ? "Endpoint table" : (block.dataset ?? block.component);
-    dockOnPage();
-    dismissOnPhone();
-    setPlacement({
-      surfaceId: next.surface.createSurface.surfaceId,
-      index,
-      message: added ? name + " added to " + page.title : name + " on " + page.title,
-    });
-  }
 
   const chatAction: Action = async (name, args, notify) => {
     if (name !== "add_component") return act(name, args, notify);
@@ -319,39 +313,10 @@ export function App() {
     return !!next;
   };
 
-  async function save(g: Group) {
-    if (!draft) return false;
-    const { promotion } = draft;
-    const index = promotion
-      ? g.pages[promotion.page]?.blocks.findLastIndex(
-          (b) =>
-            b.component === promotion.block.component &&
-            b.platform === promotion.block.platform &&
-            b.text === promotion.block.text &&
-            b.dataset === promotion.block.dataset,
-        )
-      : undefined;
-    const landing = index !== undefined && index >= 0 ? promotion?.page : undefined;
-    const next = await change("save_group", {
-      group: g,
-      replace: draft.replace,
-      revision: draft.revision,
-      page: landing,
-    });
-    if (next) {
-      dockOnPage();
-      if (landing !== undefined && index !== undefined) reveal(next, index, true);
-    }
-    return !!next;
-  }
-
-  function edit(initial: Group, replace: string | null = null) {
-    setDraft({ initial, replace, revision });
-  }
-
   function open(title: string | null, page = 0) {
     if (title !== null || drawerPrefsRef.current.expanded) dockOnPage();
     dismissOnPhone();
+    wb.onNavigate(title);
     void act("open_page", { title, page });
   }
 
@@ -382,10 +347,10 @@ export function App() {
           aria-haspopup="dialog"
           onClick={() => navDrawer.current?.showModal()}
         >
-          <Menu />
+          <Menu aria-hidden="true" />
         </button>
         <strong>
-          <Boxes />
+          <Boxes aria-hidden="true" />
           Fieldwork
         </strong>
         <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
@@ -398,7 +363,7 @@ export function App() {
             void refresh();
           }}
         >
-          <RefreshCw />
+          <RefreshCw aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -411,7 +376,7 @@ export function App() {
             else openDrawer({ focus: true });
           }}
         >
-          <PanelRight />
+          <PanelRight aria-hidden="true" />
           Assistant
         </button>
       </header>
@@ -419,34 +384,20 @@ export function App() {
         view={view}
         drawer={navDrawer}
         open={open}
-        restore={restore}
+        restore={(title) => void wb.restore(title)}
+        removeArchived={(name) => wb.setPendingDelete(name)}
         importFile={() => file.current?.click()}
-        create={() =>
-          edit({
-            title: "New workbench",
-            version: 1,
-            pages: [
-              { title: "Overview", blocks: [{ component: "Summary", text: "", notify: "stage" }] },
-            ],
-          })
-        }
+        create={() => void wb.createWorkbench()}
       />
       <input
         hidden
         type="file"
         accept=".json"
         ref={file}
-        onChange={async (e) => {
+        onChange={(e) => {
           const source = e.target.files?.[0];
           e.target.value = "";
-          if (!source) return;
-          try {
-            const imported = await importGroup(source);
-            if (view.groups.includes(imported.title)) imported.title += " copy";
-            edit(imported);
-          } catch {
-            setError("Choose a valid workbench JSON export under 256 KB.");
-          }
+          if (source) void wb.importFile(source);
         }}
       />
       <div className="content">
@@ -454,71 +405,25 @@ export function App() {
           <div role="alert">
             {error}
             <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
-              <X />
+              <X aria-hidden="true" />
             </button>
           </div>
         )}
         {group ? (
-          <main>
-            {archived && view.archived?.includes(archived) && (
-              <div className="archive-receipt" role="status">
-                <span>Archived {archived}</span>
-                <button type="button" onClick={() => void restore(archived)}>
-                  Undo
-                </button>
-                <button
-                  type="button"
-                  aria-label="Dismiss archive notice"
-                  onClick={() => setArchived(undefined)}
-                >
-                  <X />
-                </button>
-              </div>
-            )}
-            <span className="section-name">
-              {Object.keys(view.sections).find((section) =>
-                view.sections[section]?.includes(group.title),
-              ) ?? "Workbenches"}
-            </span>
-            <div className="toolbar">
-              <h1 id="content" tabIndex={-1}>
-                {group.title}
-              </h1>
-              {locked && (
-                <small>
-                  <LockKeyhole />
-                  Built-in
-                </small>
-              )}
-              <GroupActions
-                key={group.title}
-                group={group}
-                locked={locked}
-                edit={edit}
-                archive={async () => {
-                  if (await act("archive_group", { title: group.title })) setArchived(group.title);
-                }}
-              />
-            </div>
-            {group.pages.length > 1 && (
-              <nav aria-label="Pages" className="tabs">
-                {group.pages.map((page, i) => (
-                  <PageLink
-                    group={group.title}
-                    page={i}
-                    key={i}
-                    aria-current={view.page === i ? "page" : undefined}
-                    navigate={() => open(group.title, i)}
-                  >
-                    {page.title}
-                  </PageLink>
-                ))}
-              </nav>
-            )}
-            {view.surface && (
-              <Surface message={view.surface} act={act} placement={draft ? undefined : placement} />
-            )}
-          </main>
+          <WorkbenchView
+            view={view}
+            group={group}
+            locked={locked}
+            wb={wb}
+            act={act}
+            placement={placement}
+            assistantRunning={thread.running}
+            open={open}
+            onDescribe={(prompt) => {
+              openDrawer({ focus: true });
+              void thread.send(prompt);
+            }}
+          />
         ) : (
           <Conversations
             hidden={isExpanded}
@@ -568,8 +473,8 @@ export function App() {
             actions={{
               act: chatAction,
               reveal: (index) => reveal(view, index),
-              edit: (initial, page, block) =>
-                setDraft({ initial, revision, replace: null, promotion: { page, block } }),
+              promoteNew: wb.promoteNew,
+              duplicateAndAdd: wb.duplicateAndAdd,
               onNewTopic: async () => {
                 if (await startNewTopic()) requestComposerFocus();
               },
@@ -604,14 +509,14 @@ export function App() {
           />
         )}
       </div>
-      {draft && (
-        <Editor
-          datasets={view.datasets}
-          initial={draft.initial}
-          close={() => setDraft(undefined)}
-          save={save}
-        />
-      )}
+      <DeleteWorkbenchDialog
+        title={wb.pendingDelete}
+        busy={wb.deleting}
+        onCancel={() => {
+          if (!wb.deleting) wb.setPendingDelete(null);
+        }}
+        onConfirm={wb.confirmDeleteArchived}
+      />
     </div>
   );
 }

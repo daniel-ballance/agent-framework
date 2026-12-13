@@ -1,16 +1,8 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, GitBranch, Plus, PanelTop } from "lucide-react";
+import { Component, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { GitBranch } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
-import { Surface } from "./Surface";
-import {
-  changePreview,
-  formatLocation,
-  type Action,
-  type Block,
-  type Group,
-  type Preview,
-  type View,
-} from "./lib/console";
+import { PreviewCard, type PreviewContext } from "./PreviewCard";
+import { formatLocation, type Preview } from "./lib/console";
 import type { ChatLine } from "./lib/conversation";
 import type { BranchMarker, TurnMeta } from "./lib/history";
 import type { EarlierTopic } from "./useThread";
@@ -25,212 +17,12 @@ class CardBoundary extends Component<{ children: ReactNode }> {
   }
 }
 
-type Context = {
-  view: View;
-  act: Action;
-  edit: (group: Group, page: number, block: Block) => void;
-  reveal: (index: number) => void;
-  updatePreview: (id: string, preview?: Preview, topicId?: string) => void;
-};
-
-function PreviewCard({
-  id,
-  threadId,
-  original,
-  changed,
-  view,
-  act,
-  edit,
-  reveal,
-  updatePreview,
-}: Context & { id: string; threadId: string; original: Preview; changed?: Preview }) {
-  if (
-    changed &&
-    (changed.block.platform ?? "All") === (original.block.platform ?? "All") &&
-    changed.selected === original.selected
-  )
-    changed = undefined;
-  const preview = changed ?? original;
-  const { block, surface } = preview;
-  const { group, locked } = view;
-  const page = group?.pages[view.page];
-  const [destination, setDestination] = useState("");
-  const targets = Object.entries(view.destinations).flatMap(([title, pages]) =>
-    pages.map((name, page) => ({ title, name, page, key: JSON.stringify([title, page, name]) })),
-  );
-  const target = (!group || locked) && targets.find((t) => t.key === destination);
-  const [busy, setBusy] = useState(false);
-  const [issue, setIssue] = useState("");
-  const card = useRef<HTMLElement>(null);
-  const existing = page?.blocks.findIndex(
-    (b) =>
-      b.component === block.component &&
-      b.text === block.text &&
-      b.dataset === block.dataset &&
-      b.notify === block.notify &&
-      b.platform === block.platform,
-  );
-  const full = page?.blocks.length === 12;
-  const title = block.component === "EndpointTable" ? "Endpoint table" : block.component;
-  const interact: Action = async (name, args) => {
-    if (busy || !threadId) return false;
-    setBusy(true);
-    setIssue("");
-    try {
-      const next =
-        name === "filter_endpoints"
-          ? await changePreview(threadId, id, args.platform as Block["platform"], null)
-          : await changePreview(threadId, id, block.platform, args.name as string | null);
-      updatePreview(
-        id,
-        next.block.platform === original.block.platform && next.selected === original.selected
-          ? undefined
-          : next,
-        threadId,
-      );
-      return true;
-    } catch {
-      setIssue("Unable to update preview. Try again.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  async function reset() {
-    if (busy || !threadId) return;
-    setBusy(true);
-    setIssue("");
-    try {
-      await changePreview(threadId, id, null, null, true);
-      updatePreview(id, undefined, threadId);
-      card.current?.focus({ preventScroll: true });
-    } catch {
-      setIssue("Couldn’t reset the preview. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function promote() {
-    if (busy) return;
-    if (!target && !group) {
-      edit(
-        { version: 1, title: "New workbench", pages: [{ title: "Overview", blocks: [block] }] },
-        0,
-        block,
-      );
-    } else if (!target && locked && group) {
-      const copy = structuredClone(group);
-      copy.title += " workbench";
-      copy.pages[view.page]!.blocks.push(block);
-      edit(copy, view.page, block);
-    } else {
-      setBusy(true);
-      setIssue("");
-      try {
-        if (
-          !(await act(
-            "add_component",
-            target ? { block, title: target.title, page: target.page } : { block },
-          ))
-        ) {
-          setIssue("Couldn’t add this component. Check the open page and try again.");
-        }
-      } catch (error) {
-        setIssue(
-          error instanceof Error && error.message
-            ? error.message
-            : "Couldn’t add this component. Check the open page and try again.",
-        );
-      }
-      setBusy(false);
-    }
-  }
-  const label = target
-    ? "Add to page"
-    : !group
-      ? "Start a workbench"
-      : locked
-        ? "Clone and add"
-        : "Add to page";
-  return (
-    <article
-      ref={card}
-      tabIndex={-1}
-      className="preview"
-      aria-label={title + " preview"}
-      aria-busy={busy}
-    >
-      <div className="preview-label">
-        <PanelTop />
-        {title}
-        <small>{changed ? "Modified" : "Preview"}</small>
-      </div>
-      <Surface message={surface} act={interact} />
-      {changed && (
-        <div className="preview-change">
-          <span role="status">
-            Original · {original.block.platform ?? "All platforms"}
-            {original.selected && " · " + original.selected}
-            <br />
-            Showing · {block.platform ?? "All platforms"}
-            {preview.selected && " · " + preview.selected}
-          </span>
-          <button type="button" disabled={busy} onClick={() => void reset()}>
-            Reset
-          </button>
-        </div>
-      )}
-      <footer>
-        {issue && <p role="alert">{issue}</p>}
-        {(!group || locked) && targets.length > 0 && (
-          <label className="destination">
-            Destination
-            <select
-              name="destination"
-              value={target ? target.key : ""}
-              onChange={(event) => setDestination(event.target.value)}
-              disabled={busy}
-            >
-              <option value="">{locked ? group?.title + " workbench" : "New workbench"}</option>
-              {targets.map(({ title, name, key }) => (
-                <option key={key} value={key}>
-                  {title} / {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {!locked && existing !== undefined && existing >= 0 ? (
-          <span role="status">
-            <Check /> On {page?.title}
-            <button type="button" onClick={() => reveal(existing)}>
-              View on page
-            </button>
-          </span>
-        ) : full ? (
-          <small>Page full · 12 components</small>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void promote()}
-            disabled={busy}
-            aria-label={label + " · " + title}
-          >
-            {!target && locked ? <Copy /> : <Plus />}
-            {label}
-          </button>
-        )}
-      </footer>
-    </article>
-  );
-}
-
 export type ScrollAnchor = {
   follow: boolean;
   scrollTop: number;
 };
 
-type Props = Context & {
+type Props = PreviewContext & {
   threadId: string;
   isOngoing?: boolean;
   revealedTopics?: EarlierTopic[];
@@ -279,7 +71,7 @@ function renderLines(
   turns: TurnMeta[],
   branches: BranchMarker[],
   running: boolean,
-  context: Context,
+  context: PreviewContext,
   openBranch?: (id: string, title: string) => void,
   optimisticCurrent = false,
 ) {

@@ -1,15 +1,6 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Editor } from "./Editor";
 import { viewSchema } from "./lib/console";
 import { runTurn } from "./lib/conversation";
 import { readConversation } from "./lib/history";
@@ -186,42 +177,4 @@ test("reloading mid-turn recovers an interrupted prompt without auto-resending, 
   const fourth = renderHook(() => useThread(view, null, onMissing, accept, refresh, setError));
   await waitFor(() => expect(fourth.result.current.lines).toHaveLength(2));
   expect(fourth.result.current.failed).toHaveLength(0);
-});
-
-test("Escape, Close and Cancel keep a draft until explicit discard", () => {
-  Object.assign(HTMLDialogElement.prototype, {
-    showModal(this: HTMLDialogElement) {
-      this.open = true;
-    },
-    close(this: HTMLDialogElement) {
-      this.open = false;
-      this.dispatchEvent(new Event("close"));
-    },
-  });
-  const close = vi.fn();
-  render(
-    <Editor
-      initial={{
-        title: "Fleet",
-        version: 1,
-        pages: [
-          { title: "Overview", blocks: [{ component: "Summary", text: "", notify: "stage" }] },
-        ],
-      }}
-      datasets={[]}
-      save={vi.fn()}
-      close={close}
-    />,
-  );
-  fireEvent.change(screen.getByLabelText("Workbench name"), { target: { value: "Fleet review" } });
-  const editor = screen.getByRole("dialog", { name: "Workbench editor" });
-  expect(fireEvent(editor, new Event("cancel", { cancelable: true }))).toBe(false);
-  fireEvent.click(screen.getByText("Keep editing"));
-  fireEvent.click(screen.getByLabelText("Close editor"));
-  fireEvent.click(screen.getByText("Keep editing"));
-  expect(screen.getByDisplayValue("Fleet review")).toBeTruthy();
-  fireEvent.click(screen.getByText("Cancel"));
-  expect(close).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Discard changes"));
-  expect(close).toHaveBeenCalledOnce();
 });

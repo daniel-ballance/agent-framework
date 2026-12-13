@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Monitor,
   Plus,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ type NavigationProps = {
   open: (title: string | null, page?: number) => void;
   create: () => void;
   restore: (title: string) => void;
+  removeArchived: (title: string) => void;
   importFile: () => void;
 };
 
@@ -58,6 +60,7 @@ function Rail({
   open,
   create,
   restore,
+  removeArchived,
   importFile,
   mobile,
 }: NavigationProps & { mobile: boolean }) {
@@ -252,10 +255,24 @@ function Rail({
                   <details className="archive-list">
                     <summary>Archived ({view.archived.length})</summary>
                     {view.archived.map((name) => (
-                      <button key={name} onClick={() => choose(() => restore(name))}>
-                        <ArchiveRestore />
-                        Restore {name}
-                      </button>
+                      <div key={name} className="archive-row">
+                        <button
+                          type="button"
+                          className="archive-restore"
+                          onClick={() => choose(() => restore(name))}
+                        >
+                          <ArchiveRestore aria-hidden="true" />
+                          <span>Restore {name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="archive-delete"
+                          aria-label={`Delete ${name} permanently`}
+                          onClick={() => choose(() => removeArchived(name))}
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </button>
+                      </div>
                     ))}
                   </details>
                 )}

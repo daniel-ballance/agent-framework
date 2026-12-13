@@ -78,6 +78,8 @@ test("only a matched inline MCP result becomes an interactive card across both c
   });
   expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Assistant"]);
   const act = vi.fn(async () => true);
+  const promoteNew = vi.fn(async () => true);
+  const duplicateAndAdd = vi.fn(async () => true);
   const props = {
     threadId: "ongoing",
     isOngoing: true,
@@ -85,7 +87,8 @@ test("only a matched inline MCP result becomes an interactive card across both c
     lines,
     act,
     send: vi.fn(),
-    edit: vi.fn(),
+    promoteNew,
+    duplicateAndAdd,
     reveal: vi.fn(),
     changes: {},
     running: false,
@@ -94,13 +97,23 @@ test("only a matched inline MCP result becomes an interactive card across both c
     dismiss: vi.fn(),
     updatePreview: vi.fn(),
   };
+  const block = JSON.parse(payload).block;
   const { rerender } = render(<Conversation {...props} />);
   expect(await screen.findByText("SEA-019")).toBeTruthy();
   expect(screen.queryByText("SEA-014")).toBeNull();
   expect(screen.getByText(/couldn’t be displayed/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Clone and add/ }));
-  expect(props.edit).toHaveBeenCalledOnce();
+
+  // On a built-in page: primary action is "Duplicate & add" (immediate, no modal).
+  fireEvent.click(screen.getByRole("button", { name: /Duplicate & add/ }));
+  expect(duplicateAndAdd).toHaveBeenCalledWith(block);
   expect(act).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /Duplicate & add/ }).hasAttribute("disabled")).toBe(
+      false,
+    ),
+  );
+
+  // On Conversations directory: primary is "New workbench", menu offers other destinations.
   const solo = {
     ...view,
     locked: false,
@@ -109,18 +122,33 @@ test("only a matched inline MCP result becomes an interactive card across both c
     destinations: { Fleet: ["Overview", "Devices"] },
   };
   rerender(<Conversation {...props} view={solo} />);
-  const destination = screen.getByRole("combobox", { name: "Destination" });
-  fireEvent.change(destination, { target: { value: JSON.stringify(["Fleet", 1, "Devices"]) } });
-  fireEvent.click(screen.getByRole("button", { name: /Add to page/ }));
-  const block = JSON.parse(payload).block;
+  fireEvent.click(screen.getByRole("button", { name: /New workbench/ }));
+  expect(promoteNew).toHaveBeenCalledWith(block);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /Other destinations/ }).hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Other destinations/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Fleet › Devices" }));
   expect(act).toHaveBeenCalledWith("add_component", { title: "Fleet", page: 1, block });
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: /Add to page/ }).hasAttribute("disabled")).toBe(
+    expect(screen.getByRole("button", { name: /New workbench/ }).hasAttribute("disabled")).toBe(
       false,
     ),
   );
+
+  // On an editable page: primary action is "Add to <current page>", menu offers "New workbench".
   rerender(<Conversation {...props} view={{ ...view, locked: false }} />);
-  fireEvent.click(screen.getByRole("button", { name: /Add to page/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Add to Overview/ }));
   expect(act).toHaveBeenLastCalledWith("add_component", { block });
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /Other destinations/ }).hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Other destinations/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "New workbench" }));
+  expect(promoteNew).toHaveBeenCalledTimes(2);
   expect(props.send).not.toHaveBeenCalled();
 });
