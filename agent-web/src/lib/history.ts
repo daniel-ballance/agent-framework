@@ -7,13 +7,33 @@ const entry = z.object({
   title: z.string(),
   updated: z.string(),
   source: z.string().nullable(),
-  mode: z.enum(["Console", "Chat"]),
 });
 export type Entry = z.infer<typeof entry>;
+
+const topicSummary = z.object({
+  id: z.string(),
+  title: z.string(),
+  updated: z.string(),
+  version: z.string().default(""),
+});
+export type TopicSummary = z.infer<typeof topicSummary>;
 
 export async function listConversations() {
   return z.object({ conversations: z.array(entry) }).parse(await request("list_conversations"))
     .conversations;
+}
+
+export async function startConversation(title?: string) {
+  return entry.parse(await request("start_conversation", title ? { title } : {}));
+}
+
+export async function forkConversation(threadId?: string, expectedVersion?: string | null) {
+  return entry.parse(
+    await request("fork_conversation", {
+      ...(threadId ? { thread_id: threadId } : {}),
+      ...(expectedVersion ? { expected_version: expectedVersion } : {}),
+    }),
+  );
 }
 
 const message = z.object({
@@ -30,9 +50,16 @@ export async function readConversation(id: string, version?: string | null) {
     .object({
       title: z.string(),
       version: z.string().nullable(),
+      content_version: z.string().nullish(),
       messages: z.array(message).nullable(),
       changes: z.record(previewSchema),
+      earlier: z.array(topicSummary).default([]),
+      exists: z.boolean().default(true),
     })
     .parse(await request("read_conversation", { thread_id: id, version }));
-  return { ...result, lines: result.messages && transcript(result.messages, new Map()) };
+  return {
+    ...result,
+    contentVersion: result.content_version ?? null,
+    lines: result.messages && transcript(result.messages, new Map()),
+  };
 }

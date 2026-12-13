@@ -21,7 +21,7 @@ function setup(mobile = false) {
     revision: 1,
     groups: ["Inventory", "Fleet"],
     datasets: [],
-    threadId: "console",
+    ongoingId: "ongoing",
     sections: { "Endpoint Management": ["Inventory"] },
     builtIns: { Inventory: ["Overview", "Endpoints"] },
     destinations: { Fleet: ["Overview", "Summary"] },

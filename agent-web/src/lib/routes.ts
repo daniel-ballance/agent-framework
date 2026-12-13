@@ -1,23 +1,19 @@
 import { call, type View } from "./console";
 
-export type DirectoryMode = "Chat" | "Console";
-
 export function pageUrl(title: string | null, page = 0) {
   return title === null
-    ? "?conversations=chat"
+    ? "?conversations"
     : "?" + new URLSearchParams({ group: title, page: String(page + 1) });
 }
 
-export function viewUrl(view: View, mode: DirectoryMode = "Chat") {
-  if (view.group) return pageUrl(view.group.title, view.page);
-  if (view.threadId) return "?" + new URLSearchParams({ chat: view.threadId });
-  return "?conversations=" + mode.toLowerCase();
+export function viewUrl(view: View) {
+  return pageUrl(view.group?.title ?? null, view.page);
 }
 
-export function directoryMode(): DirectoryMode {
-  return new URLSearchParams(location.search).get("conversations") === "console"
-    ? "Console"
-    : "Chat";
+export function urlThread(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const id = params.get("thread") ?? params.get("chat");
+  return id && id.startsWith("chat-") ? id : null;
 }
 
 // A history entry is a destination, never a command or a saved workspace snapshot.
@@ -28,7 +24,6 @@ export async function restoreDestination(
 ): Promise<View> {
   const params = new URLSearchParams(search);
   const title = params.get("group");
-  const thread = params.get("chat");
   const revision = current.revision;
   if (title !== null) {
     const page = Number(params.get("page") ?? 1) - 1;
@@ -43,12 +38,7 @@ export async function restoreDestination(
       return current;
     return call("open_page", { revision, title, page, ...(context && { context }) });
   }
-  if (thread !== null) {
-    if (!thread.startsWith("chat-")) throw new Error("Invalid chat link.");
-    if (!current.group && current.threadId === thread) return current;
-    return call("open_conversation", { revision, thread_id: thread });
-  }
-  if (params.has("conversations") && current.threadId)
+  if (params.has("conversations") && current.group !== null)
     return call("open_page", { revision, title: null, page: 0 });
   return current;
 }

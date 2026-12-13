@@ -3,7 +3,7 @@ import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
 
 export type ChatLine =
-  | { id: string; role: "You" | "Agent"; text: string }
+  | { id: string; role: "You" | "Assistant"; text: string }
   | { id: string; role: "Preview"; preview: Preview };
 
 type WireMessage = {
@@ -40,7 +40,7 @@ export function transcript(
       } catch {
         lines.push({
           id: message.toolCallId,
-          role: "Agent",
+          role: "Assistant",
           text: "This preview couldn’t be displayed.",
         });
       }
@@ -49,7 +49,7 @@ export function transcript(
     if (typeof message.content === "string" && message.content) {
       lines.push({
         id: message.id,
-        role: message.role === "assistant" ? "Agent" : "You",
+        role: message.role === "assistant" ? "Assistant" : "You",
         text: message.content,
       });
     }

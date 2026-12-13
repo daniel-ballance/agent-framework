@@ -8,6 +8,42 @@ const failures = z.array(
 export type Failure = z.infer<typeof failures>[number];
 const key = "fieldwork.failed-prompts";
 
+const pendingTurnsSchema = z.array(
+  z.object({
+    id: z.string(),
+    thread: z.string(),
+    text: z.string(),
+    priorCount: z.number().int().nonnegative(),
+  }),
+);
+export type PendingTurn = z.infer<typeof pendingTurnsSchema>[number];
+const pendingKey = "fieldwork.pending-turns";
+
+export function loadPendingTurns(): PendingTurn[] {
+  try {
+    return pendingTurnsSchema.parse(JSON.parse(sessionStorage.getItem(pendingKey) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+function writePendingTurns(items: PendingTurn[]) {
+  try {
+    if (items.length) sessionStorage.setItem(pendingKey, JSON.stringify(items));
+    else sessionStorage.removeItem(pendingKey);
+  } catch {
+    /* Ignore storage errors in private mode. */
+  }
+}
+
+export function savePendingTurn(turn: PendingTurn) {
+  writePendingTurns([...loadPendingTurns().filter((item) => item.id !== turn.id), turn]);
+}
+
+export function clearPendingTurn(id: string) {
+  writePendingTurns(loadPendingTurns().filter((item) => item.id !== id));
+}
+
 export function useFailures() {
   const [items, setItems] = useState<Failure[]>(() => {
     try {

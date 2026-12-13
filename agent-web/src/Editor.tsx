@@ -102,7 +102,7 @@ export function Editor({
               <X />
             </button>
           </div>
-          <label htmlFor={groupId}>Group name</label>
+          <label htmlFor={groupId}>Workbench name</label>
           <input
             id={groupId}
             required
@@ -230,16 +230,16 @@ export function Editor({
                         )}
                         {["EndpointTable", "Platforms", "Records"].includes(block.component) && (
                           <label>
-                            Agent notification
+                            Assistant notification
                             <select
-                              aria-label={`Agent notification ${j + 1} on page ${i + 1}`}
+                              aria-label={`Assistant notification ${j + 1} on page ${i + 1}`}
                               value={block.notify}
                               onChange={(e) =>
                                 update({ notify: e.target.value as Block["notify"] })
                               }
                             >
                               <option value="stage">Stage activity</option>
-                              <option value="wake">Wake agent</option>
+                              <option value="wake">Wake assistant</option>
                             </select>
                           </label>
                         )}

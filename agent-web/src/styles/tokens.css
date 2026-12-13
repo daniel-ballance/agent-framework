@@ -310,9 +310,10 @@ th {
 .agent-pane.wide {
   flex-basis: 48%;
 }
-.agent-pane.solo {
+.agent-pane.expanded {
   flex: 1;
-  padding-inline: max(0px, calc((100% - 740px) / 2));
+  border-left: 0;
+  padding-inline: max(0px, calc((100% - 760px) / 2));
 }
 .agent-pane .agent-heading {
   padding: 13px 18px;
@@ -382,17 +383,14 @@ h2 button:first-of-type {
   border: 1px solid #bdcadd;
   border-radius: 9px;
   padding: 7px;
-}
-.composer input {
-  flex: 1;
-  border: none;
+  align-items: flex-end;
 }
 [role="alert"] {
   background: #ffede0;
   color: #853208;
   padding: 10px 16px;
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset: 0 0 auto;
 }
 dialog {
@@ -431,14 +429,15 @@ footer {
   margin-top: 12px;
 }
 @media (max-width: 1040px) {
-  .agent-pane:not(.solo) {
+  .agent-pane:not(.expanded) {
     position: absolute;
     inset: 0 0 0 auto;
     width: min(360px, 100%);
     box-shadow: -12px 0 25px #132b4414;
+    z-index: 2;
   }
   .agent-pane.wide {
-    width: 84%;
+    width: min(560px, 72%);
   }
 }
 @media (max-width: 700px) {

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, type Action, type View } from "./lib/console";
-import { directoryMode, restoreDestination, viewUrl, type DirectoryMode } from "./lib/routes";
+import { restoreDestination, viewUrl } from "./lib/routes";
 
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong.";
 
 export function useWorkspace() {
   const [view, setView] = useState<View>();
-  const [mode, setMode] = useState(directoryMode);
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const latest = useRef<View | undefined>(undefined);
@@ -18,13 +17,11 @@ export function useWorkspace() {
     if (restoring.current || writing.current) return;
     const prev = latest.current;
     if (prev && prev.revision > next.revision) return;
-    const tab = directoryMode();
-    const url = viewUrl(next, tab);
+    const url = viewUrl(next);
     const state = next.pageContext ? { pageContext: next.pageContext } : null;
     if (push && location.search !== url) history.pushState(state, "", url);
     else if (location.search !== url || prev?.revision !== next.revision)
       history.replaceState(state, "", url);
-    setMode(tab);
     if (
       prev &&
       prev.revision === next.revision &&
@@ -107,35 +104,38 @@ export function useWorkspace() {
     };
   }, [accept, refresh]);
 
-  async function change(name: Parameters<Action>[0], args: Record<string, unknown>) {
+  async function change(
+    name: Parameters<Action>[0],
+    args: Record<string, unknown>,
+    onError?: (message: string) => void,
+  ) {
     if (!view || restoring.current || writing.current) return;
-    setError("");
+    if (!onError) setError("");
     try {
       writing.current = call(name, { revision: view.revision, ...args });
       const next = await writing.current;
       writing.current = undefined;
-      // A rename replaces the current page's old address.
-      accept(next, name !== "archive_group" && !(name === "save_group" && args.replace));
+      // A rename or new topic updates the current entry without adding a Back stop.
+      const push =
+        name !== "archive_group" &&
+        name !== "new_topic" &&
+        !(name === "save_group" && args.replace);
+      accept(next, push);
       return next;
     } catch (e) {
       writing.current = undefined;
-      setError(describe(e));
+      const message = describe(e);
+      if (onError) onError(message);
+      else setError(message);
       await refresh();
     }
   }
-  function selectMode(tab: DirectoryMode) {
-    if (!view || view.threadId || restoring.current || mode === tab) return;
-    history.pushState(null, "", viewUrl(view, tab));
-    setMode(tab);
-  }
   return {
     view,
-    mode,
-    selectMode,
     change,
     accept,
     refresh,
     setError,
-    error: error || (offline ? "Reconnecting to the console…" : ""),
+    error: error || (offline ? "Reconnecting to Fieldwork…" : ""),
   };
 }

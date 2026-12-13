@@ -139,7 +139,7 @@ class Snapshot(SurfacePayload):
     built_ins: dict[str, list[str]]
     sections: dict[str, list[str]]
     datasets: list[str]
-    thread_id: str | None
+    ongoing_id: str
     archived: list[str]
     page_context: PageContext | None
     destinations: dict[str, list[str]]
@@ -163,7 +163,7 @@ def snapshot(state: Workspace, enabled: bool, label: str | None = None) -> Snaps
         },
         sections=SECTIONS,
         datasets=list(REPORTS),
-        thread_id=state.thread_id,
+        ongoing_id=state.ongoing_id,
         archived=list(state.archived),
         page_context=state.page_context,
         destinations={

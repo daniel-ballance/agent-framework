@@ -5,7 +5,7 @@ import sqlite3
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -100,24 +100,26 @@ class Workspace(BaseModel):
     archived: dict[str, Group] = Field(default_factory=dict)
     saved: dict[str, Group] = Field(default_factory=dict)
     active: str | None = INVENTORY.title
-    console_id: str = "console"
-    chat_id: str | None = None
-    last_group: str = ASSETS
-    last_page: int = 0
+    ongoing_id: str = "ongoing"
     page: int = 0
     platform: Platform = "All"
     selected: str | None = None
     filters: dict[int, Platform] = Field(default_factory=dict)
     recent: list[str] = Field(default_factory=list)
 
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_legacy(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "ongoing_id" not in data:
+            console_id = data.get("console_id")
+            if isinstance(console_id, str) and console_id:
+                return {**data, "ongoing_id": console_id}
+        return data
+
     @field_validator("active")
     @classmethod
     def upgrade_inventory(cls, title: str | None) -> str | None:
         return ASSETS if title == "Inventory" else title
-
-    @property
-    def thread_id(self) -> str | None:
-        return self.chat_id if self.active is None else self.console_id
 
     @property
     def group(self) -> Group | None:
@@ -144,8 +146,6 @@ class Workspace(BaseModel):
         self.archived[title] = self.saved.pop(title)
         if self.active == title:
             self.navigate(ASSETS, 0)
-        if self.last_group == title:
-            self.last_group, self.last_page = ASSETS, 0
         return f"Archived {title}"
 
     def restore(self, title: str) -> str:
@@ -160,9 +160,6 @@ class Workspace(BaseModel):
             title = ASSETS
         if title is not None and title not in BUILT_INS and title not in self.saved:
             raise ValueError("Unknown workbench")
-        if self.active is not None and title is None:
-            self.last_group, self.last_page = self.active, self.page
-        self.chat_id = None
         self.active = title
         group = self.group
         if page < 0 or page >= (len(group.pages) if group else 1):
@@ -181,7 +178,8 @@ class Workspace(BaseModel):
             name in BUILT_INS or name == "Inventory" for name in (group.title, replace)
         ):
             raise ValueError(
-                "This group is locked. Clone it to Workbenches under another name."
+                "This built-in workbench is locked. "
+                "Clone it to Workbenches under another name."
             )
         if group.title in self.archived:
             raise ValueError(
@@ -192,9 +190,6 @@ class Workspace(BaseModel):
         if replace is not None:
             if replace not in self.saved:
                 raise ValueError("Unknown workbench")
-            if self.last_group == replace:
-                self.last_group = group.title
-                self.last_page = min(self.last_page, len(group.pages) - 1)
             del self.saved[replace]
         self.saved[group.title] = group
         if replace is not None and replace == self.active:

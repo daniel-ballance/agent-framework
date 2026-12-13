@@ -41,7 +41,7 @@ export function Navigation(props: NavigationProps) {
   return (
     <dialog
       className="nav-drawer"
-      aria-label="Console navigation"
+      aria-label="Navigation"
       ref={props.drawer}
       onClick={(e) => {
         if (e.target === e.currentTarget) e.currentTarget.close();
@@ -128,7 +128,7 @@ function Rail({
 
   return (
     <nav
-      aria-label="Console"
+      aria-label="Primary"
       ref={rail}
       className="navigation"
       data-expanded={mobile || expanded}

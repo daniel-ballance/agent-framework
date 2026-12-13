@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
-import {
-  ChevronRight,
-  GitFork,
-  MessageSquare,
-  PanelRight,
-  Plus,
-  MessagesSquare,
-} from "lucide-react";
+import { ChevronRight, GitFork, MessageSquare, MessagesSquare, PenLine, Plus } from "lucide-react";
 import { listConversations, type Entry } from "./lib/history";
-import type { Action } from "./lib/console";
+import type { DraftEntry } from "./useConsole";
 import "./styles/history.css";
 
 const stamp = new Intl.DateTimeFormat(undefined, {
@@ -19,22 +12,29 @@ const stamp = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
+function sourceLabel(source: string) {
+  return source === "ongoing" || source.startsWith("ongoing-") || source.startsWith("console")
+    ? "Forked from Ongoing"
+    : "Forked";
+}
+
 export function Conversations({
-  act,
-  showPanel,
+  activeThreadId,
+  draftEntry = null,
+  openConversation,
+  startConversation,
   busy,
-  mode,
-  selectMode,
+  hidden = false,
 }: {
-  mode: Entry["mode"];
-  selectMode: (tab: Entry["mode"]) => void;
-  act: Action;
-  showPanel: () => void;
+  activeThreadId: string | null;
+  draftEntry?: DraftEntry | null;
+  openConversation: (entry: Pick<Entry, "id" | "title">) => void;
+  startConversation: () => void | Promise<void>;
   busy: boolean;
+  hidden?: boolean;
 }) {
   const [entries, setEntries] = useState<Entry[]>();
   const [failed, setFailed] = useState(false);
-  const [opening, setOpening] = useState(false);
   useEffect(() => {
     let disposed = false;
     let timer: number;
@@ -56,54 +56,65 @@ export function Conversations({
       window.clearTimeout(timer);
     };
   }, []);
-  async function open(entry?: Entry) {
-    setOpening(true);
-    const success = await act("open_conversation", { thread_id: entry?.id });
-    if (success && entry?.mode === "Console") showPanel();
-    setOpening(false);
-  }
-  const selected = entries?.filter((entry) => entry.mode === mode);
+
+  const hasItems = Boolean(draftEntry) || (entries !== undefined && entries.length > 0);
+
   return (
-    <main className="history">
+    <main className="history" hidden={hidden}>
       <div className="toolbar">
         <h1 id="content" tabIndex={-1}>
           Conversations
         </h1>
-        <button className="primary" disabled={busy || opening} onClick={() => void open()}>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => void startConversation()}
+        >
           <Plus />
-          New chat
+          New conversation
         </button>
-      </div>
-      <div className="tabs">
-        {(["Chat", "Console"] as const).map((tab) => (
-          <button key={tab} aria-pressed={mode === tab} onClick={() => selectMode(tab)}>
-            {tab === "Chat" ? <MessageSquare /> : <PanelRight />}
-            {tab} {entries && <span>{entries.filter((entry) => entry.mode === tab).length}</span>}
-          </button>
-        ))}
       </div>
       {failed ? (
         <p role="status">Couldn’t load conversations. Retrying…</p>
-      ) : !selected ? (
+      ) : !entries && !draftEntry ? (
         <p role="status">Loading conversations…</p>
-      ) : selected.length === 0 ? (
+      ) : !hasItems ? (
         <section className="history-empty">
           <MessagesSquare />
-          <h2>{mode === "Chat" ? "No chats yet" : "No Console history yet"}</h2>
-          <p>
-            {mode === "Chat"
-              ? "Start a new chat or fork a conversation from the Console panel."
-              : "Send a message from a workbench to start a Console conversation."}
-          </p>
+          <h2>No conversations yet</h2>
+          <p>Start a conversation here or fork one from the Assistant drawer.</p>
         </section>
       ) : (
-        <ul aria-label={mode + " conversations"}>
-          {selected.map((entry) => (
-            <li key={entry.id}>
-              <button disabled={busy || opening} onClick={() => void open(entry)}>
-                {entry.source ? <GitFork /> : mode === "Chat" ? <MessageSquare /> : <PanelRight />}
+        <ul aria-label="Conversations">
+          {draftEntry && (
+            <li key={draftEntry.id} className="draft-entry">
+              <button
+                type="button"
+                disabled={busy}
+                aria-current={activeThreadId === draftEntry.id ? "true" : undefined}
+                onClick={() => openConversation({ id: draftEntry.id, title: "New conversation" })}
+              >
+                <PenLine />
                 <span>
-                  {entry.title} {entry.source && <small>Forked from Console</small>}
+                  {draftEntry.title} <small>{draftEntry.subtitle}</small>
+                </span>{" "}
+                <span className="draft-badge">This tab</span>
+                <ChevronRight />
+              </button>
+            </li>
+          )}
+          {(entries ?? []).map((entry) => (
+            <li key={entry.id}>
+              <button
+                type="button"
+                disabled={busy}
+                aria-current={activeThreadId === entry.id ? "true" : undefined}
+                onClick={() => openConversation(entry)}
+              >
+                {entry.source ? <GitFork /> : <MessageSquare />}
+                <span>
+                  {entry.title} {entry.source && <small>{sourceLabel(entry.source)}</small>}
                 </span>{" "}
                 <time dateTime={entry.updated}>{stamp.format(new Date(entry.updated))}</time>
                 <ChevronRight />

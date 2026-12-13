@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { v4 } from "uuid";
-import { useFailures } from "./FailedPrompt";
-import { readConversation } from "./lib/history";
+import {
+  clearPendingTurn,
+  loadPendingTurns,
+  savePendingTurn,
+  useFailures,
+  type Failure,
+} from "./FailedPrompt";
+import { readConversation, type TopicSummary } from "./lib/history";
 import { runTurn, type ChatLine } from "./lib/conversation";
 import type { Preview, View } from "./lib/console";
 
@@ -14,27 +20,161 @@ type SendOptions = {
 type Session = {
   id: string;
   title: string;
+  contentVersion: string | null;
+  lines: ChatLine[];
+  changes: Record<string, Preview>;
+  earlier: TopicSummary[];
+};
+
+export type EarlierTopic = {
+  id: string;
+  title: string;
+  updated: string;
+  version: string;
   lines: ChatLine[];
   changes: Record<string, Preview>;
 };
+
+function reconcilePendingTurns(
+  thread: string,
+  lines: ChatLine[],
+  remember: (item: Failure) => void,
+) {
+  const matching = loadPendingTurns().filter((item) => item.thread === thread);
+  if (!matching.length) return;
+  const userLines = lines.filter(
+    (line): line is { id: string; role: "You"; text: string } => line.role === "You",
+  );
+  for (const item of matching) {
+    clearPendingTurn(item.id);
+    const completed =
+      userLines.length > item.priorCount &&
+      userLines.slice(item.priorCount).some((line) => line.text === item.text);
+    if (!completed) {
+      remember({
+        id: item.id,
+        thread: item.thread,
+        text: item.text,
+        reason: "This request was interrupted before finishing.",
+      });
+    }
+  }
+}
+
 export function useThread(
   view: View | undefined,
+  selectedThread: string | null,
+  onMissingThread: () => void,
   accept: (view: View) => void,
   refresh: () => Promise<void>,
   setError: (message: string) => void,
+  options: {
+    isDraft?: boolean;
+    onDraftCommitted?: (id: string) => void;
+  } = {},
 ) {
-  const id = view?.threadId;
+  const { isDraft = false, onDraftCommitted } = options;
+  const isOngoing = selectedThread === null;
+  const id = selectedThread ?? view?.ongoingId;
   const [session, setSession] = useState<Session>();
+  const [loadedEarlier, setLoadedEarlier] = useState<Record<string, EarlierTopic>>({});
+  const [revealedIds, setRevealedIds] = useState<string[]>([]);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [pending, setPending] = useState<SendOptions>();
+  const [resetSignal, setResetSignal] = useState(0);
   const running = !!pending;
   const active = session?.id === id ? session : undefined;
   const turn = useRef(false);
   const failures = useFailures();
   const previewVersion = useRef(0);
+  const onMissingRef = useRef(onMissingThread);
+  onMissingRef.current = onMissingThread;
+  const onDraftCommittedRef = useRef(onDraftCommitted);
+  onDraftCommittedRef.current = onDraftCommitted;
+  const rememberFailureRef = useRef(failures.remember);
+  rememberFailureRef.current = failures.remember;
+  const prevOngoingSessionRef = useRef<Session | undefined>(undefined);
+
+  if (isOngoing && session && session.id === id) {
+    prevOngoingSessionRef.current = session;
+  }
+
+  // If Ongoing rotates remotely while we had messages loaded, seed loadedEarlier to prevent flicker.
+  useEffect(() => {
+    if (!isOngoing || !id) return;
+    const prev = prevOngoingSessionRef.current;
+    if (prev && prev.id !== id && prev.lines.length > 0) {
+      setLoadedEarlier((map) =>
+        map[prev.id]
+          ? map
+          : {
+              ...map,
+              [prev.id]: {
+                id: prev.id,
+                title: prev.title,
+                updated: new Date().toISOString(),
+                version: prev.contentVersion ?? "",
+                lines: prev.lines,
+                changes: prev.changes,
+              },
+            },
+      );
+    }
+  }, [id, isOngoing]);
 
   useEffect(() => {
     if (!id || running) return;
     let disposed = false;
+
+    if (isDraft) {
+      const hasPending = loadPendingTurns().some((item) => item.thread === id);
+      if (!hasPending) {
+        setSession({
+          id,
+          title: "New conversation",
+          contentVersion: null,
+          lines: [],
+          changes: {},
+          earlier: [],
+        });
+        return;
+      }
+      // A reload interrupted a first turn on this draft: check whether the server saved it.
+      void (async () => {
+        try {
+          const result = await readConversation(id, null);
+          if (disposed || turn.current) return;
+          if (result.exists && result.lines && result.lines.length > 0) {
+            reconcilePendingTurns(id, result.lines, rememberFailureRef.current);
+            setSession({
+              id,
+              title: result.title,
+              contentVersion: result.contentVersion ?? null,
+              lines: result.lines,
+              changes: result.changes,
+              earlier: result.earlier,
+            });
+            onDraftCommittedRef.current?.(id);
+            return;
+          }
+          reconcilePendingTurns(id, [], rememberFailureRef.current);
+          setSession({
+            id,
+            title: "New conversation",
+            contentVersion: null,
+            lines: [],
+            changes: {},
+            earlier: [],
+          });
+        } catch {
+          if (!disposed) setError("Couldn’t check the interrupted message. Retrying…");
+        }
+      })();
+      return () => {
+        disposed = true;
+      };
+    }
+
     let timer: number;
     let version: string | null = null;
     async function sync(thread: string) {
@@ -43,15 +183,28 @@ export function useThread(
           const before = previewVersion.current;
           const result = await readConversation(thread, version);
           if (disposed || turn.current || before !== previewVersion.current) return;
-          const { title, lines } = result;
+          if (!result.exists && !isOngoing) {
+            onMissingRef.current();
+            return;
+          }
+          const { title, lines, earlier } = result;
+          const contentVersion = result.contentVersion ?? null;
           version = result.version;
-          if (lines)
+          if (lines) {
+            reconcilePendingTurns(thread, lines, rememberFailureRef.current);
             setSession({
               id: thread,
               title,
+              contentVersion,
               lines,
               changes: result.changes,
+              earlier,
             });
+          } else {
+            setSession((prev) =>
+              prev?.id === thread ? { ...prev, title, contentVersion, earlier } : prev,
+            );
+          }
         }
       } catch {
         if (!disposed) setError("Couldn’t load conversation history. Retrying…");
@@ -64,15 +217,64 @@ export function useThread(
       disposed = true;
       window.clearTimeout(timer);
     };
-  }, [id, running, setError]);
+  }, [id, isDraft, isOngoing, running, setError]);
 
-  async function send(text: string, options: SendOptions = {}) {
-    const { revision = view?.revision, retryId, onStart } = options;
+  const earlierSummaries = isOngoing ? (active?.earlier ?? []) : [];
+  const maxRevealedIdx = earlierSummaries.reduce(
+    (max, topic, idx) => (revealedIds.includes(topic.id) ? idx : max),
+    -1,
+  );
+  const revealedSummaries =
+    maxRevealedIdx >= 0 ? earlierSummaries.slice(0, maxRevealedIdx + 1) : [];
+  const revealedKey = revealedSummaries.map((s) => `${s.id}@${s.version}`).join(",");
+
+  // Refresh any revealed earlier topic whose server version changed or was inserted chronologically.
+  useEffect(() => {
+    if (!isOngoing || !revealedSummaries.length) return;
+    const stale = revealedSummaries.filter((summary) => {
+      const cached = loadedEarlier[summary.id];
+      return !cached || cached.version !== summary.version;
+    });
+    if (!stale.length) return;
+    let disposed = false;
+    const before = previewVersion.current;
+    void Promise.all(
+      stale.map(async (summary) => {
+        try {
+          const result = await readConversation(summary.id);
+          if (disposed || before !== previewVersion.current) return;
+          setLoadedEarlier((prev) => ({
+            ...prev,
+            [summary.id]: {
+              id: summary.id,
+              title: result.title || summary.title,
+              updated: summary.updated,
+              version: result.contentVersion ?? summary.version,
+              lines: result.lines ?? [],
+              changes: result.changes,
+            },
+          }));
+        } catch {
+          /* Retry on next active poll when the server is reachable. */
+        }
+      }),
+    );
+    return () => {
+      disposed = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOngoing, revealedKey]);
+
+  async function send(text: string, sendOptions: SendOptions = {}) {
+    const { revision = view?.revision, retryId, onStart } = sendOptions;
     if (!text.trim() || !view?.agentEnabled || revision === undefined || !active || turn.current)
       return;
+    const pendingId = retryId ?? v4();
+    const priorCount = active.lines.filter((l) => l.role === "You").length;
     turn.current = true;
+    savePendingTurn({ id: pendingId, thread: active.id, text, priorCount });
     onStart?.();
-    setPending(options);
+    setPending(sendOptions);
     setError("");
     try {
       const { HttpAgent } = await import("@ag-ui/client");
@@ -92,16 +294,19 @@ export function useThread(
         },
         active.changes,
       );
+      clearPendingTurn(pendingId);
       if (retryId) failures.dismiss(retryId);
+      if (isDraft) onDraftCommittedRef.current?.(active.id);
     } catch (error) {
+      clearPendingTurn(pendingId);
       setSession((prev) => (prev?.id === active.id ? active : prev));
       failures.remember({
-        id: retryId ?? v4(),
+        id: pendingId,
         thread: active.id,
         text,
         reason:
           error instanceof Error && /output retries/i.test(error.message)
-            ? "The agent couldn’t finish its answer."
+            ? "The assistant couldn’t finish its answer."
             : "The reply was interrupted.",
       });
     } finally {
@@ -110,18 +315,124 @@ export function useThread(
       setPending(undefined);
     }
   }
+
+  function preserveTopic(nextOngoingId: string) {
+    const previous = active;
+    const earlier = previous?.earlier ?? [];
+    let nextEarlier = earlier;
+    if (previous && previous.lines.length > 0) {
+      const updated = new Date().toISOString();
+      const firstUser = previous.lines.find((l) => l.role === "You");
+      const topicTitle =
+        firstUser && firstUser.role === "You"
+          ? firstUser.text.trim().slice(0, 100) || "Earlier topic"
+          : "Earlier topic";
+      const prevVersion = previous.contentVersion ?? "";
+      setLoadedEarlier((prev) => ({
+        ...prev,
+        [previous.id]: {
+          id: previous.id,
+          title: topicTitle,
+          updated,
+          version: prevVersion,
+          lines: previous.lines,
+          changes: previous.changes,
+        },
+      }));
+      setRevealedIds((prev) => (prev.includes(previous.id) ? prev : [previous.id, ...prev]));
+      nextEarlier = [
+        { id: previous.id, title: topicTitle, updated, version: prevVersion },
+        ...earlier.filter((t) => t.id !== previous.id),
+      ];
+    }
+    setSession({
+      id: nextOngoingId,
+      title: "Ongoing",
+      contentVersion: null,
+      lines: [],
+      changes: {},
+      earlier: nextEarlier,
+    });
+    setResetSignal((n) => n + 1);
+  }
+
+  async function showEarlier() {
+    if (!isOngoing || loadingEarlier) return;
+    const next = earlierSummaries[maxRevealedIdx + 1];
+    if (!next) return;
+    const cached = loadedEarlier[next.id];
+    if (cached && cached.version === next.version) {
+      setRevealedIds((prev) => (prev.includes(next.id) ? prev : [...prev, next.id]));
+      return;
+    }
+    setLoadingEarlier(true);
+    try {
+      const result = await readConversation(next.id);
+      setLoadedEarlier((prev) => ({
+        ...prev,
+        [next.id]: {
+          id: next.id,
+          title: result.title || next.title,
+          updated: next.updated,
+          version: result.contentVersion ?? next.version,
+          lines: result.lines ?? [],
+          changes: result.changes,
+        },
+      }));
+      setRevealedIds((prev) => (prev.includes(next.id) ? prev : [...prev, next.id]));
+    } catch {
+      setError("Couldn’t load earlier topic. Try again.");
+    } finally {
+      setLoadingEarlier(false);
+    }
+  }
+
+  const revealedTopics: EarlierTopic[] = isOngoing
+    ? revealedSummaries
+        .map((summary) => loadedEarlier[summary.id])
+        .filter((topic): topic is EarlierTopic => Boolean(topic))
+        .reverse()
+    : [];
+  const unrevealedCount = isOngoing ? earlierSummaries.length - (maxRevealedIdx + 1) : 0;
+
   return {
+    threadId: id,
+    isOngoing,
+    contentVersion: active?.contentVersion ?? null,
     send,
     running,
     failed: failures.items.filter((f) => f.thread === id && f.id !== pending?.retryId),
+    allFailures: failures.items,
     retry: (text: string, failedId: string) => send(text, { retryId: failedId }),
     dismiss: failures.dismiss,
     loading: !!id && !active,
     title: active?.title,
     lines: active?.lines ?? [],
     changes: active?.changes ?? {},
-    updatePreview(callId: string, preview?: Preview) {
+    revealedTopics,
+    unrevealedCount,
+    loadingEarlier,
+    showEarlier,
+    resetSignal,
+    preserveTopic,
+    updatePreview(callId: string, preview?: Preview, topicId?: string) {
       previewVersion.current++;
+      if (topicId && topicId !== id) {
+        setLoadedEarlier((prev) => {
+          const topic = prev[topicId];
+          if (!topic) return prev;
+          const next = { ...topic.changes };
+          delete next[callId];
+          return {
+            ...prev,
+            [topicId]: {
+              ...topic,
+              changes: preview ? { ...next, [callId]: preview } : next,
+            },
+          };
+        });
+        return;
+      }
       setSession((prev) => {
         if (!prev || prev.id !== id) return prev;
         const next = { ...prev.changes };
@@ -131,3 +442,5 @@ export function useThread(
     },
   };
 }
+
+export type ThreadState = ReturnType<typeof useThread>;

@@ -1,25 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowUp,
-  ArrowLeft,
-  RotateCcw,
-  GitFork,
-  Plus,
-  Bot,
-  Boxes,
-  Menu,
-  LockKeyhole,
-  Maximize2,
-  Minimize2,
-  PanelRight,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Boxes, Menu, LockKeyhole, PanelRight, RefreshCw, X } from "lucide-react";
+import { Assistant } from "./Assistant";
+import type { ScrollAnchor } from "./Conversation";
 import { Conversations } from "./Conversations";
-import { Conversation } from "./Conversation";
 import { Editor } from "./Editor";
 import { GroupActions } from "./GroupActions";
 import { importGroup } from "./lib/files";
+import { urlThread } from "./lib/routes";
 import { PageLink } from "./PageLink";
 import { Navigation } from "./Navigation";
 import { Surface, type Placement } from "./Surface";
@@ -33,32 +20,90 @@ type Draft = {
   revision: number;
 };
 
+type DrawerPrefs = {
+  open: boolean;
+  wide: boolean;
+  expanded: boolean;
+};
+
+const drawerStorageKey = "fieldwork.assistant.drawer";
+
+function loadDrawerPrefs(): DrawerPrefs {
+  const hasLinkedThread = urlThread(location.search) !== null;
+  const fallback: DrawerPrefs = {
+    open: hasLinkedThread || window.innerWidth > 1040,
+    wide: false,
+    expanded: false,
+  };
+  try {
+    const raw = localStorage.getItem(drawerStorageKey);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<DrawerPrefs>;
+    return {
+      open: hasLinkedThread || (typeof parsed.open === "boolean" ? parsed.open : fallback.open),
+      wide: typeof parsed.wide === "boolean" ? parsed.wide : false,
+      expanded: typeof parsed.expanded === "boolean" ? parsed.expanded : false,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveDrawerPrefs(prefs: DrawerPrefs) {
+  try {
+    localStorage.setItem(drawerStorageKey, JSON.stringify(prefs));
+  } catch {
+    /* Ignore storage errors in private mode. */
+  }
+}
+
 export function App() {
   const {
     change,
-    failed,
-    retry,
-    dismiss,
-    title,
-    loading,
-    mode,
-    selectMode,
-    changes,
-    updatePreview,
     view,
     act,
     error,
     setError,
-    lines,
-    send,
-    running,
+    thread,
+    text,
+    setText,
+    selectedThread,
+    selectThread,
+    draftEntry,
+    startNewConversation,
+    forkActiveThread,
+    startNewTopic,
     wake,
     setWake,
     refresh,
   } = useConsole();
-  const [panel, setPanel] = useState<"hide" | "show" | "wide">(() =>
-    window.innerWidth <= 1040 ? "hide" : "show",
-  );
+  const [drawerPrefs, setDrawerPrefsState] = useState<DrawerPrefs>(loadDrawerPrefs);
+  const [mobileDismissed, setMobileDismissed] = useState(false);
+  const drawerOpen = drawerPrefs.open && !mobileDismissed;
+  const drawerOpenRef = useRef(drawerOpen);
+  drawerOpenRef.current = drawerOpen;
+  const drawerPrefsRef = useRef(drawerPrefs);
+  drawerPrefsRef.current = drawerPrefs;
+  const isExpandedRef = useRef(false);
+
+  const updateDrawer = useCallback((updater: (prev: DrawerPrefs) => DrawerPrefs) => {
+    setDrawerPrefsState((prev) => {
+      const next = updater(prev);
+      saveDrawerPrefs(next);
+      return next;
+    });
+  }, []);
+
+  // Clear temporary mobile dismissal when resizing back above phone width.
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 700px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setMobileDismissed(false);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
   const [placement, setPlacement] = useState<Placement>();
   useEffect(() => {
     if (!placement) return;
@@ -67,11 +112,140 @@ export function App() {
   }, [placement]);
   const [archived, setArchived] = useState<string>();
   const [draft, setDraft] = useState<Draft>();
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const toggle = useRef<HTMLButtonElement>(null);
-  const drawer = useRef<HTMLDialogElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const drawerOwnedRef = useRef(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const scrollMemoryRef = useRef(new Map<string, ScrollAnchor>());
+  const navDrawer = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const destination = view?.group?.title ?? view?.threadId;
+  const shortcutHint = /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘/" : "Ctrl+/";
+
+  const focusComposer = useCallback(() => {
+    const field = composerRef.current;
+    if (field && !field.disabled) {
+      field.focus({ preventScroll: true });
+      drawerOwnedRef.current = true;
+      return true;
+    }
+    const fallback = asideRef.current?.querySelector<HTMLElement>("button:not(:disabled)");
+    if (fallback) {
+      fallback.focus({ preventScroll: true });
+      drawerOwnedRef.current = true;
+      return true;
+    }
+    return false;
+  }, []);
+
+  const requestComposerFocus = useCallback(() => {
+    setFocusTick((n) => n + 1);
+  }, []);
+
+  const openDrawer = useCallback(
+    (options: { expanded?: boolean; focus?: boolean } = {}) => {
+      const active = document.activeElement;
+      if (
+        !drawerOpenRef.current &&
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        !asideRef.current?.contains(active)
+      ) {
+        returnFocusRef.current = active;
+      }
+      setMobileDismissed(false);
+      updateDrawer((prev) => ({
+        ...prev,
+        open: true,
+        ...(options.expanded !== undefined ? { expanded: options.expanded } : {}),
+      }));
+      if (options.focus) {
+        drawerOwnedRef.current = true;
+        requestComposerFocus();
+      }
+    },
+    [requestComposerFocus, updateDrawer],
+  );
+
+  const closeDrawer = useCallback(
+    (restoreFocus = true) => {
+      drawerOwnedRef.current = false;
+      setMobileDismissed(false);
+      updateDrawer((prev) => ({ ...prev, open: false, expanded: false }));
+      if (!restoreFocus) return;
+      requestAnimationFrame(() => {
+        const target = returnFocusRef.current;
+        if (
+          target &&
+          target.isConnected &&
+          !asideRef.current?.contains(target) &&
+          !target.closest("[hidden]")
+        ) {
+          target.focus({ preventScroll: true });
+        } else {
+          toggleRef.current?.focus({ preventScroll: true });
+        }
+      });
+    },
+    [updateDrawer],
+  );
+
+  const dismissOnPhone = useCallback(() => {
+    if (window.innerWidth <= 700 && drawerOpenRef.current) {
+      drawerOwnedRef.current = false;
+      setMobileDismissed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (focusTick === 0 || !drawerOpen) return;
+    const frame = requestAnimationFrame(() => focusComposer());
+    return () => cancelAnimationFrame(frame);
+  }, [focusTick, drawerOpen, thread.threadId, focusComposer]);
+
+  useEffect(() => {
+    function onFocusIn(e: FocusEvent) {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (asideRef.current?.contains(target)) {
+        drawerOwnedRef.current = true;
+      } else if (target !== document.body && target !== document.documentElement) {
+        drawerOwnedRef.current = false;
+      }
+    }
+    window.addEventListener("focusin", onFocusIn);
+    return () => window.removeEventListener("focusin", onFocusIn);
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "/") {
+        e.preventDefault();
+        if (drawerOpenRef.current) closeDrawer(true);
+        else openDrawer({ focus: true });
+        return;
+      }
+      if (e.key === "Escape" && !e.defaultPrevented && drawerOpenRef.current) {
+        const active = document.activeElement;
+        const ownsInteraction =
+          (active instanceof Node && asideRef.current?.contains(active)) ||
+          isExpandedRef.current ||
+          window.innerWidth <= 1040 ||
+          (active === document.body && drawerOwnedRef.current);
+        if (ownsInteraction) {
+          e.preventDefault();
+          closeDrawer(true);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeDrawer, openDrawer]);
+
+  const destination = view ? (view.group?.title ?? "conversations") : undefined;
   const previous = useRef(destination);
   useEffect(() => {
     if (
@@ -83,45 +257,67 @@ export function App() {
     }
     previous.current = destination;
   }, [destination]);
+
   if (!view)
     return (
       <main>
-        {error || "Loading console…"}{" "}
-        {error && <button onClick={() => void refresh()}>Retry</button>}
+        {error || "Loading Fieldwork…"}{" "}
+        {error && (
+          <button type="button" onClick={() => void refresh()}>
+            Retry
+          </button>
+        )}
       </main>
     );
-  const { group, locked, revision, threadId } = view;
-  const text = threadId ? (drafts[threadId] ?? "") : "";
-  function setText(value: string) {
-    if (threadId) setDrafts((prev) => ({ ...prev, [threadId]: value }));
+
+  const { group, locked, revision } = view;
+  const isExpanded = drawerOpen && drawerPrefs.expanded && !group;
+  isExpandedRef.current = isExpanded;
+  const paneClass = isExpanded
+    ? "agent-pane expanded"
+    : `agent-pane ${drawerPrefs.wide ? "wide" : "show"}`;
+
+  function dockOnPage() {
+    if (drawerPrefsRef.current.expanded) {
+      updateDrawer((prev) => ({ ...prev, expanded: false }));
+    }
   }
-  const busy = running || loading;
+
   async function restore(title: string) {
     if (await act("restore_group", { title })) {
       setArchived(undefined);
-      if (window.innerWidth <= 1040) setPanel("hide");
+      dockOnPage();
+      dismissOnPhone();
     }
   }
+
   function reveal(next: View, index: number, added = false) {
     const page = next.group?.pages[next.page];
     const block = page?.blocks[index];
     if (!page || !block || !next.surface) return;
     const name =
       block.component === "EndpointTable" ? "Endpoint table" : (block.dataset ?? block.component);
-    if (window.innerWidth <= 1040) setPanel("hide");
+    dockOnPage();
+    dismissOnPhone();
     setPlacement({
       surfaceId: next.surface.createSurface.surfaceId,
       index,
       message: added ? name + " added to " + page.title : name + " on " + page.title,
     });
   }
+
   const chatAction: Action = async (name, args, notify) => {
     if (name !== "add_component") return act(name, args, notify);
-    const next = await change(name, args);
+    let inlineError = "";
+    const next = await change(name, args, (message) => {
+      inlineError = message;
+    });
+    if (inlineError) throw new Error(inlineError);
     const page = next?.group?.pages[next.page];
     if (next && page) reveal(next, page.blocks.length - 1, true);
     return !!next;
   };
+
   async function save(g: Group) {
     if (!draft) return false;
     const { promotion } = draft;
@@ -141,19 +337,23 @@ export function App() {
       revision: draft.revision,
       page: landing,
     });
-    if (next && landing !== undefined && index !== undefined) reveal(next, index, true);
+    if (next) {
+      dockOnPage();
+      if (landing !== undefined && index !== undefined) reveal(next, index, true);
+    }
     return !!next;
   }
-  const AgentPane = group ? "aside" : "main";
-  const AgentHeading = group ? "h2" : "h1";
+
   function edit(initial: Group, replace: string | null = null) {
     setDraft({ initial, replace, revision });
   }
+
   function open(title: string | null, page = 0) {
-    if (window.innerWidth <= 1040) setPanel("hide");
-    else if (!group || !title) setPanel("show");
+    if (title !== null || drawerPrefsRef.current.expanded) dockOnPage();
+    dismissOnPhone();
     void act("open_page", { title, page });
   }
+
   return (
     <div className="shell">
       <title>
@@ -161,9 +361,7 @@ export function App() {
           ? group.pages.length === 1
             ? `${group.title} · Fieldwork`
             : `${group.pages[view.page]?.title} · ${group.title} · Fieldwork`
-          : threadId
-            ? "Chat · Fieldwork"
-            : "Conversations · Fieldwork"}
+          : "Conversations · Fieldwork"}
       </title>
       <header>
         <a
@@ -177,10 +375,11 @@ export function App() {
           Skip to content
         </a>
         <button
+          type="button"
           className="nav-toggle"
           aria-label="Open navigation"
           aria-haspopup="dialog"
-          onClick={() => drawer.current?.showModal()}
+          onClick={() => navDrawer.current?.showModal()}
         >
           <Menu />
         </button>
@@ -188,9 +387,10 @@ export function App() {
           <Boxes />
           Fieldwork
         </strong>
-        <span>{group ? "Console" : threadId ? "Chat" : "Conversations"}</span>
+        <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
         <small>Sample inventory</small>
         <button
+          type="button"
           aria-label="Refresh"
           onClick={() => {
             setError("");
@@ -199,21 +399,24 @@ export function App() {
         >
           <RefreshCw />
         </button>
-        {group && (
-          <button
-            ref={toggle}
-            aria-label="Agent panel"
-            aria-expanded={panel !== "hide"}
-            onClick={() => setPanel(panel === "hide" ? "show" : "hide")}
-          >
-            <PanelRight />
-            Agent
-          </button>
-        )}
+        <button
+          type="button"
+          ref={toggleRef}
+          aria-expanded={drawerOpen}
+          aria-keyshortcuts="Control+/ Meta+/"
+          title={`Assistant (${shortcutHint})`}
+          onClick={() => {
+            if (drawerOpen) closeDrawer(false);
+            else openDrawer({ focus: true });
+          }}
+        >
+          <PanelRight />
+          Assistant
+        </button>
       </header>
       <Navigation
         view={view}
-        drawer={drawer}
+        drawer={navDrawer}
         open={open}
         restore={restore}
         importFile={() => file.current?.click()}
@@ -249,18 +452,24 @@ export function App() {
         {error && (
           <div role="alert">
             {error}
-            <button aria-label="Dismiss error" onClick={() => setError("")}>
+            <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
               <X />
             </button>
           </div>
         )}
-        {group && (
+        {group ? (
           <main>
             {archived && view.archived?.includes(archived) && (
               <div className="archive-receipt" role="status">
                 <span>Archived {archived}</span>
-                <button onClick={() => void restore(archived)}>Undo</button>
-                <button aria-label="Dismiss archive notice" onClick={() => setArchived(undefined)}>
+                <button type="button" onClick={() => void restore(archived)}>
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss archive notice"
+                  onClick={() => setArchived(undefined)}
+                >
                   <X />
                 </button>
               </div>
@@ -277,7 +486,7 @@ export function App() {
               {locked && (
                 <small>
                   <LockKeyhole />
-                  Locked
+                  Built-in
                 </small>
               )}
               <GroupActions
@@ -309,153 +518,72 @@ export function App() {
               <Surface message={view.surface} act={act} placement={draft ? undefined : placement} />
             )}
           </main>
-        )}
-        {!threadId && (
+        ) : (
           <Conversations
-            mode={mode}
-            selectMode={selectMode}
-            act={act}
-            busy={running}
-            showPanel={() => setPanel("show")}
+            hidden={isExpanded}
+            activeThreadId={selectedThread}
+            draftEntry={draftEntry}
+            busy={thread.running}
+            openConversation={(entry) => {
+              selectThread(entry.id, entry.title);
+              openDrawer({ expanded: true, focus: true });
+            }}
+            startConversation={() => {
+              startNewConversation();
+              openDrawer({ expanded: true, focus: true });
+            }}
           />
         )}
-        {threadId && (!group || panel !== "hide") && (
-          <AgentPane
-            onKeyDown={(e) => {
-              if (group && e.key === "Escape") {
-                setPanel("hide");
-                toggle.current?.focus();
-              }
+        {drawerOpen && thread.threadId && (
+          <Assistant
+            view={view}
+            thread={thread}
+            draft={{ text, setText }}
+            wake={{ enabled: wake, setEnabled: setWake }}
+            drawer={{
+              paneClass,
+              isWideOrExpanded: group ? drawerPrefs.wide : isExpanded,
+              resizeLabel: group
+                ? drawerPrefs.wide
+                  ? "Narrow assistant"
+                  : "Widen assistant"
+                : isExpanded
+                  ? "Dock assistant"
+                  : "Expand assistant",
+              asideRef,
+              composerRef,
+              returnFocusRef,
+              scrollMemory: scrollMemoryRef.current,
+              onResize: () => {
+                if (group) updateDrawer((prev) => ({ ...prev, wide: !prev.wide }));
+                else updateDrawer((prev) => ({ ...prev, expanded: !prev.expanded }));
+              },
+              onClose: () => closeDrawer(true),
+              onFocusInside: () => {
+                drawerOwnedRef.current = true;
+              },
             }}
-            className={`agent-pane ${!group ? "solo" : panel}`}
-          >
-            <div className="thread-header">
-              <AgentHeading
-                className="agent-heading"
-                id={!group ? "content" : undefined}
-                tabIndex={!group ? -1 : undefined}
-              >
-                <Bot />
-                <span className="thread-kind">{group ? "Agent" : "Chat"}</span>
-                {!group && <span className="mobile-title">{title || "Chat"}</span>}
-                {view.agentLabel && <small>{view.agentLabel}</small>}
-                {group && (
-                  <>
-                    <button
-                      aria-label="Resize agent"
-                      onClick={() => setPanel(panel === "show" ? "wide" : "show")}
-                    >
-                      {panel === "show" ? <Maximize2 /> : <Minimize2 />}
-                    </button>
-                    <button
-                      aria-label="Hide agent"
-                      onClick={() => {
-                        setPanel("hide");
-                        toggle.current?.focus();
-                      }}
-                    >
-                      <X />
-                    </button>
-                  </>
-                )}
-              </AgentHeading>
-              <div className="thread-controls">
-                {group ? (
-                  <>
-                    <small>Console</small>
-                    <button
-                      disabled={busy || !lines.length}
-                      onClick={() => void act("restart_console", {})}
-                    >
-                      <RotateCcw />
-                      Restart
-                    </button>
-                    <button
-                      disabled={busy || !lines.length}
-                      onClick={() => void act("fork_conversation", {})}
-                    >
-                      <GitFork />
-                      Fork into Chat
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button aria-label="Conversations" onClick={() => open(null)}>
-                      <ArrowLeft />
-                      <span>Conversations</span>
-                    </button>
-                    <small className="thread-title">{title}</small>
-                    <button
-                      aria-label="New chat"
-                      disabled={busy}
-                      onClick={() => void act("open_conversation", {})}
-                    >
-                      <Plus />
-                      <span>New chat</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-            {loading ? (
-              <div role="status" className="messages">
-                Loading conversation…
-              </div>
-            ) : (
-              <Conversation
-                key={threadId}
-                act={chatAction}
-                reveal={(index) => reveal(view, index)}
-                edit={(initial, page, block) =>
-                  setDraft({ initial, revision, replace: null, promotion: { page, block } })
-                }
-                {...{ lines, running, view, send, changes, updatePreview, failed, retry, dismiss }}
-              />
-            )}
-            <details className="activity">
-              <summary>Recent activity {wake && " · Wake enabled"}</summary>
-              {view.recent.length ? (
-                view.recent.slice(-3).map((action, i) => <p key={i}>{action}</p>)
-              ) : (
-                <p>No activity yet</p>
-              )}
-              <label htmlFor="allow-wake">
-                <input
-                  id="allow-wake"
-                  type="checkbox"
-                  checked={wake}
-                  disabled={!view.agentEnabled}
-                  onChange={(e) => setWake(e.target.checked)}
-                />
-                Allow components to wake agent
-              </label>
-            </details>
-            <form
-              className="composer"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (busy || !text.trim()) return;
-                void send(text, { onStart: () => setText("") });
-              }}
-            >
-              <input
-                disabled={!view.agentEnabled}
-                name="message"
-                enterKeyHint="send"
-                aria-label="Message"
-                placeholder={view.agentEnabled ? "Ask the agent…" : "Model not configured"}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <button
-                disabled={!view.agentEnabled || !text.trim() || busy}
-                className="primary"
-                aria-label="Send"
-              >
-                <ArrowUp />
-              </button>
-            </form>
-          </AgentPane>
+            actions={{
+              act: chatAction,
+              reveal: (index) => reveal(view, index),
+              edit: (initial, page, block) =>
+                setDraft({ initial, revision, replace: null, promotion: { page, block } }),
+              onNewTopic: async () => {
+                if (await startNewTopic()) requestComposerFocus();
+              },
+              onFork: async () => {
+                if (await forkActiveThread()) requestComposerFocus();
+              },
+              onBackToOngoing: () => {
+                selectThread(null);
+                requestComposerFocus();
+              },
+              onNewConversation: () => {
+                startNewConversation();
+                requestComposerFocus();
+              },
+            }}
+          />
         )}
       </div>
       {draft && (

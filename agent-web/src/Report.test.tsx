@@ -85,12 +85,12 @@ test("locked groups can be cloned and custom groups can be exported", () => {
   };
   const edit = vi.fn();
   const { rerender } = render(<GroupActions group={group} archive={vi.fn()} locked edit={edit} />);
-  fireEvent.click(screen.getByLabelText("Page group actions"));
+  fireEvent.click(screen.getByLabelText("Workbench actions"));
   expect(screen.queryByText("Export JSON")).toBeNull();
   fireEvent.click(screen.getByText("Clone to Workbenches"));
   expect(edit).toHaveBeenCalledWith({ ...group, title: "Fleet workbench" });
   rerender(<GroupActions group={group} archive={vi.fn()} locked={false} edit={edit} />);
-  fireEvent.click(screen.getByLabelText("Page group actions"));
+  fireEvent.click(screen.getByLabelText("Workbench actions"));
   expect(screen.getByText("Export JSON")).toBeTruthy();
   expect(screen.getByText("Archive workbench")).toBeTruthy();
   expect(screen.queryByText("Clone to Workbenches")).toBeNull();

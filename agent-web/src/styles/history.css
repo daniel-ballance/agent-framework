@@ -1,22 +1,15 @@
 .history {
   container-type: inline-size;
 }
+.history[hidden] {
+  display: none;
+}
 .history > * {
   max-width: 960px;
   margin-inline: auto;
 }
 .history .toolbar {
   justify-content: space-between;
-}
-.history .tabs [aria-pressed="true"] {
-  border-bottom-color: currentColor;
-  background: none;
-}
-.history .tabs span {
-  background: #e3eaf2;
-  border-radius: 10px;
-  min-width: 20px;
-  font-size: 12px;
 }
 .history ul,
 .history-empty {
@@ -25,9 +18,22 @@
   border-radius: 10px;
   list-style: none;
   padding: 0;
+  margin-top: 18px;
 }
 .history li + li {
   border-top: 1px solid var(--line);
+}
+.history li button[aria-current="true"] {
+  background: var(--tint);
+}
+.thread-controls .back-ongoing {
+  color: var(--action);
+  border-color: #c3d8f4;
+  background: #f4f8ff;
+}
+.thread-controls .thread-mode {
+  color: var(--action);
+  font-weight: 600;
 }
 .history li button {
   display: grid;
@@ -50,10 +56,17 @@
   margin-top: 4px;
 }
 .history time,
+.history .draft-badge,
 .history-empty p {
   font-weight: 400;
   font-size: 13px;
   color: var(--muted);
+}
+.history li.draft-entry button {
+  background: #f8fbff;
+}
+.history li.draft-entry button[aria-current="true"] {
+  background: var(--tint);
 }
 .history-empty {
   text-align: center;
@@ -107,7 +120,8 @@
     gap: 6px 12px;
     padding: 15px;
   }
-  .history time {
+  .history time,
+  .history .draft-badge {
     grid-column: 2;
     grid-row: 2;
   }
@@ -130,68 +144,37 @@
   overflow-wrap: anywhere;
 }
 
-.mobile-title {
-  display: none;
-}
 @media (max-width: 700px) {
   .thread-header {
     display: flex;
-    align-items: center;
-    padding-inline: 7px;
+    flex-direction: column;
     border-bottom: 1px solid var(--line);
-    min-height: 50px;
   }
   .thread-header .agent-heading {
-    padding: 0;
-    min-height: 0;
-    border: 0;
+    padding: 6px 10px;
+    min-height: 48px;
+    border-bottom: 1px solid var(--line);
     font-size: 15px;
     min-width: 0;
   }
-  .thread-header .agent-heading small,
-  .thread-controls small,
-  .solo .thread-kind,
-  .solo .agent-heading > svg,
-  .solo .thread-controls button span {
+  .thread-header .agent-heading small {
     display: none;
   }
   .thread-header .thread-controls {
-    display: contents;
+    padding: 6px 10px;
+    border-bottom: 0;
   }
   .thread-header button {
-    min-block-size: 44px;
-    min-inline-size: 44px;
-    border: 0;
-    padding-inline: 7px;
-  }
-  .solo .thread-controls button:first-child {
-    order: -1;
-  }
-  .thread-header .agent-heading {
-    flex: 1;
-  }
-  .mobile-title {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  aside .thread-header .agent-heading {
-    display: contents;
-  }
-  aside .thread-header .agent-heading button:last-child {
-    order: 1;
-    margin: 0;
-  }
-  .thread-kind {
-    margin-inline-end: auto;
+    min-block-size: 40px;
+    min-inline-size: 40px;
+    padding-inline: 8px;
   }
   .thread-header .thread-controls button {
     color: var(--action);
   }
   .thread-header .thread-controls button svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
   }
   .agent-pane .composer {
     margin: 6px 10px 10px;

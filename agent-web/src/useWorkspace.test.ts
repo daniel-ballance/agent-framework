@@ -13,12 +13,7 @@ afterEach(() => {
 });
 
 const fleet = "R&D / 東 + #1";
-function page(
-  revision: number,
-  title: string | null,
-  index = 0,
-  thread = title ? "console" : null,
-): View {
+function page(revision: number, title: string | null, index = 0, ongoingId = "ongoing"): View {
   const definition = (title: string): Group["pages"][number] => ({
     title,
     blocks: [{ component: "Summary", text: "", notify: "stage" }],
@@ -37,7 +32,7 @@ function page(
     page: index,
     locked: title === "Cases",
     agentEnabled: false,
-    threadId: thread,
+    ongoingId,
     recent: [],
     surface: null,
   };
@@ -86,24 +81,21 @@ test("Back and Forward navigate via MCP with fresh revisions, without replaying 
   expect(history.length).toBe(start + 1);
 });
 
-test("deep links restore a chat, and traversal restores the directory tab", async () => {
-  history.replaceState(null, "", "?chat=chat-123");
+test("conversations directory URL restores cleanly and new_topic does not add history stops", async () => {
+  history.replaceState(null, "", "?conversations");
   const mcp = vi.mocked(call);
-  mcp.mockResolvedValueOnce(page(1, "Cases")).mockResolvedValueOnce(page(2, null, 0, "chat-123"));
+  mcp.mockResolvedValueOnce(page(1, "Cases")).mockResolvedValueOnce(page(2, null));
   const { result } = renderHook(useWorkspace);
-  await waitFor(() => expect(result.current.view?.threadId).toBe("chat-123"));
-  expect(mcp).toHaveBeenLastCalledWith("open_conversation", { revision: 1, thread_id: "chat-123" });
-  mcp.mockResolvedValue(page(3, null));
+  await waitFor(() => expect(result.current.view?.group).toBeNull());
+  expect(mcp).toHaveBeenLastCalledWith("open_page", { revision: 1, title: null, page: 0 });
+  expect(location.search).toBe("?conversations");
+  const before = history.length;
+  mcp.mockResolvedValueOnce(page(3, null, 0, "ongoing-2"));
   await act(async () => {
-    await result.current.change("open_page", { title: null, page: 0 });
+    await result.current.change("new_topic", {});
   });
-  act(() => result.current.selectMode("Console"));
-  expect(location.search).toBe("?conversations=console");
-  history.back();
-  await waitFor(() => expect(result.current.mode).toBe("Chat"));
-  history.forward();
-  await waitFor(() => expect(result.current.mode).toBe("Console"));
-  expect(mcp.mock.calls.filter(([name]) => name)).toHaveLength(2);
+  expect(result.current.view?.ongoingId).toBe("ongoing-2");
+  expect(history.length).toBe(before);
 });
 
 test("a missing page falls back to the shared page without a write", async () => {

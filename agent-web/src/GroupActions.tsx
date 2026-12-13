@@ -43,7 +43,7 @@ export function GroupActions({
           e.currentTarget.open = false;
       }}
     >
-      <summary aria-label="Page group actions">
+      <summary aria-label="Workbench actions">
         <Ellipsis />
       </summary>
       <div>

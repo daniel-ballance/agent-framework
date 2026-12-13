@@ -42,7 +42,7 @@ export const viewSchema = z.object({
       filters: z.record(z.string()),
     })
     .nullish(),
-  threadId: z.string().nullable(),
+  ongoingId: z.string(),
   datasets: z.array(z.string()),
   sections: z.record(z.array(z.string())),
   builtIns: z.record(z.array(z.string())),
@@ -67,9 +67,7 @@ export type Action = (
     | "restore_group"
     | "save_group"
     | "add_component"
-    | "open_conversation"
-    | "restart_console"
-    | "fork_conversation",
+    | "new_topic",
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -95,6 +93,8 @@ export function getClient() {
 export async function request(
   name:
     | Parameters<Action>[0]
+    | "start_conversation"
+    | "fork_conversation"
     | "update_preview"
     | "read_console"
     | "list_conversations"
@@ -105,7 +105,8 @@ export async function request(
   const result = await client.callTool({ name, arguments: args });
   if (result.isError) {
     const error = Array.isArray(result.content) ? result.content[0] : undefined;
-    throw new Error(error?.type === "text" ? error.text : "Console operation failed");
+    const raw = error?.type === "text" ? error.text : "Console operation failed";
+    throw new Error(raw.replace(/^Error calling tool '[^']+':\s*/, ""));
   }
   return result.structuredContent;
 }

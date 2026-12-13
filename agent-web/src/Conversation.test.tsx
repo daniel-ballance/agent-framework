@@ -76,9 +76,11 @@ test("only a matched inline MCP result becomes an interactive card across both c
     },
     accept: vi.fn(),
   });
-  expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Agent"]);
+  expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Assistant"]);
   const act = vi.fn(async () => true);
   const props = {
+    threadId: "ongoing",
+    isOngoing: true,
     view,
     lines,
     act,

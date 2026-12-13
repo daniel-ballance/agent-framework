@@ -23,9 +23,52 @@
 .bubble.You {
   justify-self: end;
 }
-.bubble.Agent {
+.bubble.Assistant {
   background: transparent;
   padding: 0 5px;
+}
+.earlier-control {
+  display: flex;
+  justify-content: center;
+}
+.show-earlier {
+  font-size: 12px;
+  color: var(--action);
+  border-color: var(--line);
+  background: #f8fafd;
+  padding: 5px 12px;
+}
+.earlier-topic {
+  display: grid;
+  gap: 16px;
+}
+.earlier-messages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  opacity: 0.85;
+}
+.topic-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 560;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.topic-divider::before,
+.topic-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.topic-hint {
+  font-size: 13px;
+  text-align: center;
+  padding: 4px 8px;
 }
 .intro {
   padding: 14px 6px;
@@ -103,6 +146,10 @@
 }
 .preview [role="alert"] {
   position: static;
+  flex: 1 0 100%;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
 }
 @container (inline-size < 32rem) {
   .preview .metrics > div,
@@ -137,7 +184,7 @@
   }
 }
 @media (max-width: 700px) {
-  .agent-pane:not(.solo),
+  .agent-pane:not(.expanded),
   .agent-pane.wide {
     width: 100%;
   }
@@ -268,4 +315,46 @@ dialog .editor-block {
 }
 .preview footer span {
   flex-wrap: wrap;
+}
+.composer-field {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.composer textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 1.5lh;
+  max-block-size: 8lh;
+  resize: none;
+  border: none;
+  background: transparent;
+  padding: 5px 8px;
+  line-height: 1.45;
+  overflow-y: auto;
+}
+.composer textarea:focus-visible {
+  outline: none;
+}
+.composer:has(textarea:focus-visible) {
+  outline: 3px solid #63a2f8;
+  outline-offset: 1px;
+}
+@supports not (field-sizing: content) {
+  .composer-field::after,
+  .composer-field > textarea {
+    grid-area: 1 / 1 / 2 / 2;
+    font: inherit;
+    line-height: 1.45;
+    padding: 5px 8px;
+    max-block-size: 8lh;
+    word-break: break-word;
+  }
+  .composer-field::after {
+    content: attr(data-replicated-value) " ";
+    white-space: pre-wrap;
+    visibility: hidden;
+    overflow: hidden;
+  }
 }

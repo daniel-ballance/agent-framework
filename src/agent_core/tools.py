@@ -47,12 +47,12 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
 
     @server.tool(annotations={"readOnlyHint": True})
     def read_console() -> Snapshot:
-        """Read the current page, group definition, data and recent activity."""
+        """Read the current page, workbench definition, data and recent activity."""
         return snapshot(store.read(), enabled, label)
 
     @server.tool(annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
-        """Show a single interactive component in chat without changing the page."""
+        """Show an interactive component in the Assistant without changing the page."""
         return preview(block, selected, store.read())
 
     @server.tool
@@ -104,7 +104,7 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
     def save_group(
         revision: int, group: Group, replace: str | None = None, page: int | None = None
     ) -> Snapshot:
-        """Create/import and open a group. To edit, specify its old name in replace."""
+        """Create/import a workbench, or edit by passing its old name in replace."""
 
         def apply(ws: Workspace) -> str:
             event = ws.save(group, replace)

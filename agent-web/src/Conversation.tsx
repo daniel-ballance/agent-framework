@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Plus, PanelTop } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { Surface } from "./Surface";
@@ -11,6 +11,7 @@ import {
   type View,
 } from "./lib/console";
 import type { ChatLine } from "./lib/conversation";
+import type { EarlierTopic } from "./useThread";
 
 class CardBoundary extends Component<{ children: ReactNode }> {
   override state = { failed: false };
@@ -27,11 +28,12 @@ type Context = {
   act: Action;
   edit: (group: Group, page: number, block: Block) => void;
   reveal: (index: number) => void;
-  updatePreview: (id: string, preview?: Preview) => void;
+  updatePreview: (id: string, preview?: Preview, topicId?: string) => void;
 };
 
 function PreviewCard({
   id,
+  threadId,
   original,
   changed,
   view,
@@ -39,7 +41,7 @@ function PreviewCard({
   edit,
   reveal,
   updatePreview,
-}: Context & { id: string; original: Preview; changed?: Preview }) {
+}: Context & { id: string; threadId: string; original: Preview; changed?: Preview }) {
   if (
     changed &&
     (changed.block.platform ?? "All") === (original.block.platform ?? "All") &&
@@ -69,19 +71,20 @@ function PreviewCard({
   const full = page?.blocks.length === 12;
   const title = block.component === "EndpointTable" ? "Endpoint table" : block.component;
   const interact: Action = async (name, args) => {
-    if (busy || !view.threadId) return false;
+    if (busy || !threadId) return false;
     setBusy(true);
     setIssue("");
     try {
       const next =
         name === "filter_endpoints"
-          ? await changePreview(view.threadId, id, args.platform as Block["platform"], null)
-          : await changePreview(view.threadId, id, block.platform, args.name as string | null);
+          ? await changePreview(threadId, id, args.platform as Block["platform"], null)
+          : await changePreview(threadId, id, block.platform, args.name as string | null);
       updatePreview(
         id,
         next.block.platform === original.block.platform && next.selected === original.selected
           ? undefined
           : next,
+        threadId,
       );
       return true;
     } catch {
@@ -92,12 +95,12 @@ function PreviewCard({
     }
   };
   async function reset() {
-    if (busy || !view.threadId) return;
+    if (busy || !threadId) return;
     setBusy(true);
     setIssue("");
     try {
-      await changePreview(view.threadId, id, null, null, true);
-      updatePreview(id);
+      await changePreview(threadId, id, null, null, true);
+      updatePreview(id, undefined, threadId);
       card.current?.focus({ preventScroll: true });
     } catch {
       setIssue("Couldn’t reset the preview. Try again.");
@@ -121,13 +124,22 @@ function PreviewCard({
     } else {
       setBusy(true);
       setIssue("");
-      if (
-        !(await act(
-          "add_component",
-          target ? { block, title: target.title, page: target.page } : { block },
-        ))
-      )
-        setIssue("Couldn’t add this component. Check the open page and try again.");
+      try {
+        if (
+          !(await act(
+            "add_component",
+            target ? { block, title: target.title, page: target.page } : { block },
+          ))
+        ) {
+          setIssue("Couldn’t add this component. Check the open page and try again.");
+        }
+      } catch (error) {
+        setIssue(
+          error instanceof Error && error.message
+            ? error.message
+            : "Couldn’t add this component. Check the open page and try again.",
+        );
+      }
       setBusy(false);
     }
   }
@@ -149,7 +161,7 @@ function PreviewCard({
       <div className="preview-label">
         <PanelTop />
         {title}
-        <small>{changed ? "Modified" : "Chat preview"}</small>
+        <small>{changed ? "Modified" : "Preview"}</small>
       </div>
       <Surface message={surface} act={interact} />
       {changed && (
@@ -161,7 +173,7 @@ function PreviewCard({
             Showing · {block.platform ?? "All platforms"}
             {preview.selected && " · " + preview.selected}
           </span>
-          <button disabled={busy} onClick={() => void reset()}>
+          <button type="button" disabled={busy} onClick={() => void reset()}>
             Reset
           </button>
         </div>
@@ -189,12 +201,19 @@ function PreviewCard({
         {!locked && existing !== undefined && existing >= 0 ? (
           <span role="status">
             <Check /> On {page?.title}
-            <button onClick={() => reveal(existing)}>View on page</button>
+            <button type="button" onClick={() => reveal(existing)}>
+              View on page
+            </button>
           </span>
         ) : full ? (
           <small>Page full · 12 components</small>
         ) : (
-          <button onClick={() => void promote()} disabled={busy} aria-label={label + " · " + title}>
+          <button
+            type="button"
+            onClick={() => void promote()}
+            disabled={busy}
+            aria-label={label + " · " + title}
+          >
             {!target && locked ? <Copy /> : <Plus />}
             {label}
           </button>
@@ -204,7 +223,20 @@ function PreviewCard({
   );
 }
 
+export type ScrollAnchor = {
+  follow: boolean;
+  scrollTop: number;
+};
+
 type Props = Context & {
+  threadId: string;
+  isOngoing?: boolean;
+  revealedTopics?: EarlierTopic[];
+  unrevealedCount?: number;
+  loadingEarlier?: boolean;
+  showEarlier?: () => void;
+  resetSignal?: number;
+  scrollMemory?: Map<string, ScrollAnchor>;
   failed: Failure[];
   retry: (text: string, id: string) => void;
   dismiss: (id: string) => void;
@@ -213,7 +245,45 @@ type Props = Context & {
   changes: Record<string, Preview>;
   send: (text: string) => Promise<void>;
 };
+
+function renderLines(
+  lines: ChatLine[],
+  threadId: string,
+  changes: Record<string, Preview>,
+  running: boolean,
+  context: Context,
+) {
+  return lines.map((line) =>
+    line.role === "Preview" ? (
+      <CardBoundary key={line.id}>
+        <div inert={running}>
+          <PreviewCard
+            {...context}
+            id={line.id}
+            threadId={threadId}
+            original={line.preview}
+            changed={changes[line.id]}
+          />
+        </div>
+      </CardBoundary>
+    ) : (
+      <div key={line.id} className={"bubble " + line.role}>
+        <b>{line.role}</b>
+        {line.text}
+      </div>
+    ),
+  );
+}
+
 export function Conversation({
+  threadId,
+  isOngoing = false,
+  revealedTopics = [],
+  unrevealedCount = 0,
+  loadingEarlier = false,
+  showEarlier,
+  resetSignal = 0,
+  scrollMemory,
   lines,
   running,
   changes,
@@ -224,25 +294,106 @@ export function Conversation({
   ...context
 }: Props) {
   const { view } = context;
+  const threadKey = isOngoing ? "ongoing" : threadId;
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const programmaticTop = useRef<number | null>(null);
+  const restoreTarget = useRef<number | null>(null);
+  const prependAnchor = useRef<{ scrollTop: number; scrollHeight: number; count: number } | null>(
+    null,
+  );
+  const lastReset = useRef(resetSignal);
+  const lastLineId = useRef(lines.at(-1)?.id);
+
+  useLayoutEffect(() => {
+    const node = log.current;
+    if (!node) return;
+    const saved = scrollMemory?.get(threadKey);
+    if (saved && !saved.follow) {
+      follow.current = false;
+      restoreTarget.current = saved.scrollTop;
+      node.scrollTop = saved.scrollTop;
+      programmaticTop.current = node.scrollTop;
+      if (Math.abs(node.scrollTop - saved.scrollTop) <= 2) {
+        restoreTarget.current = null;
+      }
+    } else {
+      follow.current = true;
+      restoreTarget.current = null;
+      node.scrollTop = node.scrollHeight;
+      programmaticTop.current = node.scrollTop;
+      scrollMemory?.set(threadKey, { follow: true, scrollTop: node.scrollTop });
+    }
+    // Only run on mount of this thread instance (keyed by threadKey).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const node = log.current;
     if (!node) return;
     const observer = new ResizeObserver(() => {
-      if (follow.current) node.scrollTop = node.scrollHeight;
+      if (restoreTarget.current !== null) {
+        node.scrollTop = restoreTarget.current;
+        programmaticTop.current = node.scrollTop;
+        if (Math.abs(node.scrollTop - restoreTarget.current) <= 2) {
+          restoreTarget.current = null;
+        }
+        return;
+      }
+      if (follow.current) {
+        node.scrollTop = node.scrollHeight;
+        programmaticTop.current = node.scrollTop;
+        scrollMemory?.set(threadKey, { follow: true, scrollTop: node.scrollTop });
+      }
     });
     observer.observe(node);
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
+  }, [scrollMemory, threadKey]);
+
+  useLayoutEffect(() => {
     const node = log.current;
-    if (node && lines.at(-1)?.role === "You") {
+    const anchor = prependAnchor.current;
+    if (!node || !anchor) return;
+    if (revealedTopics.length > anchor.count) {
+      const delta = node.scrollHeight - anchor.scrollHeight;
+      node.scrollTop = anchor.scrollTop + delta;
+      programmaticTop.current = node.scrollTop;
+      follow.current = false;
+      restoreTarget.current = null;
+      scrollMemory?.set(threadKey, { follow: false, scrollTop: node.scrollTop });
+      prependAnchor.current = null;
+    }
+  }, [revealedTopics.length, scrollMemory, threadKey]);
+
+  useLayoutEffect(() => {
+    if (resetSignal === lastReset.current) return;
+    lastReset.current = resetSignal;
+    prependAnchor.current = null;
+    restoreTarget.current = null;
+    const node = log.current;
+    if (!node) return;
+    follow.current = true;
+    node.scrollTop = node.scrollHeight;
+    programmaticTop.current = node.scrollTop;
+    scrollMemory?.set(threadKey, { follow: true, scrollTop: node.scrollTop });
+  }, [resetSignal, scrollMemory, threadKey]);
+
+  useEffect(() => {
+    const last = lines.at(-1);
+    const prevId = lastLineId.current;
+    lastLineId.current = last?.id;
+    const node = log.current;
+    if (node && last?.role === "You" && last.id !== prevId) {
+      restoreTarget.current = null;
       follow.current = true;
       node.scrollTop = node.scrollHeight;
+      programmaticTop.current = node.scrollTop;
+      scrollMemory?.set(threadKey, { follow: true, scrollTop: node.scrollTop });
     }
-  }, [lines]);
+  }, [lines, scrollMemory, threadKey]);
+
+  const hasEarlier = isOngoing && (revealedTopics.length > 0 || unrevealedCount > 0);
   return (
     <div
       ref={log}
@@ -251,65 +402,114 @@ export function Conversation({
       aria-label="Conversation"
       onScroll={(e) => {
         const node = e.currentTarget;
+        if (
+          programmaticTop.current !== null &&
+          Math.abs(node.scrollTop - programmaticTop.current) <= 2
+        ) {
+          programmaticTop.current = null;
+          return;
+        }
+        programmaticTop.current = null;
+        restoreTarget.current = null;
         follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
+        scrollMemory?.set(threadKey, { follow: follow.current, scrollTop: node.scrollTop });
       }}
     >
       <div className="transcript">
-        {!lines.length && !failed.length && (
-          <div className="intro">
-            <h3>{view.group ? "Ask about this view" : "What would you like to build?"}</h3>
-            {view.agentEnabled ? (
-              <>
-                <p>Explore a preview in chat or ask me to build a page.</p>
-                <button
-                  disabled={running}
-                  onClick={() => void send("Show me Linux endpoints in chat.")}
-                >
-                  Show Linux endpoints
-                </button>
-                <button
-                  disabled={running}
-                  onClick={() => void send("Show the operating system breakdown in chat.")}
-                >
-                  Compare operating systems
-                </button>
-                {view.group &&
-                  !view.locked &&
-                  !view.group.pages[view.page]?.blocks.some((b) => b.component === "Summary") && (
-                    <button
-                      disabled={running}
-                      onClick={() => void send("Add a summary directly to this page.")}
-                    >
-                      Add a summary to this page
-                    </button>
-                  )}
-              </>
-            ) : (
-              <p>
-                Chat is off. You can explore the inventory and build workbenches without a model.
-              </p>
-            )}
+        {isOngoing && unrevealedCount > 0 && showEarlier && (
+          <div className="earlier-control">
+            <button
+              type="button"
+              className="show-earlier"
+              disabled={loadingEarlier}
+              onClick={() => {
+                const node = log.current;
+                if (node) {
+                  prependAnchor.current = {
+                    scrollTop: node.scrollTop,
+                    scrollHeight: node.scrollHeight,
+                    count: revealedTopics.length,
+                  };
+                }
+                follow.current = false;
+                restoreTarget.current = null;
+                void showEarlier();
+              }}
+            >
+              {loadingEarlier
+                ? "Loading earlier…"
+                : unrevealedCount === 1
+                  ? "Show earlier topic"
+                  : `Show earlier (${unrevealedCount} topics)`}
+            </button>
           </div>
         )}
-        {lines.map((line) =>
-          line.role === "Preview" ? (
-            <CardBoundary key={line.id}>
-              <div inert={running}>
-                <PreviewCard
-                  {...context}
-                  id={line.id}
-                  original={line.preview}
-                  changed={changes[line.id]}
-                />
-              </div>
-            </CardBoundary>
-          ) : (
-            <div key={line.id} className={"bubble " + line.role}>
-              <b>{line.role}</b>
-              {line.text}
+        {revealedTopics.map((topic) => (
+          <div key={topic.id} className="earlier-topic">
+            <div className="earlier-messages">
+              {renderLines(topic.lines, topic.id, topic.changes, running, context)}
             </div>
-          ),
+            <div className="topic-divider" role="separator">
+              <span>New topic</span>
+            </div>
+          </div>
+        ))}
+        {isOngoing && revealedTopics.length === 0 && unrevealedCount > 0 && lines.length > 0 && (
+          <div className="topic-divider" role="separator">
+            <span>Current topic</span>
+          </div>
         )}
+        {!lines.length && !failed.length && (
+          <>
+            {hasEarlier && revealedTopics.length > 0 ? (
+              <p className="topic-hint">
+                New topic started. Context was reset; earlier messages stay above for reference.
+              </p>
+            ) : (
+              <div className="intro">
+                <h3>{view.group ? "Ask about this view" : "How can I help?"}</h3>
+                {view.agentEnabled ? (
+                  <>
+                    <p>Explore a preview or ask me to build a workbench.</p>
+                    <button
+                      type="button"
+                      disabled={running}
+                      onClick={() => void send("Show me Linux endpoints in a preview.")}
+                    >
+                      Show Linux endpoints
+                    </button>
+                    <button
+                      type="button"
+                      disabled={running}
+                      onClick={() => void send("Show the operating system breakdown in a preview.")}
+                    >
+                      Compare operating systems
+                    </button>
+                    {view.group &&
+                      !view.locked &&
+                      !view.group.pages[view.page]?.blocks.some(
+                        (b) => b.component === "Summary",
+                      ) && (
+                        <button
+                          type="button"
+                          disabled={running}
+                          onClick={() => void send("Add a summary directly to this page.")}
+                        >
+                          Add a summary to this page
+                        </button>
+                      )}
+                  </>
+                ) : (
+                  <p>
+                    Assistant is off. You can explore the inventory and build workbenches without a
+                    model.
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {renderLines(lines, threadId, changes, running, context)}
         {failed.map((item) => (
           <FailedPrompt
             key={item.id}
