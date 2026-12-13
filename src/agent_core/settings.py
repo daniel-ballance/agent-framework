@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,8 +16,13 @@ class Settings(BaseSettings):
     )
 
     debug: bool = False
-    model: str | None = None
+    model: str | None = "chatgpt:gpt-6.1-terra"
     database: Path = Path(".agent-core/workspace.sqlite3")
+
+    @field_validator("model")
+    @classmethod
+    def allow_manual(cls, value: str | None) -> str | None:
+        return value or None
 
 
 def load_settings() -> Settings:

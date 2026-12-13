@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { Conversation } from "./Conversation";
 import { Editor } from "./Editor";
 import { exportGroup, importGroup } from "./lib/files";
 import { Surface } from "./Surface";
@@ -25,12 +26,26 @@ import type { Group } from "./lib/console";
 type Draft = { initial: Group; replace: string | null; revision: number };
 
 export function App() {
-  const { view, act, error, setError, lines, send, running, wake, setWake, refresh } = useConsole();
+  const {
+    changes,
+    updatePreview,
+    view,
+    act,
+    error,
+    setError,
+    lines,
+    send,
+    running,
+    wake,
+    setWake,
+    refresh,
+  } = useConsole();
   const [panel, setPanel] = useState<"hide" | "show" | "wide">(() =>
     window.innerWidth <= 1040 ? "hide" : "show",
   );
   const [draft, setDraft] = useState<Draft>();
   const [text, setText] = useState("");
+  const toggle = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   if (!view)
     return (
@@ -75,15 +90,17 @@ export function App() {
         >
           <RefreshCw />
         </button>
-        <button
-          aria-label="Agent panel"
-          aria-expanded={!group || panel !== "hide"}
-          onClick={() => setPanel(panel === "hide" ? "show" : "hide")}
-          disabled={!group}
-        >
-          <PanelRight />
-          Agent
-        </button>
+        {group && (
+          <button
+            ref={toggle}
+            aria-label="Agent panel"
+            aria-expanded={panel !== "hide"}
+            onClick={() => setPanel(panel === "hide" ? "show" : "hide")}
+          >
+            <PanelRight />
+            Agent
+          </button>
+        )}
       </header>
       <nav>
         <button
@@ -212,7 +229,15 @@ export function App() {
           </main>
         )}
         {(!group || panel !== "hide") && (
-          <AgentPane className={`agent-pane ${!group ? "solo" : panel}`}>
+          <AgentPane
+            onKeyDown={(e) => {
+              if (group && e.key === "Escape") {
+                setPanel("hide");
+                toggle.current?.focus();
+              }
+            }}
+            className={`agent-pane ${!group ? "solo" : panel}`}
+          >
             <AgentHeading
               className="agent-heading"
               id={!group ? "content" : undefined}
@@ -220,6 +245,7 @@ export function App() {
             >
               <Bot />
               Agent
+              {view.agentLabel && <small>{view.agentLabel}</small>}
               {group && (
                 <>
                   <button
@@ -228,37 +254,25 @@ export function App() {
                   >
                     {panel === "show" ? <Maximize2 /> : <Minimize2 />}
                   </button>
-                  <button aria-label="Hide agent" onClick={() => setPanel("hide")}>
+                  <button
+                    aria-label="Hide agent"
+                    onClick={() => {
+                      setPanel("hide");
+                      toggle.current?.focus();
+                    }}
+                  >
                     <X />
                   </button>
                 </>
               )}
             </AgentHeading>
-            <div className="messages" role="log">
-              {!lines.length && (
-                <>
-                  <h3>{group ? "Ask about this view" : "What would you like to build?"}</h3>
-                  <p>
-                    {view.agentEnabled
-                      ? "Try “Build a workbench with a Linux endpoint table.”"
-                      : "Chat is off. You can explore the inventory and build workbenches without a model."}
-                  </p>
-                </>
-              )}
-              {lines.map(({ id, role, text }) => (
-                <div key={id} className={role}>
-                  <b>{role}</b>
-                  {text}
-                </div>
-              ))}
-              {running && <small>Working…</small>}
-            </div>
-            <section className="activity">
-              <h3>Recent activity</h3>
+            <Conversation {...{ lines, running, view, act, edit, send, changes, updatePreview }} />
+            <details className="activity">
+              <summary>Recent activity {wake && " · Wake enabled"}</summary>
               {view.recent.length ? (
                 view.recent.slice(-3).map((action, i) => <p key={i}>{action}</p>)
               ) : (
-                <p>Inventory opened</p>
+                <p>No activity yet</p>
               )}
               <label htmlFor="allow-wake">
                 <input
@@ -270,17 +284,20 @@ export function App() {
                 />
                 Allow components to wake agent
               </label>
-            </section>
+            </details>
             <form
               className="composer"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (running || !text.trim()) return;
                 void send(text);
                 setText("");
               }}
             >
               <input
-                disabled={!view.agentEnabled || running}
+                disabled={!view.agentEnabled}
+                name="message"
+                enterKeyHint="send"
                 aria-label="Message"
                 placeholder={view.agentEnabled ? "Ask the agent…" : "Model not configured"}
                 value={text}

@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { execFileSync } from "node:child_process";
+import { HttpAgent } from "@ag-ui/client";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { Conversation } from "./Conversation";
+import { viewSchema } from "./lib/console";
+import { runTurn, type ChatLine } from "./lib/conversation";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("only a matched inline MCP result becomes an interactive card across both contexts", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const [payload, initial] = execFileSync(
+    "uv",
+    [
+      "run",
+      "--directory",
+      "..",
+      "--locked",
+      "python",
+      "-c",
+      [
+        "from agent_core.surface import preview, snapshot",
+        "from agent_core.workbench import Block, Workspace",
+        "print(preview(Block(component='EndpointTable', platform='Linux'),None).model_dump_json())",
+        "print(snapshot(Workspace(), True).model_dump_json())",
+      ].join("\n"),
+    ],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n");
+  if (!initial || !payload) throw new Error("No preview fixture");
+  const view = viewSchema.parse(JSON.parse(initial));
+  const agent = new HttpAgent({
+    url: "/ag-ui",
+    fetch: async (_, init) => {
+      const { threadId, runId } = JSON.parse(String(init.body));
+      const events = [
+        { type: "RUN_STARTED", threadId, runId },
+        ...["read_console", "render_inline", "render_inline"].flatMap((toolCallName, i) => {
+          const toolCallId = "tool" + i;
+          return [
+            { type: "TOOL_CALL_START", toolCallId, toolCallName },
+            { type: "TOOL_CALL_ARGS", toolCallId, delta: "{}" },
+            { type: "TOOL_CALL_END", toolCallId },
+            {
+              type: "TOOL_CALL_RESULT",
+              toolCallId,
+              messageId: "result" + i,
+              content: i === 2 ? "invalid" : payload,
+            },
+          ];
+        }),
+        { type: "RUN_FINISHED", threadId, runId },
+      ];
+      return new Response(events.map((e) => "data: " + JSON.stringify(e) + "\n\n").join(""), {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
+  let lines: ChatLine[] = [];
+  await runTurn(agent, "Show Linux", 0, {
+    setLines: (next) => {
+      lines = next;
+    },
+    accept: vi.fn(),
+    setError: vi.fn(),
+  });
+  expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Agent"]);
+  const act = vi.fn(async () => true);
+  const props = {
+    view,
+    lines,
+    act,
+    send: vi.fn(),
+    edit: vi.fn(),
+    changes: {},
+    running: false,
+    updatePreview: vi.fn(),
+  };
+  const { rerender } = render(<Conversation {...props} />);
+  expect(await screen.findByText("SEA-019")).toBeTruthy();
+  expect(screen.queryByText("SEA-014")).toBeNull();
+  expect(screen.getByText(/couldn’t be displayed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Add to a copy/ }));
+  expect(props.edit).toHaveBeenCalledOnce();
+  expect(act).not.toHaveBeenCalled();
+  const solo = {
+    ...view,
+    locked: false,
+    group: null,
+    surface: null,
+    destinations: { Fleet: ["Overview", "Devices"] },
+  };
+  rerender(<Conversation {...props} view={solo} />);
+  const destination = screen.getByRole("combobox", { name: "Destination" });
+  fireEvent.change(destination, { target: { value: JSON.stringify(["Fleet", 1, "Devices"]) } });
+  fireEvent.click(screen.getByRole("button", { name: /Add to page/ }));
+  const block = JSON.parse(payload).block;
+  expect(act).toHaveBeenCalledWith("add_component", { title: "Fleet", page: 1, block });
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /Add to page/ }).hasAttribute("disabled")).toBe(
+      false,
+    ),
+  );
+  rerender(<Conversation {...props} view={{ ...view, locked: false }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Add to page/ }));
+  expect(act).toHaveBeenLastCalledWith("add_component", { block });
+  expect(props.send).not.toHaveBeenCalled();
+});

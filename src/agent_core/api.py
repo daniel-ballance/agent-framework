@@ -28,7 +28,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     provider = model or (
         resolve_model(settings.model) if settings.model is not None else None
     )
-    server = create_server(Store(settings.database), provider is not None)
+    label = "GPT-6.1 Terra · Low" if provider == "openai-codex:gpt-6.1-terra" else None
+    server = create_server(Store(settings.database), provider is not None, label)
     agent = create_agent(server, provider) if provider is not None else None
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     api = FastAPI(title="agent-core", debug=settings.debug, lifespan=transport.lifespan)

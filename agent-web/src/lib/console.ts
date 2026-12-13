@@ -8,6 +8,7 @@ const block = z
     component: z.enum(components),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
+    platform: z.enum(["All", "Windows", "macOS", "Linux"]).nullish(),
   })
   .strict();
 const page = z.object({ title: z.string(), blocks: z.array(block).nonempty() }).strict();
@@ -20,19 +21,28 @@ export const groupSchema = z
   .strict();
 export type Group = z.infer<typeof groupSchema>;
 export type Block = z.infer<typeof block>;
+export const previewSchema = z.object({
+  kind: z.literal("inline"),
+  block,
+  selected: z.string().nullable(),
+  surface: CreateSurfaceMessageSchema,
+});
+export type Preview = z.infer<typeof previewSchema>;
 export const viewSchema = z.object({
   revision: z.number().int(),
   group: groupSchema.nullable(),
   groups: z.array(z.string()),
+  destinations: z.record(z.array(z.string())).default({}),
   locked: z.boolean(),
   agentEnabled: z.boolean(),
+  agentLabel: z.string().nullish(),
   recent: z.array(z.string()),
   page: z.number().int(),
   surface: CreateSurfaceMessageSchema.nullable(),
 });
 export type View = z.infer<typeof viewSchema>;
 export type Action = (
-  name: "filter_endpoints" | "select_endpoint" | "open_page" | "save_group",
+  name: "filter_endpoints" | "select_endpoint" | "open_page" | "save_group" | "add_component",
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -47,10 +57,10 @@ async function connect() {
   return client;
 }
 
-export async function call(
-  name: Parameters<Action>[0] | "read_console" = "read_console",
+async function request(
+  name: Parameters<Action>[0] | "render_inline" | "read_console",
   args: Record<string, unknown> = {},
-): Promise<View> {
+): Promise<unknown> {
   connection ??= connect().catch((error) => {
     connection = undefined;
     throw error;
@@ -61,5 +71,16 @@ export async function call(
     const error = Array.isArray(result.content) ? result.content[0] : undefined;
     throw new Error(error?.type === "text" ? error.text : "Console operation failed");
   }
-  return viewSchema.parse(result.structuredContent);
+  return result.structuredContent;
+}
+
+export async function call(
+  name: Parameters<Action>[0] | "read_console" = "read_console",
+  args: Record<string, unknown> = {},
+) {
+  return viewSchema.parse(await request(name, args));
+}
+
+export async function renderInline(block: Block, selected: string | null) {
+  return previewSchema.parse(await request("render_inline", { block, selected }));
 }

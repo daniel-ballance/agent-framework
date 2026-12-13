@@ -1,7 +1,31 @@
 import { useId, useRef, useState, useEffect } from "react";
-import { ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { components, type Block, type Group } from "./lib/console";
+import { v4 } from "uuid";
+import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { groupSchema, components, type Block, type Group } from "./lib/console";
 
+function draftBlock(block: Block) {
+  return { ...block, key: v4() };
+}
+function makeDraft(group: Group) {
+  return {
+    ...group,
+    pages: group.pages.map((page) => ({ ...page, blocks: page.blocks.map(draftBlock) })),
+  };
+}
+function definition(draft: ReturnType<typeof makeDraft>): Group {
+  return groupSchema.parse({
+    ...draft,
+    pages: draft.pages.map((page) => ({
+      ...page,
+      blocks: page.blocks.map(({ component, notify, platform, text }) => ({
+        component,
+        notify,
+        platform,
+        text,
+      })),
+    })),
+  });
+}
 export function Editor({
   initial,
   close,
@@ -14,7 +38,9 @@ export function Editor({
   const titleId = useId();
   const groupId = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(() => makeDraft(initial));
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     const dialog = ref.current;
@@ -23,19 +49,24 @@ export function Editor({
       dialog.showModal();
     }
   }, []);
-  function edit(fn: (group: Group) => void) {
+  function edit(fn: (group: typeof draft) => void) {
     const next = structuredClone(draft);
     fn(next);
     setDraft(next);
+    setError("");
   }
   return (
     <dialog ref={ref} onClose={close} aria-labelledby={titleId}>
       <form
+        aria-labelledby={titleId}
         onSubmit={async (event) => {
           event.preventDefault();
-          if (await save(draft)) ref.current?.close();
+          if (saving) return;
+          setSaving(true);
+          if (await save(definition(draft))) ref.current?.close();
           else
             setError("Save failed. Check the name and reopen the editor if the workspace changed.");
+          setSaving(false);
         }}
       >
         <div className="line">
@@ -77,40 +108,53 @@ export function Editor({
               function update(patch: Partial<Block>) {
                 edit((g) => Object.assign(g.pages[i]!.blocks[j]!, patch));
               }
+              function move(delta: number) {
+                edit((g) => {
+                  const blocks = g.pages[i]!.blocks;
+                  blocks.splice(j + delta, 0, ...blocks.splice(j, 1));
+                });
+                setStatus(`Moved component to position ${j + delta + 1} on ${page.title}.`);
+              }
               return (
-                <div key={j}>
+                <div key={block.key} className="editor-block">
                   <div className="line">
                     <select
                       aria-label={`Component ${j + 1} on page ${i + 1}`}
                       value={block.component}
-                      onChange={(e) => update({ component: e.target.value as Block["component"] })}
+                      onChange={(e) =>
+                        update({
+                          component: e.target.value as Block["component"],
+                          platform: null,
+                          text: "",
+                          notify: "stage",
+                        })
+                      }
                     >
                       {components.map((c) => (
-                        <option key={c}>{c}</option>
+                        <option key={c} value={c}>
+                          {c === "EndpointTable"
+                            ? "Endpoint table"
+                            : c === "Platforms"
+                              ? "Operating systems"
+                              : c}
+                        </option>
                       ))}
                     </select>
-                    {["EndpointTable", "Platforms"].includes(block.component) && (
-                      <select
-                        aria-label={`Agent notification ${j + 1} on page ${i + 1}`}
-                        value={block.notify}
-                        onChange={(e) => update({ notify: e.target.value as Block["notify"] })}
-                      >
-                        <option value="stage">Stage activity</option>
-                        <option value="wake">Wake agent</option>
-                      </select>
-                    )}
                     <button
                       type="button"
                       aria-label={`Move up ${j + 1} on page ${i + 1}`}
                       disabled={!j}
-                      onClick={() =>
-                        edit((g) => {
-                          const blocks = g.pages[i]!.blocks;
-                          blocks.splice(j - 1, 0, ...blocks.splice(j, 1));
-                        })
-                      }
+                      onClick={() => move(-1)}
                     >
                       <ArrowUp />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={j === page.blocks.length - 1}
+                      aria-label={`Move down ${j + 1} on page ${i + 1}`}
+                      onClick={() => move(1)}
+                    >
+                      <ArrowDown />
                     </button>
                     <button
                       type="button"
@@ -121,9 +165,44 @@ export function Editor({
                       <Trash2 />
                     </button>
                   </div>
+                  {block.component !== "Note" && (
+                    <div className="block-settings">
+                      <label>
+                        Starting filter
+                        <select
+                          name="platform"
+                          aria-label={`Starting filter ${j + 1} on page ${i + 1}`}
+                          value={block.platform ?? ""}
+                          onChange={(e) =>
+                            update({ platform: (e.target.value || null) as Block["platform"] })
+                          }
+                        >
+                          <option value="">Follow page</option>
+                          <option value="All">All platforms</option>
+                          <option>Windows</option>
+                          <option>macOS</option>
+                          <option>Linux</option>
+                        </select>
+                      </label>
+                      {["EndpointTable", "Platforms"].includes(block.component) && (
+                        <label>
+                          Agent notification
+                          <select
+                            aria-label={`Agent notification ${j + 1} on page ${i + 1}`}
+                            value={block.notify}
+                            onChange={(e) => update({ notify: e.target.value as Block["notify"] })}
+                          >
+                            <option value="stage">Stage activity</option>
+                            <option value="wake">Wake agent</option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  )}
                   {block.component === "Note" && (
                     <textarea
                       aria-label={`Note ${j + 1} on page ${i + 1}`}
+                      required
                       maxLength={500}
                       value={block.text}
                       onChange={(e) => update({ text: e.target.value })}
@@ -137,7 +216,9 @@ export function Editor({
               disabled={page.blocks.length >= 12}
               onClick={() =>
                 edit((g) =>
-                  g.pages[i]!.blocks.push({ component: "Note", text: "", notify: "stage" }),
+                  g.pages[i]!.blocks.push(
+                    draftBlock({ component: "Note", text: "", notify: "stage" }),
+                  ),
                 )
               }
             >
@@ -153,7 +234,7 @@ export function Editor({
             edit((g) =>
               g.pages.push({
                 title: "New page",
-                blocks: [{ component: "EndpointTable", text: "", notify: "stage" }],
+                blocks: [draftBlock({ component: "EndpointTable", text: "", notify: "stage" })],
               }),
             )
           }
@@ -161,12 +242,17 @@ export function Editor({
           <Plus />
           Page
         </button>
+        <span role="status" className="sr-only">
+          {status}
+        </span>
         {error && <p role="alert">{error}</p>}
         <footer>
           <button type="button" onClick={() => ref.current?.close()}>
             Cancel
           </button>
-          <button className="primary">Save workbench</button>
+          <button className="primary" disabled={saving}>
+            Save workbench
+          </button>
         </footer>
       </form>
     </dialog>

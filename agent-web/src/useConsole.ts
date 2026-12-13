@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { HttpAgent } from "@ag-ui/client";
-import { call, type Action, type View } from "./lib/console";
+import { call, type Preview, type Action, type View } from "./lib/console";
 
 import { runTurn, type ChatLine } from "./lib/conversation";
 const describe = (error: unknown) =>
@@ -13,12 +13,15 @@ export function useConsole() {
   const [running, setRunning] = useState(false);
   const [wake, setWake] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([]);
+  const [changes, setChanges] = useState<Record<string, Preview>>({});
   const conversation = useRef<HttpAgent | null>(null);
   const accept = useCallback((next: View) => {
     setView((prev) =>
       prev &&
       (prev.revision > next.revision ||
-        (prev.revision === next.revision && prev.agentEnabled === next.agentEnabled))
+        (prev.revision === next.revision &&
+          prev.agentEnabled === next.agentEnabled &&
+          prev.agentLabel === next.agentLabel))
         ? prev
         : next,
     );
@@ -54,7 +57,7 @@ export function useConsole() {
     try {
       const { HttpAgent } = await import("@ag-ui/client");
       const agent = (conversation.current ??= new HttpAgent({ url: "/ag-ui" }));
-      await runTurn(agent, text, revision, { accept, setLines, setError });
+      await runTurn(agent, text, revision, { accept, setLines, setError }, changes);
     } catch (e) {
       setError(describe(e));
     } finally {
@@ -88,6 +91,15 @@ export function useConsole() {
     act,
     error: error || (offline ? "Reconnecting to the console…" : ""),
     setError,
+    changes,
+    updatePreview(id: string, preview: Preview) {
+      setChanges((previous) => {
+        // Preserve the order of the most recently touched cards for the next turn.
+        const next = { ...previous };
+        delete next[id];
+        return { ...next, [id]: preview };
+      });
+    },
     lines,
     send,
     running,

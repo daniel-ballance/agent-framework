@@ -19,6 +19,7 @@ const schema = z.object({
   data: CommonSchemas.DynamicValue,
   notify: z.enum(["wake", "stage"]),
   text: z.string(),
+  scope: z.number().int().optional(),
 });
 const column = createComponentImplementation(
   {
@@ -37,32 +38,37 @@ const column = createComponentImplementation(
 );
 
 const summary = createComponentImplementation({ name: "Summary", schema }, ({ props }) => {
-  const { rows, online } = inventory.parse(props.data);
+  const { rows, online, platform } = inventory.parse(props.data);
   return (
-    <section className="metrics">
-      <div>
-        <Monitor />
-        Endpoints<strong>{rows.length}</strong>
-      </div>
-      <div>
-        <CircleCheck color="#00876b" />
-        Online<strong>{online}</strong>
-      </div>
-      <div>
-        <CircleDashed color="#c87918" />
-        Offline<strong>{rows.length - online}</strong>
-      </div>
-    </section>
+    <>
+      {platform !== "All" && <small className="scope-label">{platform} endpoints</small>}
+      <section className="metrics">
+        <div>
+          <Monitor />
+          Endpoints<strong>{rows.length}</strong>
+        </div>
+        <div>
+          <CircleCheck color="#00876b" />
+          Online<strong>{online}</strong>
+        </div>
+        <div>
+          <CircleDashed color="#c87918" />
+          Offline<strong>{rows.length - online}</strong>
+        </div>
+      </section>
+    </>
   );
 });
 const platforms = createComponentImplementation({ name: "Platforms", schema }, ({ props }) => {
+  const scope = props.scope === undefined ? {} : { scope: props.scope };
   const { counts, platform } = inventory.parse(props.data);
   const act = useContext(Actions);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
     <section className="card">
       <h2>
-        Operating systems <small>All endpoints</small>
+        Operating systems{" "}
+        <small>{platform === "All" ? "All endpoints" : platform + " selected"}</small>
       </h2>
       <div className="platforms">
         {Object.entries(counts).map(([name, count]) => (
@@ -72,7 +78,7 @@ const platforms = createComponentImplementation({ name: "Platforms", schema }, (
             onClick={() =>
               void act(
                 "filter_endpoints",
-                { platform: platform === name ? "All" : name },
+                { ...scope, platform: platform === name ? "All" : name },
                 props.notify,
               )
             }
@@ -90,6 +96,7 @@ const platforms = createComponentImplementation({ name: "Platforms", schema }, (
 });
 const table = createComponentImplementation({ name: "EndpointTable", schema }, ({ props }) => {
   const captionId = useId();
+  const scope = props.scope === undefined ? {} : { scope: props.scope };
   const { rows, selected, platform } = inventory.parse(props.data);
   const act = useContext(Actions);
   return (
@@ -99,7 +106,9 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
         <select
           aria-label="Operating system"
           value={platform}
-          onChange={(e) => void act("filter_endpoints", { platform: e.target.value }, props.notify)}
+          onChange={(e) =>
+            void act("filter_endpoints", { ...scope, platform: e.target.value }, props.notify)
+          }
         >
           {["All", "Windows", "macOS", "Linux"].map((os) => (
             <option key={os} value={os}>
@@ -130,7 +139,7 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
                     onClick={() =>
                       void act(
                         "select_endpoint",
-                        { name: row.name === selected ? null : row.name },
+                        { ...scope, name: row.name === selected ? null : row.name },
                         props.notify,
                       )
                     }

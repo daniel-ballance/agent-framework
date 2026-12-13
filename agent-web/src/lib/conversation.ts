@@ -1,12 +1,42 @@
 import type { AgentSubscriberParams, HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
-import { viewSchema, type View } from "./console";
+import { previewSchema, viewSchema, type Preview, type View } from "./console";
 
-export type ChatLine = { id: string; role: "You" | "Agent" | "Tool"; text: string };
+export type ChatLine =
+  | { id: string; role: "You" | "Agent"; text: string }
+  | { id: string; role: "Preview"; preview: Preview };
 
-function transcript(messages: AgentSubscriberParams["messages"]): ChatLine[] {
+function transcript(
+  messages: AgentSubscriberParams["messages"],
+  parsed: Map<string, Preview>,
+): ChatLine[] {
   const lines: ChatLine[] = [];
+  const previews = new Set<string>();
   for (const message of messages) {
+    if (message.role === "assistant") {
+      for (const tool of message.toolCalls ?? []) {
+        if (tool.function.name === "render_inline") previews.add(tool.id);
+      }
+    }
+    if (
+      message.role === "tool" &&
+      typeof message.content === "string" &&
+      previews.delete(message.toolCallId)
+    ) {
+      try {
+        // Assistant text deltas replay the transcript. Reuse completed tool results.
+        const preview =
+          parsed.get(message.content) ?? previewSchema.parse(JSON.parse(message.content));
+        parsed.set(message.content, preview);
+        lines.push({ id: message.toolCallId, role: "Preview", preview });
+      } catch {
+        lines.push({
+          id: message.toolCallId,
+          role: "Agent",
+          text: "This preview couldn’t be displayed.",
+        });
+      }
+    }
     if (message.role !== "assistant" && message.role !== "user") continue;
     if (typeof message.content === "string" && message.content) {
       lines.push({
@@ -14,11 +44,6 @@ function transcript(messages: AgentSubscriberParams["messages"]): ChatLine[] {
         role: message.role === "assistant" ? "Agent" : "You",
         text: message.content,
       });
-    }
-    if (message.role === "assistant") {
-      for (const tool of message.toolCalls ?? []) {
-        lines.push({ id: tool.id, role: "Tool", text: tool.function.name });
-      }
     }
   }
   return lines;
@@ -33,15 +58,20 @@ export async function runTurn(
     setLines: (lines: ChatLine[]) => void;
     setError: (error: string) => void;
   },
+  changes: Record<string, Preview> = {},
 ) {
-  agent.setState({ revision });
+  const previews = Object.entries(changes)
+    .slice(-12)
+    .map(([callId, { block, selected }]) => ({ callId, block, selected }));
+  const parsed = new Map<string, Preview>();
+  agent.setState(previews.length ? { revision, previews } : { revision });
   agent.addMessage({ id: v4(), role: "user", content: text });
-  handlers.setLines(transcript(agent.messages));
+  handlers.setLines(transcript(agent.messages, parsed));
   await agent.runAgent(
     {},
     {
       onMessagesChanged({ messages }) {
-        handlers.setLines(transcript(messages));
+        handlers.setLines(transcript(messages, parsed));
       },
       onStateSnapshotEvent({ event }) {
         handlers.accept(viewSchema.parse(event.snapshot));

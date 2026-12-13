@@ -1,0 +1,226 @@
+.agent-heading small {
+  margin-inline-start: 6px;
+  font-size: 11px;
+}
+.agent-heading button {
+  padding-inline: 6px;
+}
+.messages {
+  container-type: inline-size;
+  overscroll-behavior: contain;
+  padding: 18px 14px;
+}
+.transcript {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.bubble {
+  margin: 0;
+  justify-self: start;
+  max-width: 95%;
+}
+.bubble.You {
+  justify-self: end;
+}
+.bubble.Agent {
+  background: transparent;
+  padding: 0 5px;
+}
+.intro {
+  padding: 14px 6px;
+}
+.intro p {
+  margin-block-end: 16px;
+}
+.intro button {
+  display: block;
+  text-align: start;
+  margin-block: 8px;
+  color: var(--action);
+  font-size: 13px;
+}
+.activity summary {
+  cursor: pointer;
+  font-weight: 560;
+  padding: 4px 0;
+}
+.preview {
+  background: white;
+  border: 1px solid #cbd9e9;
+  border-radius: 12px;
+  box-shadow: 0 3px 8px #182e4408;
+  overflow: clip;
+}
+.preview-label,
+.preview footer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.preview-label {
+  padding: 11px 12px;
+  color: #204777;
+  background: #f0f6fd;
+}
+.preview-label small {
+  margin-inline-start: auto;
+}
+.preview .card,
+.preview .metrics > div {
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+}
+.preview .metrics {
+  gap: 0;
+}
+.preview .metrics > div {
+  padding: 14px;
+}
+.preview .scope-label {
+  padding: 10px 14px 0;
+}
+.preview .table-scroll {
+  max-block-size: min(34dvh, 19rem);
+}
+.preview footer {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.preview footer span {
+  color: #006a51;
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.preview footer button {
+  font-size: 13px;
+  color: var(--action);
+}
+.preview [role="alert"] {
+  position: static;
+}
+@container (inline-size < 32rem) {
+  .preview .metrics > div,
+  .preview .card:not(.grid) {
+    padding: 12px 9px;
+    font-size: 12px;
+  }
+  .preview .metrics svg,
+  .preview .grid h2 small {
+    display: none;
+  }
+  .preview .metrics strong {
+    font-size: 24px;
+  }
+  .preview h2 {
+    font-size: 14px;
+  }
+  .preview .platforms {
+    margin: 8px 0 0;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .preview .platforms button {
+    padding: 6px 3px;
+  }
+  .preview .grid h2 {
+    padding: 10px;
+    flex-wrap: wrap;
+  }
+  .preview .grid select {
+    padding: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .agent-pane:not(.solo),
+  .agent-pane.wide {
+    width: 100%;
+  }
+  .agent-heading button:first-of-type {
+    display: none;
+  }
+  .agent-heading button:last-of-type {
+    margin-left: auto;
+  }
+}
+/* Keep sticky table headers inside their own side of the split view. */
+.content > main {
+  isolation: isolate;
+}
+@media (max-width: 700px) {
+  .content:has(aside) > main {
+    display: none;
+  }
+}
+.destination {
+  flex: 1 1 165px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.destination select {
+  display: block;
+  margin-top: 3px;
+  width: 100%;
+  color: #182839;
+}
+.preview footer {
+  align-items: flex-end;
+}
+@media (pointer: coarse) {
+  .destination select,
+  dialog select,
+  .grid select {
+    font-size: 16px;
+    min-height: 48px;
+  }
+}
+dialog footer {
+  position: sticky;
+  bottom: -1px;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+dialog .editor-block {
+  padding-block: 4px 14px;
+  border-block-start: 1px solid var(--line);
+}
+.editor-block .line {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.editor-block .line select {
+  flex: 1 1 0;
+}
+.editor-block .line button {
+  padding-inline: 8px;
+}
+.block-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.block-settings label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.block-settings select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  color: #182839;
+  font-size: 14px;
+}
+@media (pointer: coarse) {
+  .block-settings select {
+    font-size: 16px;
+    padding-inline: 4px;
+  }
+}

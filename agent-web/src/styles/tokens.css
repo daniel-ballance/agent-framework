@@ -327,7 +327,7 @@ th {
 }
 .agent-pane {
   background: white;
-  flex: 0 0 clamp(300px, 24vw, 410px);
+  flex: 0 0 clamp(355px, 29vw, 460px);
   border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -369,12 +369,12 @@ h2 button:first-of-type {
   color: var(--muted);
   line-height: 1.65;
 }
-.messages div,
+.bubble,
 .note {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.messages div {
+.bubble {
   margin-bottom: 12px;
   padding: 10px 12px;
   border-radius: 8px;
@@ -383,11 +383,7 @@ h2 button:first-of-type {
 .messages .You {
   background: var(--tint);
 }
-.messages .Tool {
-  color: var(--action);
-  font: 12px monospace;
-}
-.messages b {
+.bubble b {
   display: block;
   margin-bottom: 3px;
   font: 600 12px system-ui;

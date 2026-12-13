@@ -21,6 +21,7 @@ class Definition(BaseModel):
 class Block(Definition):
     component: Literal["Summary", "Platforms", "EndpointTable", "Note"]
     notify: Literal["stage", "wake"] = "stage"
+    platform: Platform | None = None
     text: str = Field(default="", max_length=500)
 
 
@@ -59,6 +60,7 @@ class Workspace(BaseModel):
     page: int = 0
     platform: Platform = "All"
     selected: str | None = None
+    filters: dict[int, Platform] = Field(default_factory=dict)
     recent: list[str] = Field(default_factory=list)
 
     @property
@@ -75,6 +77,7 @@ class Workspace(BaseModel):
         if page < 0 or page >= (len(group.pages) if group else 1):
             raise ValueError("Unknown page")
         self.surface_revision = self.revision + 1
+        self.filters.clear()
         self.page, self.platform, self.selected = page, "All", None
         return (
             f"Opened {title} / {group.pages[page].title}" if group else "Opened Agent"
@@ -90,8 +93,35 @@ class Workspace(BaseModel):
                 raise ValueError("Unknown workbench")
             del self.saved[replace]
         self.saved[group.title] = group
-        self.navigate(group.title, 0)
+        if replace is not None and replace == self.active:
+            self.active = group.title
+            self.page = min(self.page, len(group.pages) - 1)
+            self.surface_revision = self.revision + 1
+            self.filters.clear()
+        else:
+            self.navigate(group.title, 0)
         return f"Saved {group.title}"
+
+    def append(self, block: Block) -> str:
+        if self.active is None or self.active not in self.saved:
+            raise ValueError("Open an editable page first")
+        page = self.saved[self.active].pages[self.page]
+        if block in page.blocks:
+            raise ValueError("This component is already on the page")
+        if len(page.blocks) >= 12:
+            raise ValueError("This page already has 12 components")
+        page.blocks.append(block)
+        self.surface_revision = self.revision + 1
+        return f"Added {block.component} to {self.active} / {page.title}"
+
+    def scope(self, index: int) -> Platform:
+        group = self.group
+        if group is None or not 0 <= index < len(group.pages[self.page].blocks):
+            raise ValueError("Unknown component")
+        block = group.pages[self.page].blocks[index]
+        if block.platform is None:
+            raise ValueError("Component follows the page filter")
+        return self.filters.get(index, block.platform)
 
 
 class Store:

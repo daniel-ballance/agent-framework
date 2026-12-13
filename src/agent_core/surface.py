@@ -1,12 +1,12 @@
 """Project the active page into a self-contained A2UI 1.0 surface."""
 
-from typing import Any
+from typing import Any, Literal
 
 from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
 from pydantic import BaseModel, ConfigDict, field_serializer
 from pydantic.alias_generators import to_camel
 
-from agent_core.workbench import INVENTORY, Group, Workspace
+from agent_core.workbench import INVENTORY, Block, Group, Platform, Workspace
 
 CATALOG = "urn:agent-core:console:v1"
 # Synthetic inventory for the local example.
@@ -25,82 +25,123 @@ ENDPOINTS = [
 ]
 
 
-def visible(state: Workspace) -> list[dict[str, str]]:
-    return [r for r in ENDPOINTS if state.platform in ("All", r["platform"])]
+def visible(platform: Platform) -> list[dict[str, str]]:
+    return [r for r in ENDPOINTS if platform in ("All", r["platform"])]
 
 
-def surface(state: Workspace) -> CreateSurfaceMessage | None:
-    group = state.group
-    if group is None:
-        return None
-    blocks = group.pages[state.page].blocks
-    components = [
-        {
-            "id": f"b{i}",
-            "component": block.component,
-            "notify": block.notify,
-            "text": block.text,
-            "data": {"@path": "/inventory"},
-        }
-        for i, block in enumerate(blocks)
-    ]
-    root = {
-        "id": "root",
-        "component": "Column",
-        "children": [b["id"] for b in components],
-    }
-    rows = visible(state)
-    online = sum(row["status"] == "Online" for row in rows)
-    inventory = {
+def inventory(platform: Platform, selected: str | None) -> dict[str, Any]:
+    rows = visible(platform)
+    return {
         "rows": rows,
-        "online": online,
-        "selected": state.selected,
-        "platform": state.platform,
+        "online": sum(row["status"] == "Online" for row in rows),
+        "selected": selected,
+        "platform": platform,
         "counts": {
             os: sum(row["platform"] == os for row in ENDPOINTS)
             for os in ("Windows", "macOS", "Linux")
         },
     }
+
+
+def project(
+    surface_id: str, blocks: list[Block], state: Workspace
+) -> CreateSurfaceMessage:
+    data = {"inventory": inventory(state.platform, state.selected)}
+    components: list[dict[str, Any]] = []
+    for index, block in enumerate(blocks):
+        key = "inventory"
+        if block.platform is not None and state.group is not None:
+            key = f"scope{index}"
+            data[key] = inventory(state.scope(index), state.selected)
+        components.append(
+            {
+                "id": f"b{index}",
+                "component": block.component,
+                "notify": block.notify,
+                "text": block.text,
+                "data": {"@path": f"/{key}"},
+                **({"scope": index} if key != "inventory" else {}),
+            }
+        )
+    root = {
+        "id": "root",
+        "component": "Column",
+        "children": [b["id"] for b in components],
+    }
     return CreateSurfaceMessage(
         createSurface=CreateSurface(
-            surfaceId=f"page-{state.surface_revision}",
+            surfaceId=surface_id,
             catalogId=CATALOG,
             components=[root, *components],
-            dataModel={"inventory": inventory},
+            dataModel=data,
         )
     )
 
 
-class Snapshot(BaseModel):
-    """The result shared by MCP structured content and AG-UI state events."""
-
+class SurfacePayload(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
     )
 
+    @field_serializer("surface", when_used="unless-none", check_fields=False)
+    def serialize_surface(self, value: CreateSurfaceMessage) -> dict[str, Any]:
+        return value.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
+class Preview(SurfacePayload):
+    kind: Literal["inline"] = "inline"
+    block: Block
+    selected: str | None
+    surface: CreateSurfaceMessage
+
+
+def preview(block: Block, selected: str | None) -> Preview:
+    platform = block.platform or "All"
+    if selected is not None and not any(
+        r["name"] == selected for r in visible(platform)
+    ):
+        raise ValueError("Endpoint is not visible")
+    state = Workspace(active=None, platform=platform, selected=selected)
+    return Preview(
+        block=block,
+        selected=selected,
+        surface=project(f"inline-{block.component}", [block], state),
+    )
+
+
+class Snapshot(SurfacePayload):
+    """The result shared by MCP structured content and AG-UI state events."""
+
     revision: int
     agent_enabled: bool
+    agent_label: str | None
     groups: list[str]
+    destinations: dict[str, list[str]]
     locked: bool
     group: Group | None
     page: int
     recent: list[str]
     surface: CreateSurfaceMessage | None
 
-    @field_serializer("surface", when_used="unless-none")
-    def serialize_surface(self, value: CreateSurfaceMessage) -> dict[str, Any]:
-        # Optional envelope properties must be absent on the A2UI wire.
-        return value.model_dump(mode="json", by_alias=True, exclude_none=True)
 
-
-def snapshot(state: Workspace, enabled: bool) -> Snapshot:
+def snapshot(state: Workspace, enabled: bool, label: str | None = None) -> Snapshot:
+    group = state.group
     return Snapshot(
         revision=state.revision,
         agent_enabled=enabled,
+        agent_label=label,
         groups=[INVENTORY.title, *state.saved],
+        destinations={
+            name: [page.title for page in saved.pages]
+            for name, saved in state.saved.items()
+        },
         locked=state.active == INVENTORY.title,
-        group=state.group,
+        group=group,
         page=state.page,
         recent=state.recent,
-        surface=surface(state),
+        surface=project(
+            f"page-{state.surface_revision}", group.pages[state.page].blocks, state
+        )
+        if group is not None
+        else None,
     )
