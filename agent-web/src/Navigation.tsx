@@ -1,0 +1,279 @@
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import {
+  ArchiveRestore,
+  MessagesSquare,
+  ShieldCheck,
+  Radar,
+  Settings2,
+  Check,
+  ChevronRight,
+  LayoutDashboard,
+  Monitor,
+  Plus,
+  Upload,
+  X,
+} from "lucide-react";
+import { PageLink } from "./PageLink";
+import type { View } from "./lib/console";
+import "./styles/navigation.css";
+
+type NavigationProps = {
+  view: View;
+  drawer: RefObject<HTMLDialogElement | null>;
+  open: (title: string | null, page?: number) => void;
+  create: () => void;
+  restore: (title: string) => void;
+  importFile: () => void;
+};
+
+function subscribe(onChange: () => void) {
+  const query = window.matchMedia("(max-width: 700px)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+export function Navigation(props: NavigationProps) {
+  const mobile = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia("(max-width: 700px)").matches,
+  );
+  if (!mobile) return <Rail {...props} mobile={false} />;
+  return (
+    <dialog
+      className="nav-drawer"
+      aria-label="Console navigation"
+      ref={props.drawer}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.close();
+      }}
+    >
+      <Rail {...props} mobile />
+    </dialog>
+  );
+}
+
+function Rail({
+  view,
+  drawer,
+  open,
+  create,
+  restore,
+  importFile,
+  mobile,
+}: NavigationProps & { mobile: boolean }) {
+  const id = useId();
+  const rail = useRef<HTMLElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [expanded, setExpanded] = useState(false);
+  const [category, setCategory] = useState<{ title: string; preview: boolean } | null>(null);
+  const icons: Record<string, typeof Monitor> = {
+    "Endpoint Management": Monitor,
+    "Exposure Management": Radar,
+    "Security Operations": ShieldCheck,
+    "Platform Management": Settings2,
+  };
+  const categories = [
+    ...Object.entries(view.sections).map(([title, names]) => ({
+      title,
+      icon: icons[title] ?? Monitor,
+      groups: Object.fromEntries(names.map((name) => [name, view.builtIns[name] ?? []])),
+      builtIn: true,
+    })),
+    { title: "Workbenches", icon: LayoutDashboard, groups: view.destinations, builtIn: false },
+  ];
+
+  function collapse() {
+    window.clearTimeout(timer.current);
+    setExpanded(false);
+    setCategory(null);
+  }
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!expanded || mobile) return;
+    const node = rail.current;
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !node?.contains(event.target)) collapse();
+    }
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      const trigger = node?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+      if (node?.contains(document.activeElement)) trigger?.focus();
+      collapse();
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [expanded, mobile]);
+
+  function preview(pointer: string, title: string | null) {
+    if (mobile || pointer === "touch") return;
+    window.clearTimeout(timer.current);
+    setExpanded(true);
+    // Allow diagonal travel across a nearby category on the way to a page.
+    timer.current = window.setTimeout(() => {
+      setCategory((previous) =>
+        previous?.title === title ? previous : title ? { title, preview: true } : null,
+      );
+    }, 140);
+  }
+  function choose(action: () => void) {
+    collapse();
+    drawer.current?.close();
+    action();
+  }
+
+  return (
+    <nav
+      aria-label="Console"
+      ref={rail}
+      className="navigation"
+      data-expanded={mobile || expanded}
+      onPointerEnter={(e) => {
+        if (!mobile && e.pointerType !== "touch") setExpanded(true);
+      }}
+      onPointerLeave={(e) => {
+        if (
+          !mobile &&
+          e.pointerType !== "touch" &&
+          !e.currentTarget.querySelector(":focus-visible")
+        )
+          collapse();
+      }}
+      onFocus={(e) => {
+        if (e.target.matches(":focus-visible")) setExpanded(true);
+      }}
+      onBlur={(e) => {
+        if (!mobile && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) collapse();
+      }}
+    >
+      {mobile && (
+        <div className="nav-heading">
+          Navigation
+          <button aria-label="Close navigation" onClick={() => drawer.current?.close()}>
+            <X />
+          </button>
+        </div>
+      )}
+      <div className="nav-items">
+        <PageLink
+          group={null}
+          className="nav-entry"
+          aria-label="Conversations"
+          aria-current={!view.group ? "page" : undefined}
+          onPointerEnter={(e) => preview(e.pointerType, null)}
+          navigate={() => choose(() => open(null))}
+        >
+          <MessagesSquare />
+          <span>Conversations</span>
+        </PageLink>
+        <div className="nav-separator" />
+        {categories.map(({ title, icon: Icon, groups, builtIn }, i) => {
+          const shown = category?.title === title;
+          const current = view.group && Object.hasOwn(groups, view.group.title);
+          const listId = id + "-" + i;
+          return (
+            <div
+              key={title}
+              className="nav-category"
+              onBlur={(e) => {
+                if (
+                  !mobile &&
+                  e.relatedTarget &&
+                  !e.currentTarget.contains(e.relatedTarget) &&
+                  shown
+                )
+                  setCategory(null);
+              }}
+            >
+              <button
+                className="nav-entry"
+                aria-controls={listId}
+                aria-expanded={shown}
+                data-current={current || undefined}
+                onPointerEnter={(e) => preview(e.pointerType, title)}
+                onClick={() => {
+                  window.clearTimeout(timer.current);
+                  setExpanded(true);
+                  setCategory(shown && !category.preview ? null : { title, preview: false });
+                }}
+              >
+                <Icon />
+                <span>{title}</span>
+                <ChevronRight className="nav-chevron" />
+              </button>
+              <div
+                id={listId}
+                hidden={!shown}
+                className="nav-pages"
+                onPointerEnter={() => window.clearTimeout(timer.current)}
+              >
+                <h2>{title}</h2>
+                {Object.entries(groups).map(([name, pages]) => (
+                  <section key={name} aria-label={name}>
+                    {builtIn ? (
+                      <PageLink
+                        group={name}
+                        className="nav-group"
+                        aria-current={
+                          view.group?.title === name && pages.length === 1 ? "page" : undefined
+                        }
+                        navigate={() => choose(() => open(name, 0))}
+                      >
+                        {name}
+                        {view.group?.title === name && pages.length === 1 && <Check />}
+                      </PageLink>
+                    ) : (
+                      <h3>{name}</h3>
+                    )}
+                    {(!builtIn || pages.length > 1) &&
+                      pages.map((page, index) => {
+                        const active = view.group?.title === name && view.page === index;
+                        return (
+                          <PageLink
+                            group={name}
+                            page={index}
+                            key={index}
+                            aria-current={active ? "page" : undefined}
+                            navigate={() => choose(() => open(name, index))}
+                          >
+                            {page}
+                            {active && <Check />}
+                          </PageLink>
+                        );
+                      })}
+                  </section>
+                ))}
+                {!Object.keys(groups).length && <p>No saved workbenches yet.</p>}
+                {!builtIn && !!view.archived?.length && (
+                  <details className="archive-list">
+                    <summary>Archived ({view.archived.length})</summary>
+                    {view.archived.map((name) => (
+                      <button key={name} onClick={() => choose(() => restore(name))}>
+                        <ArchiveRestore />
+                        Restore {name}
+                      </button>
+                    ))}
+                  </details>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="nav-actions" onPointerEnter={(e) => preview(e.pointerType, null)}>
+        <button className="nav-entry" onClick={() => choose(create)}>
+          <Plus />
+          <span>New workbench</span>
+        </button>
+        <button className="nav-entry" onClick={() => choose(importFile)}>
+          <Upload />
+          <span>Import</span>
+        </button>
+      </div>
+    </nav>
+  );
+}

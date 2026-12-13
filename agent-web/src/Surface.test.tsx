@@ -48,4 +48,22 @@ test("the React catalog renders Python's surface and routes a staged filter", as
   expect(screen.getByRole("table", { name: "Linux endpoints by device" })).toBeTruthy();
   const report = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(report.violations.map((v) => v.id)).toEqual([]);
+
+  const table = screen.getByRole("table");
+  const slot = table.closest(".block-slot");
+  if (!slot) throw new Error("Missing endpoint block");
+  const scroll = vi.fn();
+  Object.assign(slot, { scrollIntoView: scroll });
+  const placement = {
+    surfaceId: filtered.surface.createSurface.surfaceId,
+    index: 2,
+    message: "Endpoint table added to Overview",
+  };
+  rerender(<Surface message={filtered.surface} act={act} placement={placement} />);
+  expect(screen.getByText(placement.message).parentElement).toBe(slot);
+  expect(document.activeElement).toBe(slot);
+  expect(scroll).toHaveBeenCalledOnce();
+  rerender(<Surface message={filtered.surface} act={act} />);
+  expect(screen.queryByText(placement.message)).toBeNull();
+  expect(document.activeElement).toBe(slot);
 });

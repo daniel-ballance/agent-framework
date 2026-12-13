@@ -1,13 +1,49 @@
 """Both the web client and Pydantic AI discover this same MCP server."""
 
 from fastmcp import FastMCP
+from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from agent_core.conversations import register_conversations
+from agent_core.operations import register_operations
 from agent_core.surface import Preview, Snapshot, preview, snapshot, visible
-from agent_core.workbench import Block, Group, Platform, Store, Workspace
+from agent_core.workbench import Block, Group, PageContext, Platform, Store, Workspace
+
+
+def restore_context(ws: Workspace, context: PageContext) -> None:
+    """Ignore an obsolete layout instead of applying overrides to unrelated blocks."""
+    current = ws.page_context
+    if current is None or current.layout != context.layout:
+        return
+    for index in context.filters:
+        ws.scope(index)
+    ws.platform = context.platform
+    ws.filters = context.filters
+    if context.selected is not None and any(
+        row["name"] == context.selected
+        for platform in (ws.platform, *pinned_platforms(ws))
+        for row in visible(platform)
+    ):
+        ws.selected = context.selected
+
+
+def pinned_platforms(ws: Workspace) -> list[Platform]:
+    group = ws.group
+    if not group:
+        return []
+    return [
+        ws.scope(i)
+        for i, block in enumerate(group.pages[ws.page].blocks)
+        if block.platform is not None
+    ]
 
 
 def create_server(store: Store, enabled: bool, label: str | None = None) -> FastMCP:
     server = FastMCP("agent-core")
+    store.path.parent.mkdir(parents=True, exist_ok=True)
+    register_operations(server, store, enabled, label)
+    register_conversations(
+        server, store, SqliteConversationStore(database=store.path), enabled, label
+    )
 
     @server.tool(annotations={"readOnlyHint": True})
     def read_console() -> Snapshot:
@@ -17,7 +53,7 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
     @server.tool(annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
         """Show a single interactive component in chat without changing the page."""
-        return preview(block, selected)
+        return preview(block, selected, store.read())
 
     @server.tool
     def add_component(
@@ -34,17 +70,58 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
         return snapshot(state, enabled, label)
 
     @server.tool
-    def open_page(revision: int, title: str | None, page: int = 0) -> Snapshot:
-        """Open a named group and zero-based page, or null for Agent chat."""
-        state = store.transact(revision, lambda ws: ws.navigate(title, page))
-        return snapshot(state, enabled, label)
+    def open_page(
+        revision: int,
+        title: str | None,
+        page: int = 0,
+        context: PageContext | None = None,
+    ) -> Snapshot:
+        """Open a page or Conversations. Supply saved page context only to revisit."""
+
+        def apply(ws: Workspace) -> str:
+            event = ws.navigate(title, page)
+            if context is not None:
+                restore_context(ws, context)
+            return event
+
+        return snapshot(store.transact(revision, apply), enabled, label)
 
     @server.tool
-    def save_group(revision: int, group: Group, replace: str | None = None) -> Snapshot:
+    def archive_group(revision: int, title: str) -> Snapshot:
+        """Move a custom workbench to the recoverable archive."""
+        return snapshot(
+            store.transact(revision, lambda ws: ws.archive(title)), enabled, label
+        )
+
+    @server.tool
+    def restore_group(revision: int, title: str) -> Snapshot:
+        """Restore and open a previously archived workbench."""
+        return snapshot(
+            store.transact(revision, lambda ws: ws.restore(title)), enabled, label
+        )
+
+    @server.tool
+    def save_group(
+        revision: int, group: Group, replace: str | None = None, page: int | None = None
+    ) -> Snapshot:
         """Create/import and open a group. To edit, specify its old name in replace."""
-        state = store.transact(revision, lambda ws: ws.save(group, replace))
+
+        def apply(ws: Workspace) -> str:
+            event = ws.save(group, replace)
+            if page is not None and ws.page != page:
+                ws.navigate(group.title, page)
+            return event
+
+        state = store.transact(revision, apply)
         return snapshot(state, enabled, label)
 
+    register_inventory(server, store, enabled, label)
+    return server
+
+
+def register_inventory(
+    server: FastMCP, store: Store, enabled: bool, label: str | None
+) -> None:
     @server.tool
     def filter_endpoints(
         revision: int, platform: Platform, scope: int | None = None
@@ -81,5 +158,3 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
             return f"Selected {name}" if name is not None else "Cleared selection"
 
         return snapshot(store.transact(revision, apply), enabled, label)
-
-    return server

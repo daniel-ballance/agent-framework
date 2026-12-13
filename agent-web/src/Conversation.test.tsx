@@ -75,7 +75,6 @@ test("only a matched inline MCP result becomes an interactive card across both c
       lines = next;
     },
     accept: vi.fn(),
-    setError: vi.fn(),
   });
   expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Agent"]);
   const act = vi.fn(async () => true);
@@ -85,15 +84,19 @@ test("only a matched inline MCP result becomes an interactive card across both c
     act,
     send: vi.fn(),
     edit: vi.fn(),
+    reveal: vi.fn(),
     changes: {},
     running: false,
+    failed: [],
+    retry: vi.fn(),
+    dismiss: vi.fn(),
     updatePreview: vi.fn(),
   };
   const { rerender } = render(<Conversation {...props} />);
   expect(await screen.findByText("SEA-019")).toBeTruthy();
   expect(screen.queryByText("SEA-014")).toBeNull();
   expect(screen.getByText(/couldn’t be displayed/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Add to a copy/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Clone and add/ }));
   expect(props.edit).toHaveBeenCalledOnce();
   expect(act).not.toHaveBeenCalled();
   const solo = {

@@ -224,3 +224,48 @@ dialog .editor-block {
     padding-inline: 4px;
   }
 }
+.failed-prompt {
+  padding: 12px;
+  border: 1px solid #e1ba83;
+  background: #fff9ef;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.failed-prompt [role="status"] {
+  font-weight: 600;
+  color: #783408;
+}
+.failed-prompt p,
+.failed-prompt textarea {
+  margin-block: 8px;
+  color: inherit;
+  white-space: pre-wrap;
+}
+.failed-prompt textarea {
+  min-height: 6em;
+  resize: vertical;
+}
+.failed-prompt footer {
+  flex-wrap: wrap;
+  justify-content: start;
+}
+.failed-prompt footer button:last-child {
+  margin-inline-start: auto;
+}
+.preview-change {
+  background: #fff7e8;
+  color: #744309;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+.preview-change button {
+  color: var(--action);
+  font-size: 13px;
+}
+.preview footer span {
+  flex-wrap: wrap;
+}

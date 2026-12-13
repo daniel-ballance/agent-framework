@@ -22,11 +22,30 @@ test("AG-UI renders the entire first chunk and sends the last seen revision", as
       return new Response(stream, { headers });
     },
   });
-  const handlers = { setLines: vi.fn(), setError: vi.fn(), accept: vi.fn() };
+  const handlers = { setLines: vi.fn(), accept: vi.fn() };
   await runTurn(agent, "Show Linux", 5, handlers);
   expect(handlers.setLines).toHaveBeenLastCalledWith([
     expect.objectContaining({ role: "You", text: "Show Linux" }),
     { id: "reply", role: "Agent", text: "Showing Linux." },
   ]);
-  expect(handlers.setError).not.toHaveBeenCalled();
+});
+
+test.each([
+  [{ type: "RUN_ERROR", message: "Exceeded maximum output retries (1)" }, /output retries/],
+  [null, /Incomplete agent response/],
+] as const)("AG-UI rejects an unsuccessful stream ending in %j", async (ending, reason) => {
+  const agent = new HttpAgent({
+    url: "/ag-ui",
+    fetch: async (_, init) => {
+      const { threadId, runId } = JSON.parse(String(init.body));
+      const stream = [{ type: "RUN_STARTED", threadId, runId }, ending]
+        .filter(Boolean)
+        .map((event) => "data: " + JSON.stringify(event) + "\n\n")
+        .join("");
+      return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  await expect(
+    runTurn(agent, "Show Linux", 5, { accept: vi.fn(), setLines: vi.fn() }),
+  ).rejects.toThrow(reason);
 });

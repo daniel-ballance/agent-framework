@@ -12,8 +12,11 @@ from pydantic_ai.models import Model
 from pydantic_ai.ui import StateDeps
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 from pydantic_ai.usage import UsageLimits
+from pydantic_ai_harness.conversation_store import SqliteConversationStore
+from pydantic_ai_harness.step_persistence import SqliteStepStore, StepPersistence
 
 from agent_core.agent import Cursor, create_agent
+from agent_core.conversations import title_turn
 from agent_core.providers import resolve_model
 from agent_core.settings import Settings, load_settings
 from agent_core.tools import create_server
@@ -30,6 +33,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     )
     label = "GPT-6.1 Terra · Low" if provider == "openai-codex:gpt-6.1-terra" else None
     server = create_server(Store(settings.database), provider is not None, label)
+    history = SqliteConversationStore(database=settings.database)
+    steps = SqliteStepStore(database=settings.database)
     agent = create_agent(server, provider) if provider is not None else None
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     api = FastAPI(title="agent-core", debug=settings.debug, lifespan=transport.lifespan)
@@ -39,7 +44,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     def health() -> HealthResponse:
         return HealthResponse(status="ok")
 
-    async def publish(_: AgentRunResult[Any]) -> AsyncIterator[StateSnapshotEvent]:
+    async def publish(result: AgentRunResult[Any]) -> AsyncIterator[StateSnapshotEvent]:
+        await title_turn(history, result)
         async with Client(server) as client:
             result = await client.call_tool("read_console")
         yield StateSnapshotEvent(snapshot=result.structured_content)
@@ -52,6 +58,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             request,
             agent=agent,
             deps=StateDeps(Cursor()),
+            conversation_store=history,
+            capabilities=[StepPersistence(store=steps)],
             on_complete=publish,
             usage_limits=UsageLimits(request_limit=10),
         )

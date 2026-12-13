@@ -2,12 +2,13 @@ import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
 
-export const components = ["Summary", "Platforms", "EndpointTable", "Note"] as const;
+export const components = ["Summary", "Platforms", "EndpointTable", "Note", "Records"] as const;
 const block = z
   .object({
     component: z.enum(components),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
+    dataset: z.string().nullish(),
     platform: z.enum(["All", "Windows", "macOS", "Linux"]).nullish(),
   })
   .strict();
@@ -32,6 +33,19 @@ export const viewSchema = z.object({
   revision: z.number().int(),
   group: groupSchema.nullable(),
   groups: z.array(z.string()),
+  archived: z.array(z.string()).optional(),
+  pageContext: z
+    .object({
+      layout: z.string(),
+      platform: z.string(),
+      selected: z.string().nullable(),
+      filters: z.record(z.string()),
+    })
+    .nullish(),
+  threadId: z.string().nullable(),
+  datasets: z.array(z.string()),
+  sections: z.record(z.array(z.string())),
+  builtIns: z.record(z.array(z.string())),
   destinations: z.record(z.array(z.string())).default({}),
   locked: z.boolean(),
   agentEnabled: z.boolean(),
@@ -41,8 +55,21 @@ export const viewSchema = z.object({
   surface: CreateSurfaceMessageSchema.nullable(),
 });
 export type View = z.infer<typeof viewSchema>;
+export const operationNames = ["triage_alert", "update_case", "update_client_profile"] as const;
+
 export type Action = (
-  name: "filter_endpoints" | "select_endpoint" | "open_page" | "save_group" | "add_component",
+  name:
+    | (typeof operationNames)[number]
+    | "filter_endpoints"
+    | "select_endpoint"
+    | "open_page"
+    | "archive_group"
+    | "restore_group"
+    | "save_group"
+    | "add_component"
+    | "open_conversation"
+    | "restart_console"
+    | "fork_conversation",
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -57,15 +84,24 @@ async function connect() {
   return client;
 }
 
-async function request(
-  name: Parameters<Action>[0] | "render_inline" | "read_console",
-  args: Record<string, unknown> = {},
-): Promise<unknown> {
+export function getClient() {
   connection ??= connect().catch((error) => {
     connection = undefined;
     throw error;
   });
-  const client = await connection;
+  return connection;
+}
+
+export async function request(
+  name:
+    | Parameters<Action>[0]
+    | "update_preview"
+    | "read_console"
+    | "list_conversations"
+    | "read_conversation",
+  args: Record<string, unknown> = {},
+): Promise<unknown> {
+  const client = await getClient();
   const result = await client.callTool({ name, arguments: args });
   if (result.isError) {
     const error = Array.isArray(result.content) ? result.content[0] : undefined;
@@ -81,6 +117,14 @@ export async function call(
   return viewSchema.parse(await request(name, args));
 }
 
-export async function renderInline(block: Block, selected: string | null) {
-  return previewSchema.parse(await request("render_inline", { block, selected }));
+export async function changePreview(
+  thread_id: string,
+  call_id: string,
+  platform: Block["platform"],
+  selected: string | null,
+  reset = false,
+) {
+  return previewSchema.parse(
+    await request("update_preview", { thread_id, call_id, platform, selected, reset }),
+  );
 }

@@ -1,8 +1,9 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Plus, PanelTop } from "lucide-react";
+import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { Surface } from "./Surface";
 import {
-  renderInline,
+  changePreview,
   type Action,
   type Block,
   type Group,
@@ -24,18 +25,28 @@ class CardBoundary extends Component<{ children: ReactNode }> {
 type Context = {
   view: View;
   act: Action;
-  edit: (group: Group) => void;
-  updatePreview: (id: string, preview: Preview) => void;
+  edit: (group: Group, page: number, block: Block) => void;
+  reveal: (index: number) => void;
+  updatePreview: (id: string, preview?: Preview) => void;
 };
 
 function PreviewCard({
   id,
-  preview,
+  original,
+  changed,
   view,
   act,
   edit,
+  reveal,
   updatePreview,
-}: Context & { id: string; preview: Preview }) {
+}: Context & { id: string; original: Preview; changed?: Preview }) {
+  if (
+    changed &&
+    (changed.block.platform ?? "All") === (original.block.platform ?? "All") &&
+    changed.selected === original.selected
+  )
+    changed = undefined;
+  const preview = changed ?? original;
   const { block, surface } = preview;
   const { group, locked } = view;
   const page = group?.pages[view.page];
@@ -46,25 +57,32 @@ function PreviewCard({
   const target = (!group || locked) && targets.find((t) => t.key === destination);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
-  const exists = page?.blocks.some(
+  const card = useRef<HTMLElement>(null);
+  const existing = page?.blocks.findIndex(
     (b) =>
       b.component === block.component &&
       b.text === block.text &&
+      b.dataset === block.dataset &&
       b.notify === block.notify &&
       b.platform === block.platform,
   );
   const full = page?.blocks.length === 12;
   const title = block.component === "EndpointTable" ? "Endpoint table" : block.component;
   const interact: Action = async (name, args) => {
-    if (busy) return false;
+    if (busy || !view.threadId) return false;
     setBusy(true);
     setIssue("");
     try {
       const next =
         name === "filter_endpoints"
-          ? await renderInline({ ...block, platform: args.platform as Block["platform"] }, null)
-          : await renderInline(block, args.name as string | null);
-      updatePreview(id, next);
+          ? await changePreview(view.threadId, id, args.platform as Block["platform"], null)
+          : await changePreview(view.threadId, id, block.platform, args.name as string | null);
+      updatePreview(
+        id,
+        next.block.platform === original.block.platform && next.selected === original.selected
+          ? undefined
+          : next,
+      );
       return true;
     } catch {
       setIssue("Unable to update preview. Try again.");
@@ -73,15 +91,33 @@ function PreviewCard({
       setBusy(false);
     }
   };
+  async function reset() {
+    if (busy || !view.threadId) return;
+    setBusy(true);
+    setIssue("");
+    try {
+      await changePreview(view.threadId, id, null, null, true);
+      updatePreview(id);
+      card.current?.focus({ preventScroll: true });
+    } catch {
+      setIssue("Couldn’t reset the preview. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function promote() {
     if (busy) return;
     if (!target && !group) {
-      edit({ version: 1, title: "New workbench", pages: [{ title: "Overview", blocks: [block] }] });
+      edit(
+        { version: 1, title: "New workbench", pages: [{ title: "Overview", blocks: [block] }] },
+        0,
+        block,
+      );
     } else if (!target && locked && group) {
       const copy = structuredClone(group);
-      copy.title += " copy";
+      copy.title += " workbench";
       copy.pages[view.page]!.blocks.push(block);
-      edit(copy);
+      edit(copy, view.page, block);
     } else {
       setBusy(true);
       setIssue("");
@@ -100,16 +136,36 @@ function PreviewCard({
     : !group
       ? "Start a workbench"
       : locked
-        ? "Add to a copy"
+        ? "Clone and add"
         : "Add to page";
   return (
-    <article className="preview" aria-label={title + " preview"} aria-busy={busy}>
+    <article
+      ref={card}
+      tabIndex={-1}
+      className="preview"
+      aria-label={title + " preview"}
+      aria-busy={busy}
+    >
       <div className="preview-label">
         <PanelTop />
         {title}
-        <small>Chat preview</small>
+        <small>{changed ? "Modified" : "Chat preview"}</small>
       </div>
       <Surface message={surface} act={interact} />
+      {changed && (
+        <div className="preview-change">
+          <span role="status">
+            Original · {original.block.platform ?? "All platforms"}
+            {original.selected && " · " + original.selected}
+            <br />
+            Showing · {block.platform ?? "All platforms"}
+            {preview.selected && " · " + preview.selected}
+          </span>
+          <button disabled={busy} onClick={() => void reset()}>
+            Reset
+          </button>
+        </div>
+      )}
       <footer>
         {issue && <p role="alert">{issue}</p>}
         {(!group || locked) && targets.length > 0 && (
@@ -121,7 +177,7 @@ function PreviewCard({
               onChange={(event) => setDestination(event.target.value)}
               disabled={busy}
             >
-              <option value="">{locked ? "Copy of " + group?.title : "New workbench"}</option>
+              <option value="">{locked ? group?.title + " workbench" : "New workbench"}</option>
               {targets.map(({ title, name, key }) => (
                 <option key={key} value={key}>
                   {title} / {name}
@@ -130,9 +186,10 @@ function PreviewCard({
             </select>
           </label>
         )}
-        {!locked && exists ? (
+        {!locked && existing !== undefined && existing >= 0 ? (
           <span role="status">
             <Check /> On {page?.title}
+            <button onClick={() => reveal(existing)}>View on page</button>
           </span>
         ) : full ? (
           <small>Page full · 12 components</small>
@@ -148,12 +205,24 @@ function PreviewCard({
 }
 
 type Props = Context & {
+  failed: Failure[];
+  retry: (text: string, id: string) => void;
+  dismiss: (id: string) => void;
   lines: ChatLine[];
   running: boolean;
   changes: Record<string, Preview>;
   send: (text: string) => Promise<void>;
 };
-export function Conversation({ lines, running, changes, send, ...context }: Props) {
+export function Conversation({
+  lines,
+  running,
+  changes,
+  send,
+  failed,
+  retry,
+  dismiss,
+  ...context
+}: Props) {
   const { view } = context;
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -186,7 +255,7 @@ export function Conversation({ lines, running, changes, send, ...context }: Prop
       }}
     >
       <div className="transcript">
-        {!lines.length && (
+        {!lines.length && !failed.length && (
           <div className="intro">
             <h3>{view.group ? "Ask about this view" : "What would you like to build?"}</h3>
             {view.agentEnabled ? (
@@ -225,7 +294,14 @@ export function Conversation({ lines, running, changes, send, ...context }: Prop
         {lines.map((line) =>
           line.role === "Preview" ? (
             <CardBoundary key={line.id}>
-              <PreviewCard {...context} id={line.id} preview={changes[line.id] ?? line.preview} />
+              <div inert={running}>
+                <PreviewCard
+                  {...context}
+                  id={line.id}
+                  original={line.preview}
+                  changed={changes[line.id]}
+                />
+              </div>
             </CardBoundary>
           ) : (
             <div key={line.id} className={"bubble " + line.role}>
@@ -234,6 +310,15 @@ export function Conversation({ lines, running, changes, send, ...context }: Prop
             </div>
           ),
         )}
+        {failed.map((item) => (
+          <FailedPrompt
+            key={item.id}
+            item={item}
+            disabled={running || !view.agentEnabled}
+            retry={retry}
+            dismiss={dismiss}
+          />
+        ))}
         {running && <small>Working…</small>}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import type { AgentSubscriberParams, HttpAgent } from "@ag-ui/client";
+import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
 
@@ -6,8 +6,15 @@ export type ChatLine =
   | { id: string; role: "You" | "Agent"; text: string }
   | { id: string; role: "Preview"; preview: Preview };
 
-function transcript(
-  messages: AgentSubscriberParams["messages"],
+type WireMessage = {
+  id: string;
+  role: string;
+  content?: unknown;
+  toolCalls?: { id: string; function: { name: string } }[] | null;
+  toolCallId?: string;
+};
+export function transcript(
+  messages: readonly WireMessage[],
   parsed: Map<string, Preview>,
 ): ChatLine[] {
   const lines: ChatLine[] = [];
@@ -21,6 +28,7 @@ function transcript(
     if (
       message.role === "tool" &&
       typeof message.content === "string" &&
+      message.toolCallId &&
       previews.delete(message.toolCallId)
     ) {
       try {
@@ -56,7 +64,6 @@ export async function runTurn(
   handlers: {
     accept: (view: View) => void;
     setLines: (lines: ChatLine[]) => void;
-    setError: (error: string) => void;
   },
   changes: Record<string, Preview> = {},
 ) {
@@ -67,6 +74,8 @@ export async function runTurn(
   agent.setState(previews.length ? { revision, previews } : { revision });
   agent.addMessage({ id: v4(), role: "user", content: text });
   handlers.setLines(transcript(agent.messages, parsed));
+  let finished = false;
+  let failure: string | undefined;
   await agent.runAgent(
     {},
     {
@@ -77,8 +86,12 @@ export async function runTurn(
         handlers.accept(viewSchema.parse(event.snapshot));
       },
       onRunErrorEvent({ event }) {
-        handlers.setError(event.message);
+        failure = event.message;
+      },
+      onRunFinishedEvent({ outcome }) {
+        finished = outcome === "success";
       },
     },
   );
+  if (failure || !finished) throw new Error(failure || "Incomplete agent response");
 }

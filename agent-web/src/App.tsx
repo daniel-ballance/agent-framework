@@ -1,32 +1,48 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  ArrowLeft,
+  RotateCcw,
+  GitFork,
+  Plus,
   Bot,
   Boxes,
-  Copy,
-  Download,
-  LayoutDashboard,
+  Menu,
   LockKeyhole,
   Maximize2,
   Minimize2,
   PanelRight,
-  Pencil,
-  Plus,
   RefreshCw,
-  Upload,
   X,
 } from "lucide-react";
+import { Conversations } from "./Conversations";
 import { Conversation } from "./Conversation";
 import { Editor } from "./Editor";
-import { exportGroup, importGroup } from "./lib/files";
-import { Surface } from "./Surface";
+import { GroupActions } from "./GroupActions";
+import { importGroup } from "./lib/files";
+import { PageLink } from "./PageLink";
+import { Navigation } from "./Navigation";
+import { Surface, type Placement } from "./Surface";
 import { useConsole } from "./useConsole";
-import type { Group } from "./lib/console";
+import type { Block, Group, View, Action } from "./lib/console";
 
-type Draft = { initial: Group; replace: string | null; revision: number };
+type Draft = {
+  promotion?: { page: number; block: Block };
+  initial: Group;
+  replace: string | null;
+  revision: number;
+};
 
 export function App() {
   const {
+    change,
+    failed,
+    retry,
+    dismiss,
+    title,
+    loading,
+    mode,
+    selectMode,
     changes,
     updatePreview,
     view,
@@ -43,10 +59,30 @@ export function App() {
   const [panel, setPanel] = useState<"hide" | "show" | "wide">(() =>
     window.innerWidth <= 1040 ? "hide" : "show",
   );
+  const [placement, setPlacement] = useState<Placement>();
+  useEffect(() => {
+    if (!placement) return;
+    const timer = window.setTimeout(() => setPlacement(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [placement]);
+  const [archived, setArchived] = useState<string>();
   const [draft, setDraft] = useState<Draft>();
-  const [text, setText] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const toggle = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const destination = view?.group?.title ?? view?.threadId;
+  const previous = useRef(destination);
+  useEffect(() => {
+    if (
+      previous.current !== undefined &&
+      previous.current !== destination &&
+      document.activeElement === document.body
+    ) {
+      document.getElementById("content")?.focus({ preventScroll: true });
+    }
+    previous.current = destination;
+  }, [destination]);
   if (!view)
     return (
       <main>
@@ -54,32 +90,105 @@ export function App() {
         {error && <button onClick={() => void refresh()}>Retry</button>}
       </main>
     );
-  const { group, locked, revision } = view;
+  const { group, locked, revision, threadId } = view;
+  const text = threadId ? (drafts[threadId] ?? "") : "";
+  function setText(value: string) {
+    if (threadId) setDrafts((prev) => ({ ...prev, [threadId]: value }));
+  }
+  const busy = running || loading;
+  async function restore(title: string) {
+    if (await act("restore_group", { title })) {
+      setArchived(undefined);
+      if (window.innerWidth <= 1040) setPanel("hide");
+    }
+  }
+  function reveal(next: View, index: number, added = false) {
+    const page = next.group?.pages[next.page];
+    const block = page?.blocks[index];
+    if (!page || !block || !next.surface) return;
+    const name =
+      block.component === "EndpointTable" ? "Endpoint table" : (block.dataset ?? block.component);
+    if (window.innerWidth <= 1040) setPanel("hide");
+    setPlacement({
+      surfaceId: next.surface.createSurface.surfaceId,
+      index,
+      message: added ? name + " added to " + page.title : name + " on " + page.title,
+    });
+  }
+  const chatAction: Action = async (name, args, notify) => {
+    if (name !== "add_component") return act(name, args, notify);
+    const next = await change(name, args);
+    const page = next?.group?.pages[next.page];
+    if (next && page) reveal(next, page.blocks.length - 1, true);
+    return !!next;
+  };
+  async function save(g: Group) {
+    if (!draft) return false;
+    const { promotion } = draft;
+    const index = promotion
+      ? g.pages[promotion.page]?.blocks.findLastIndex(
+          (b) =>
+            b.component === promotion.block.component &&
+            b.platform === promotion.block.platform &&
+            b.text === promotion.block.text &&
+            b.dataset === promotion.block.dataset,
+        )
+      : undefined;
+    const landing = index !== undefined && index >= 0 ? promotion?.page : undefined;
+    const next = await change("save_group", {
+      group: g,
+      replace: draft.replace,
+      revision: draft.revision,
+      page: landing,
+    });
+    if (next && landing !== undefined && index !== undefined) reveal(next, index, true);
+    return !!next;
+  }
   const AgentPane = group ? "aside" : "main";
   const AgentHeading = group ? "h2" : "h1";
   function edit(initial: Group, replace: string | null = null) {
     setDraft({ initial, replace, revision });
   }
   function open(title: string | null, page = 0) {
-    if (!group || !title) setPanel(window.innerWidth <= 1040 ? "hide" : "show");
+    if (window.innerWidth <= 1040) setPanel("hide");
+    else if (!group || !title) setPanel("show");
     void act("open_page", { title, page });
   }
   return (
     <div className="shell">
       <title>
         {group
-          ? `${group.pages[view.page]?.title} · ${group.title} · Fieldwork`
-          : "Agent · Fieldwork"}
+          ? group.pages.length === 1
+            ? `${group.title} · Fieldwork`
+            : `${group.pages[view.page]?.title} · ${group.title} · Fieldwork`
+          : threadId
+            ? "Chat · Fieldwork"
+            : "Conversations · Fieldwork"}
       </title>
       <header>
-        <a href="#content" className="skip">
+        <a
+          href="#content"
+          className="skip"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("content")?.focus();
+          }}
+        >
           Skip to content
         </a>
+        <button
+          className="nav-toggle"
+          aria-label="Open navigation"
+          aria-haspopup="dialog"
+          onClick={() => drawer.current?.showModal()}
+        >
+          <Menu />
+        </button>
         <strong>
           <Boxes />
           Fieldwork
         </strong>
-        <span>Console</span>
+        <span>{group ? "Console" : threadId ? "Chat" : "Conversations"}</span>
         <small>Sample inventory</small>
         <button
           aria-label="Refresh"
@@ -102,70 +211,40 @@ export function App() {
           </button>
         )}
       </header>
-      <nav>
-        <button
-          aria-label="Agent workspace"
-          aria-current={!group ? "page" : undefined}
-          className={!group ? "active" : ""}
-          onClick={() => open(null)}
-        >
-          <Bot />
-          Agent
-        </button>
-        <h3>Workbenches</h3>
-        {view.groups.map((title) => (
-          <button
-            className={title === group?.title ? "active" : ""}
-            key={title}
-            aria-current={title === group?.title ? "page" : undefined}
-            onClick={() => open(title)}
-          >
-            <LayoutDashboard />
-            {title}
-          </button>
-        ))}
-        <button
-          onClick={() =>
-            edit({
-              title: "New workbench",
-              version: 1,
-              pages: [
-                {
-                  title: "Overview",
-                  blocks: [{ component: "Summary", text: "", notify: "stage" }],
-                },
-              ],
-            })
+      <Navigation
+        view={view}
+        drawer={drawer}
+        open={open}
+        restore={restore}
+        importFile={() => file.current?.click()}
+        create={() =>
+          edit({
+            title: "New workbench",
+            version: 1,
+            pages: [
+              { title: "Overview", blocks: [{ component: "Summary", text: "", notify: "stage" }] },
+            ],
+          })
+        }
+      />
+      <input
+        hidden
+        type="file"
+        accept=".json"
+        ref={file}
+        onChange={async (e) => {
+          const source = e.target.files?.[0];
+          e.target.value = "";
+          if (!source) return;
+          try {
+            const imported = await importGroup(source);
+            if (view.groups.includes(imported.title)) imported.title += " copy";
+            edit(imported);
+          } catch {
+            setError("Choose a valid workbench JSON export under 256 KB.");
           }
-        >
-          <Plus />
-          <span>
-            New<span className="desktop"> workbench</span>
-          </span>
-        </button>
-        <button onClick={() => file.current?.click()}>
-          <Upload />
-          Import
-        </button>
-        <input
-          hidden
-          type="file"
-          accept=".json"
-          ref={file}
-          onChange={async (e) => {
-            const source = e.target.files?.[0];
-            e.target.value = "";
-            if (!source) return;
-            try {
-              const imported = await importGroup(source);
-              if (view.groups.includes(imported.title)) imported.title += " copy";
-              edit(imported);
-            } catch {
-              setError("Choose a valid workbench JSON export under 256 KB.");
-            }
-          }}
-        />
-      </nav>
+        }}
+      />
       <div className="content">
         {error && (
           <div role="alert">
@@ -177,6 +256,20 @@ export function App() {
         )}
         {group && (
           <main>
+            {archived && view.archived?.includes(archived) && (
+              <div className="archive-receipt" role="status">
+                <span>Archived {archived}</span>
+                <button onClick={() => void restore(archived)}>Undo</button>
+                <button aria-label="Dismiss archive notice" onClick={() => setArchived(undefined)}>
+                  <X />
+                </button>
+              </div>
+            )}
+            <span className="section-name">
+              {Object.keys(view.sections).find((section) =>
+                view.sections[section]?.includes(group.title),
+              ) ?? "Workbenches"}
+            </span>
             <div className="toolbar">
               <h1 id="content" tabIndex={-1}>
                 {group.title}
@@ -187,48 +280,46 @@ export function App() {
                   Locked
                 </small>
               )}
-              <div className="line">
-                <button
-                  onClick={() =>
-                    edit(
-                      locked ? { ...group, title: group.title + " copy" } : group,
-                      locked ? null : group.title,
-                    )
-                  }
-                >
-                  {locked ? (
-                    <>
-                      <Copy />
-                      Save a copy
-                    </>
-                  ) : (
-                    <>
-                      <Pencil />
-                      Edit
-                    </>
-                  )}
-                </button>
-                <button onClick={() => exportGroup(group)}>
-                  <Download />
-                  Export
-                </button>
-              </div>
+              <GroupActions
+                key={group.title}
+                group={group}
+                locked={locked}
+                edit={edit}
+                archive={async () => {
+                  if (await act("archive_group", { title: group.title })) setArchived(group.title);
+                }}
+              />
             </div>
-            <div className="tabs">
-              {group.pages.map((page, i) => (
-                <button
-                  key={i}
-                  aria-current={view.page === i ? "page" : undefined}
-                  onClick={() => open(group.title, i)}
-                >
-                  {page.title}
-                </button>
-              ))}
-            </div>
-            {view.surface && <Surface message={view.surface} act={act} />}
+            {group.pages.length > 1 && (
+              <nav aria-label="Pages" className="tabs">
+                {group.pages.map((page, i) => (
+                  <PageLink
+                    group={group.title}
+                    page={i}
+                    key={i}
+                    aria-current={view.page === i ? "page" : undefined}
+                    navigate={() => open(group.title, i)}
+                  >
+                    {page.title}
+                  </PageLink>
+                ))}
+              </nav>
+            )}
+            {view.surface && (
+              <Surface message={view.surface} act={act} placement={draft ? undefined : placement} />
+            )}
           </main>
         )}
-        {(!group || panel !== "hide") && (
+        {!threadId && (
+          <Conversations
+            mode={mode}
+            selectMode={selectMode}
+            act={act}
+            busy={running}
+            showPanel={() => setPanel("show")}
+          />
+        )}
+        {threadId && (!group || panel !== "hide") && (
           <AgentPane
             onKeyDown={(e) => {
               if (group && e.key === "Escape") {
@@ -238,35 +329,89 @@ export function App() {
             }}
             className={`agent-pane ${!group ? "solo" : panel}`}
           >
-            <AgentHeading
-              className="agent-heading"
-              id={!group ? "content" : undefined}
-              tabIndex={!group ? -1 : undefined}
-            >
-              <Bot />
-              Agent
-              {view.agentLabel && <small>{view.agentLabel}</small>}
-              {group && (
-                <>
-                  <button
-                    aria-label="Resize agent"
-                    onClick={() => setPanel(panel === "show" ? "wide" : "show")}
-                  >
-                    {panel === "show" ? <Maximize2 /> : <Minimize2 />}
-                  </button>
-                  <button
-                    aria-label="Hide agent"
-                    onClick={() => {
-                      setPanel("hide");
-                      toggle.current?.focus();
-                    }}
-                  >
-                    <X />
-                  </button>
-                </>
-              )}
-            </AgentHeading>
-            <Conversation {...{ lines, running, view, act, edit, send, changes, updatePreview }} />
+            <div className="thread-header">
+              <AgentHeading
+                className="agent-heading"
+                id={!group ? "content" : undefined}
+                tabIndex={!group ? -1 : undefined}
+              >
+                <Bot />
+                <span className="thread-kind">{group ? "Agent" : "Chat"}</span>
+                {!group && <span className="mobile-title">{title || "Chat"}</span>}
+                {view.agentLabel && <small>{view.agentLabel}</small>}
+                {group && (
+                  <>
+                    <button
+                      aria-label="Resize agent"
+                      onClick={() => setPanel(panel === "show" ? "wide" : "show")}
+                    >
+                      {panel === "show" ? <Maximize2 /> : <Minimize2 />}
+                    </button>
+                    <button
+                      aria-label="Hide agent"
+                      onClick={() => {
+                        setPanel("hide");
+                        toggle.current?.focus();
+                      }}
+                    >
+                      <X />
+                    </button>
+                  </>
+                )}
+              </AgentHeading>
+              <div className="thread-controls">
+                {group ? (
+                  <>
+                    <small>Console</small>
+                    <button
+                      disabled={busy || !lines.length}
+                      onClick={() => void act("restart_console", {})}
+                    >
+                      <RotateCcw />
+                      Restart
+                    </button>
+                    <button
+                      disabled={busy || !lines.length}
+                      onClick={() => void act("fork_conversation", {})}
+                    >
+                      <GitFork />
+                      Fork into Chat
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button aria-label="Conversations" onClick={() => open(null)}>
+                      <ArrowLeft />
+                      <span>Conversations</span>
+                    </button>
+                    <small className="thread-title">{title}</small>
+                    <button
+                      aria-label="New chat"
+                      disabled={busy}
+                      onClick={() => void act("open_conversation", {})}
+                    >
+                      <Plus />
+                      <span>New chat</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            {loading ? (
+              <div role="status" className="messages">
+                Loading conversation…
+              </div>
+            ) : (
+              <Conversation
+                key={threadId}
+                act={chatAction}
+                reveal={(index) => reveal(view, index)}
+                edit={(initial, page, block) =>
+                  setDraft({ initial, revision, replace: null, promotion: { page, block } })
+                }
+                {...{ lines, running, view, send, changes, updatePreview, failed, retry, dismiss }}
+              />
+            )}
             <details className="activity">
               <summary>Recent activity {wake && " · Wake enabled"}</summary>
               {view.recent.length ? (
@@ -289,9 +434,8 @@ export function App() {
               className="composer"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (running || !text.trim()) return;
-                void send(text);
-                setText("");
+                if (busy || !text.trim()) return;
+                void send(text, { onStart: () => setText("") });
               }}
             >
               <input
@@ -304,7 +448,7 @@ export function App() {
                 onChange={(e) => setText(e.target.value)}
               />
               <button
-                disabled={!view.agentEnabled || !text.trim() || running}
+                disabled={!view.agentEnabled || !text.trim() || busy}
                 className="primary"
                 aria-label="Send"
               >
@@ -316,11 +460,10 @@ export function App() {
       </div>
       {draft && (
         <Editor
+          datasets={view.datasets}
           initial={draft.initial}
           close={() => setDraft(undefined)}
-          save={(g) =>
-            act("save_group", { group: g, replace: draft.replace, revision: draft.revision })
-          }
+          save={save}
         />
       )}
     </div>

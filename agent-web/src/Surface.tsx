@@ -1,8 +1,17 @@
-import { createContext, Fragment, useContext, useId, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useId,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
 import { Catalog, CommonSchemas, MessageProcessor } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
 import { Monitor, CircleCheck, CircleDashed } from "lucide-react";
+import { Report } from "./Report";
 import type { Action, View } from "./lib/console";
 
 const Actions = createContext<Action>(async () => false);
@@ -21,6 +30,31 @@ const schema = z.object({
   text: z.string(),
   scope: z.number().int().optional(),
 });
+export type Placement = { surfaceId: string; index: number; message: string };
+const Target = createContext<Placement | undefined>(undefined);
+
+function BlockSlot({ index, children }: { index: number; children: ReactNode }) {
+  const placement = useContext(Target);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = placement?.index === index;
+  useEffect(() => {
+    if (!active) return;
+    const node = ref.current;
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [active, placement]);
+  return (
+    <div ref={ref} className="block-slot" tabIndex={-1} data-revealed={active || undefined}>
+      {active && (
+        <div role="status" className="placement">
+          {placement.message}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 const column = createComponentImplementation(
   {
     name: "Column",
@@ -28,10 +62,14 @@ const column = createComponentImplementation(
   },
   ({ props, buildChild }) => (
     <div className="stack">
-      {props.children.map((child) => {
+      {props.children.map((child, index) => {
         const { id, basePath } =
           typeof child === "string" ? { id: child, basePath: undefined } : child;
-        return <Fragment key={id}>{buildChild(id, basePath)}</Fragment>;
+        return (
+          <BlockSlot key={id} index={index}>
+            {buildChild(id, basePath)}
+          </BlockSlot>
+        );
       })}
     </div>
   ),
@@ -160,13 +198,16 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
     </section>
   );
 });
+const records = createComponentImplementation({ name: "Records", schema }, ({ props }) => (
+  <Report data={props.data} act={useContext(Actions)} notify={props.notify} />
+));
 const note = createComponentImplementation({ name: "Note", schema }, ({ props }) => (
   <section className="card note">{props.text}</section>
 ));
 const catalog = new Catalog(
   "urn:agent-core:console:v1",
   "1.0",
-  [column, summary, platforms, table, note],
+  [column, summary, platforms, table, note, records],
   [],
 );
 
@@ -179,7 +220,15 @@ function process(message: SurfaceMessage) {
   return { processor, surface };
 }
 
-export function Surface({ message, act }: { message: SurfaceMessage; act: Action }) {
+export function Surface({
+  message,
+  act,
+  placement,
+}: {
+  message: SurfaceMessage;
+  act: Action;
+  placement?: Placement;
+}) {
   const active = useRef<ReturnType<typeof process> | null>(null);
   const [surface, setSurface] = useState<ReturnType<typeof process>["surface"]>();
   useEffect(
@@ -204,6 +253,10 @@ export function Surface({ message, act }: { message: SurfaceMessage; act: Action
     setSurface(active.current.surface);
   }, [message]);
   return (
-    <Actions value={act}>{surface && <A2uiSurface key={surface.id} surface={surface} />}</Actions>
+    <Actions value={act}>
+      <Target value={placement?.surfaceId === surface?.id ? placement : undefined}>
+        {surface && <A2uiSurface key={surface.id} surface={surface} />}
+      </Target>
+    </Actions>
   );
 }

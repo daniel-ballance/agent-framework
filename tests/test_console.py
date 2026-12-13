@@ -34,7 +34,11 @@ async def exercise_tools(store: Store) -> None:
         initial = result.structured_content
         view = Snapshot.model_validate(initial)
         assert view.locked and not view.agent_enabled
-        assert view.groups == ["Inventory"]
+        assert len(view.groups) == 12
+        assert view.built_ins["Asset Inventory & Visibility"] == [
+            "Overview",
+            "Endpoints",
+        ]
         assert initial is not None
         group = initial["group"]
         with pytest.raises(ToolError, match="locked"):
@@ -56,9 +60,20 @@ async def filter_linux(
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
     assert {tool.name for tool in info.function_tools} == {
         "read_console",
+        "triage_alert",
+        "update_case",
+        "update_client_profile",
+        "list_conversations",
+        "update_preview",
+        "read_conversation",
+        "restart_console",
+        "fork_conversation",
+        "open_conversation",
         "render_inline",
         "add_component",
         "open_page",
+        "archive_group",
+        "restore_group",
         "save_group",
         "filter_endpoints",
         "select_endpoint",

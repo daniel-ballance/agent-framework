@@ -6,7 +6,15 @@ from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
 from pydantic import BaseModel, ConfigDict, field_serializer
 from pydantic.alias_generators import to_camel
 
-from agent_core.workbench import INVENTORY, Block, Group, Platform, Workspace
+from agent_core.catalog import REPORTS, SECTIONS
+from agent_core.workbench import (
+    BUILT_INS,
+    Block,
+    Group,
+    PageContext,
+    Platform,
+    Workspace,
+)
 
 CATALOG = "urn:agent-core:console:v1"
 # Synthetic inventory for the local example.
@@ -50,7 +58,15 @@ def project(
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
         key = "inventory"
-        if block.platform is not None and state.group is not None:
+        if block.dataset is not None:
+            key = f"records{index}"
+            report = state.reports.get(block.dataset, REPORTS[block.dataset])
+            data[key] = {
+                **report.model_dump(),
+                "dataset": block.dataset,
+                "revision": state.revision if state.group else None,
+            }
+        elif block.platform is not None and state.group is not None:
             key = f"scope{index}"
             data[key] = inventory(state.scope(index), state.selected)
         components.append(
@@ -60,7 +76,7 @@ def project(
                 "notify": block.notify,
                 "text": block.text,
                 "data": {"@path": f"/{key}"},
-                **({"scope": index} if key != "inventory" else {}),
+                **({"scope": index} if key.startswith("scope") else {}),
             }
         )
     root = {
@@ -95,13 +111,17 @@ class Preview(SurfacePayload):
     surface: CreateSurfaceMessage
 
 
-def preview(block: Block, selected: str | None) -> Preview:
+def preview(
+    block: Block, selected: str | None, source: Workspace | None = None
+) -> Preview:
     platform = block.platform or "All"
     if selected is not None and not any(
         r["name"] == selected for r in visible(platform)
     ):
         raise ValueError("Endpoint is not visible")
     state = Workspace(active=None, platform=platform, selected=selected)
+    if source is not None:
+        state.reports = source.reports
     return Preview(
         block=block,
         selected=selected,
@@ -116,6 +136,12 @@ class Snapshot(SurfacePayload):
     agent_enabled: bool
     agent_label: str | None
     groups: list[str]
+    built_ins: dict[str, list[str]]
+    sections: dict[str, list[str]]
+    datasets: list[str]
+    thread_id: str | None
+    archived: list[str]
+    page_context: PageContext | None
     destinations: dict[str, list[str]]
     locked: bool
     group: Group | None
@@ -130,12 +156,21 @@ def snapshot(state: Workspace, enabled: bool, label: str | None = None) -> Snaps
         revision=state.revision,
         agent_enabled=enabled,
         agent_label=label,
-        groups=[INVENTORY.title, *state.saved],
+        groups=[*BUILT_INS, *state.saved],
+        built_ins={
+            name: [page.title for page in definition.pages]
+            for name, definition in BUILT_INS.items()
+        },
+        sections=SECTIONS,
+        datasets=list(REPORTS),
+        thread_id=state.thread_id,
+        archived=list(state.archived),
+        page_context=state.page_context,
         destinations={
             name: [page.title for page in saved.pages]
             for name, saved in state.saved.items()
         },
-        locked=state.active == INVENTORY.title,
+        locked=state.active in BUILT_INS,
         group=group,
         page=state.page,
         recent=state.recent,

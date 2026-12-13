@@ -99,7 +99,6 @@ button.primary:hover:enabled {
 .shell {
   height: 100dvh;
   display: grid;
-  grid-template: 56px minmax(0, 1fr)/204px minmax(0, 1fr);
 }
 header,
 header strong,
@@ -137,41 +136,16 @@ header small {
   color: #ccdae7;
 }
 header button,
-nav button,
-.tabs button,
+.tabs :is(button, a),
 .grid tbody button,
 h2 button,
 [role="alert"] button {
   background: none;
   border-color: transparent;
 }
-header button:hover:enabled,
-nav button:hover:enabled {
+header button:hover:enabled {
   color: white;
   background: #2a455f;
-}
-nav {
-  background: #182e44;
-  padding: 20px 10px;
-  overflow: auto;
-  color: #dce6f0;
-}
-nav button {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 10px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  gap: 10px;
-}
-nav .active {
-  background: #294963;
-  box-shadow: inset 3px 0 #65e3cb;
-  color: white;
-}
-nav h3 {
-  margin: 30px 10px 9px;
-  color: #9db5ca;
 }
 .content {
   position: relative;
@@ -197,7 +171,7 @@ main {
   border-bottom: 1px solid #cfd9e4;
   overflow: auto;
 }
-.tabs button {
+.tabs :is(button, a) {
   border-radius: 0;
   color: var(--muted);
   white-space: nowrap;
@@ -457,9 +431,6 @@ footer {
   margin-top: 12px;
 }
 @media (max-width: 1040px) {
-  .shell {
-    grid-template-columns: 172px minmax(0, 1fr);
-  }
   .agent-pane:not(.solo) {
     position: absolute;
     inset: 0 0 0 auto;
@@ -471,24 +442,6 @@ footer {
   }
 }
 @media (max-width: 700px) {
-  .shell {
-    grid-template: 52px auto minmax(0, 1fr)/minmax(0, 1fr);
-  }
-  nav {
-    display: flex;
-    gap: 6px;
-    padding: 4px 8px;
-    white-space: nowrap;
-  }
-  nav button {
-    flex: none;
-    font-size: 13px;
-    padding: 10px 6px;
-    gap: 5px;
-    width: auto;
-  }
-  .desktop,
-  nav h3,
   header span,
   header small,
   .metrics svg {
@@ -610,6 +563,7 @@ dialog::backdrop {
   padding: 0;
 }
 .table-scroll {
+  position: relative;
   overflow: auto;
   max-block-size: min(65dvh, 36rem);
   container-type: inline-size;
@@ -689,4 +643,29 @@ tr.selected th {
   td:nth-child(4)::before {
     content: "Status";
   }
+}
+
+.report tbody th {
+  color: inherit;
+  font-weight: 560;
+}
+.report th,
+.report td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.report h2 {
+  justify-content: space-between;
+}
+@container (width < 21rem) {
+  .report td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+}
+.section-name {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block-end: 5px;
 }
