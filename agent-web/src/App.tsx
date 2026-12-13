@@ -71,7 +71,8 @@ export function App() {
     selectThread,
     draftEntry,
     startNewConversation,
-    forkActiveThread,
+    branchActiveThread,
+    renameThread,
     startNewTopic,
     wake,
     setWake,
@@ -532,6 +533,7 @@ export function App() {
               startNewConversation();
               openDrawer({ expanded: true, focus: true });
             }}
+            renameConversation={renameThread}
           />
         )}
         {drawerOpen && thread.threadId && (
@@ -571,8 +573,24 @@ export function App() {
               onNewTopic: async () => {
                 if (await startNewTopic()) requestComposerFocus();
               },
-              onFork: async () => {
-                if (await forkActiveThread()) requestComposerFocus();
+              onBranchOff: async (purpose) => {
+                const branched = await branchActiveThread(purpose);
+                if (branched) requestComposerFocus();
+                return Boolean(branched);
+              },
+              onRename: async (title) =>
+                thread.threadId ? renameThread(thread.threadId, title) : false,
+              onOpenBranch: (id, title) => {
+                selectThread(id, title);
+                requestComposerFocus();
+              },
+              onReturnToOrigin: (source) => {
+                const isOngoingSource =
+                  source === "ongoing" ||
+                  source.startsWith("ongoing-") ||
+                  source.startsWith("console");
+                selectThread(isOngoingSource ? null : source);
+                requestComposerFocus();
               },
               onBackToOngoing: () => {
                 selectThread(null);

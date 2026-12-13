@@ -64,9 +64,9 @@ def run_turn(path: Path, thread: str, prompt: str, expected: int) -> None:
     assert any(e.get("name") == "pydantic_ai_conversation_saved" for e in events)
 
 
-async def tool(path: Path, name: str, **kwargs: Any) -> dict[str, Any]:
+async def tool(path: Path, tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
     async with Client(create_server(Store(path), True)) as client:
-        result = await client.call_tool(name, kwargs)
+        result = await client.call_tool(tool_name, kwargs)
         assert result.structured_content is not None
         return result.structured_content
 
@@ -74,8 +74,8 @@ async def tool(path: Path, name: str, **kwargs: Any) -> dict[str, Any]:
 def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
     path = tmp_path / "nested" / "workspace.db"
 
-    def call(name: str, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, name, **kwargs))
+    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(tool(path, tool_name, **kwargs))
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -146,8 +146,8 @@ def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
 def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
     path = tmp_path / "topics.db"
 
-    def call(name: str, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, name, **kwargs))
+    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(tool(path, tool_name, **kwargs))
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -212,8 +212,8 @@ def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
 def test_legacy_database_upgrades_end_to_end(tmp_path: Path) -> None:
     path = tmp_path / "legacy.db"
 
-    def call(name: str, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, name, **kwargs))
+    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(tool(path, tool_name, **kwargs))
 
     # Seed an old-shape SQLite DB with console*, a saved chat, and legacy workspace.
     run_turn(path, "console", "Old console session", 1)
@@ -326,3 +326,188 @@ def test_any_thread_sees_active_page_and_can_act_on_it(tmp_path: Path) -> None:
         "EndpointTable",
         "Summary",
     ]
+
+
+def send_simple_turn(
+    path: Path,
+    thread: str,
+    prompt: str,
+    run_id: str,
+    *,
+    state: dict[str, Any] | None = None,
+) -> str:
+    captured: list[str] = []
+
+    async def respond(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        captured.append(str(info.instructions))
+        yield "Noted."
+
+    app = create_app(Settings(database=path), FunctionModel(stream_function=respond))
+    with TestClient(app) as client:
+        res = client.post(
+            "/ag-ui",
+            json={
+                "threadId": thread,
+                "runId": run_id,
+                "messages": [{"id": f"m-{run_id}", "role": "user", "content": prompt}],
+                "state": state or {},
+                "tools": [],
+                "context": [],
+                "forwardedProps": {},
+                "protocolVersion": "1.0.0",
+            },
+            headers={"accept": "text/event-stream"},
+        )
+    assert "RUN_FINISHED" in res.text, res.text
+    return captured[-1]
+
+
+def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None:
+    path = tmp_path / "phase2-activity.db"
+
+    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(tool(path, tool_name, **kwargs))
+
+    def load(thread: str) -> History:
+        return History.model_validate(call("read_conversation", thread_id=thread))
+
+    # Turn 0 on Asset Inventory & Visibility > Overview.
+    send_simple_turn(
+        path, "ongoing", "Can you help me check why LON-006 is offline?", "t0"
+    )
+    # Run > 8 actions so a short log would evict the navigation trail.
+    rev = 0
+    call("open_page", revision=rev, title="Alert Triage")
+    rev += 1
+    call("open_page", revision=rev, title="Asset Inventory & Visibility", page=0)
+    rev += 1
+    for platform in (
+        "Linux",
+        "macOS",
+        "Windows",
+        "All",
+        "Linux",
+        "macOS",
+        "Windows",
+        "Linux",
+    ):
+        call("filter_endpoints", revision=rev, platform=platform)
+        rev += 1
+    call("select_endpoint", revision=rev, name="LON-006")
+    rev += 1
+    call("open_page", revision=rev, title="Alert Triage")
+
+    # Turn 1 on Alert Triage gets the full trail since Turn 0 with actor + time.
+    inst = send_simple_turn(
+        path, "ongoing", "What have I been doing since we last spoke?", "t1"
+    )
+    assert "Opened Alert Triage" in inst
+    assert "Filtered to Linux" in inst
+    assert "Selected LON-006" in inst
+    assert "'person'" in inst
+    assert "UTC" in inst
+
+    ongoing = load("ongoing")
+    assert [(t.index, t.location) for t in ongoing.turns] == [
+        (0, "Asset Inventory & Visibility \u203a Overview"),
+        (1, "Alert Triage"),
+    ]
+
+
+def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
+    path = tmp_path / "phase2-branch.db"
+
+    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(tool(path, tool_name, **kwargs))
+
+    def load(thread: str) -> History:
+        return History.model_validate(call("read_conversation", thread_id=thread))
+
+    send_simple_turn(path, "ongoing", "Check LON-006 status", "b0")
+    call("open_page", revision=0, title="Alert Triage")
+    send_simple_turn(path, "ongoing", "Review the open alert", "b1")
+    ongoing = load("ongoing")
+
+    branched = Thread.model_validate(
+        call(
+            "fork_conversation",
+            thread_id="ongoing",
+            expected_version=ongoing.content_version,
+            title="Investigate LON-006 offline alert",
+        )
+    )
+    assert branched.title == "Investigate LON-006 offline alert"
+    assert branched.source == "ongoing"
+    assert branched.source_label == "Ongoing"
+    assert branched.origin_location == "Alert Triage"
+    assert Store(path).read().active == "Alert Triage"
+
+    ongoing_after = load("ongoing")
+    assert len(ongoing_after.branches) == 1
+    assert ongoing_after.branches[0].id == branched.id
+    assert ongoing_after.branches[0].title == "Investigate LON-006 offline alert"
+    assert ongoing_after.branches[0].after_turn == 2
+
+    branch_history = load(branched.id)
+    assert branch_history.source_label == "Ongoing"
+    assert branch_history.origin_location == "Alert Triage"
+    assert len(branch_history.turns) == 2
+
+    # Rename updates both the branch and Ongoing's marker; Ongoing cannot rename.
+    renamed = Thread.model_validate(
+        call(
+            "rename_conversation",
+            thread_id=branched.id,
+            title="LON-006 London check-in",
+        )
+    )
+    assert renamed.title == "LON-006 London check-in"
+    assert load("ongoing").branches[0].title == "LON-006 London check-in"
+    with pytest.raises(ToolError, match="Ongoing"):
+        call("rename_conversation", thread_id="ongoing", title="Nope")
+
+    # New conversations derive a clean title or preserve an explicit draft title.
+    send_simple_turn(
+        path, "chat-auto", "Could you please check the Linux fleet status?", "c0"
+    )
+    assert load("chat-auto").title == "Check the Linux fleet status"
+    send_simple_turn(
+        path,
+        "chat-explicit",
+        "Let's begin",
+        "c1",
+        state={"title": "Q4 compliance audit"},
+    )
+    assert load("chat-explicit").title == "Q4 compliance audit"
+
+
+def test_each_turn_gets_its_own_request_budget(tmp_path: Path) -> None:
+    path = tmp_path / "workspace.sqlite3"
+
+    async def respond(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str]:
+        yield "Reply"
+
+    app = create_app(Settings(database=path), FunctionModel(stream_function=respond))
+    with TestClient(app) as client:
+        for turn in range(12):
+            result = client.post(
+                "/ag-ui",
+                json={
+                    "threadId": "ongoing",
+                    "runId": f"run-{turn}",
+                    "messages": [
+                        {"id": f"m-{turn}", "role": "user", "content": "Hello"}
+                    ],
+                    "state": {},
+                    "tools": [],
+                    "context": [],
+                    "forwardedProps": {},
+                    "protocolVersion": "1.0.0",
+                },
+                headers={"accept": "text/event-stream"},
+            )
+            assert '"RUN_FINISHED"' in result.text, f"turn {turn}: {result.text}"

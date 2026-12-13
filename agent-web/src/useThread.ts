@@ -7,7 +7,12 @@ import {
   useFailures,
   type Failure,
 } from "./FailedPrompt";
-import { readConversation, type TopicSummary } from "./lib/history";
+import {
+  readConversation,
+  type BranchMarker,
+  type TopicSummary,
+  type TurnMeta,
+} from "./lib/history";
 import { runTurn, type ChatLine } from "./lib/conversation";
 import type { Preview, View } from "./lib/console";
 
@@ -23,6 +28,11 @@ type Session = {
   contentVersion: string | null;
   lines: ChatLine[];
   changes: Record<string, Preview>;
+  turns: TurnMeta[];
+  branches: BranchMarker[];
+  source: string | null;
+  sourceLabel: string | null;
+  originLocation: string | null;
   earlier: TopicSummary[];
 };
 
@@ -33,7 +43,64 @@ export type EarlierTopic = {
   version: string;
   lines: ChatLine[];
   changes: Record<string, Preview>;
+  turns: TurnMeta[];
+  branches: BranchMarker[];
 };
+
+function emptySession(
+  id: string,
+  title = "New conversation",
+  earlier: TopicSummary[] = [],
+): Session {
+  return {
+    id,
+    title,
+    contentVersion: null,
+    lines: [],
+    changes: {},
+    turns: [],
+    branches: [],
+    source: null,
+    sourceLabel: null,
+    originLocation: null,
+    earlier,
+  };
+}
+
+function sessionFromRead(
+  id: string,
+  result: Awaited<ReturnType<typeof readConversation>>,
+): Session {
+  return {
+    id,
+    title: result.title,
+    contentVersion: result.contentVersion ?? null,
+    lines: result.lines ?? [],
+    changes: result.changes,
+    turns: result.turns ?? [],
+    branches: result.branches ?? [],
+    source: result.source ?? null,
+    sourceLabel: result.sourceLabel ?? null,
+    originLocation: result.originLocation ?? null,
+    earlier: result.earlier,
+  };
+}
+
+function topicFromRead(
+  summary: TopicSummary,
+  result: Awaited<ReturnType<typeof readConversation>>,
+): EarlierTopic {
+  return {
+    id: summary.id,
+    title: result.title || summary.title,
+    updated: summary.updated,
+    version: result.contentVersion ?? summary.version,
+    lines: result.lines ?? [],
+    changes: result.changes,
+    turns: result.turns ?? [],
+    branches: result.branches ?? [],
+  };
+}
 
 function reconcilePendingTurns(
   thread: string,
@@ -70,10 +137,11 @@ export function useThread(
   setError: (message: string) => void,
   options: {
     isDraft?: boolean;
+    draftTitle?: string;
     onDraftCommitted?: (id: string) => void;
   } = {},
 ) {
-  const { isDraft = false, onDraftCommitted } = options;
+  const { isDraft = false, draftTitle, onDraftCommitted } = options;
   const isOngoing = selectedThread === null;
   const id = selectedThread ?? view?.ongoingId;
   const [session, setSession] = useState<Session>();
@@ -116,6 +184,8 @@ export function useThread(
                 version: prev.contentVersion ?? "",
                 lines: prev.lines,
                 changes: prev.changes,
+                turns: prev.turns,
+                branches: prev.branches,
               },
             },
       );
@@ -127,16 +197,10 @@ export function useThread(
     let disposed = false;
 
     if (isDraft) {
+      const title = draftTitle?.trim() || "New conversation";
       const hasPending = loadPendingTurns().some((item) => item.thread === id);
       if (!hasPending) {
-        setSession({
-          id,
-          title: "New conversation",
-          contentVersion: null,
-          lines: [],
-          changes: {},
-          earlier: [],
-        });
+        setSession(emptySession(id, title));
         return;
       }
       // A reload interrupted a first turn on this draft: check whether the server saved it.
@@ -146,26 +210,12 @@ export function useThread(
           if (disposed || turn.current) return;
           if (result.exists && result.lines && result.lines.length > 0) {
             reconcilePendingTurns(id, result.lines, rememberFailureRef.current);
-            setSession({
-              id,
-              title: result.title,
-              contentVersion: result.contentVersion ?? null,
-              lines: result.lines,
-              changes: result.changes,
-              earlier: result.earlier,
-            });
+            setSession(sessionFromRead(id, result));
             onDraftCommittedRef.current?.(id);
             return;
           }
           reconcilePendingTurns(id, [], rememberFailureRef.current);
-          setSession({
-            id,
-            title: "New conversation",
-            contentVersion: null,
-            lines: [],
-            changes: {},
-            earlier: [],
-          });
+          setSession(emptySession(id, title));
         } catch {
           if (!disposed) setError("Couldn’t check the interrupted message. Retrying…");
         }
@@ -187,22 +237,23 @@ export function useThread(
             onMissingRef.current();
             return;
           }
-          const { title, lines, earlier } = result;
-          const contentVersion = result.contentVersion ?? null;
           version = result.version;
-          if (lines) {
-            reconcilePendingTurns(thread, lines, rememberFailureRef.current);
-            setSession({
-              id: thread,
-              title,
-              contentVersion,
-              lines,
-              changes: result.changes,
-              earlier,
-            });
+          if (result.lines) {
+            reconcilePendingTurns(thread, result.lines, rememberFailureRef.current);
+            setSession(sessionFromRead(thread, result));
           } else {
             setSession((prev) =>
-              prev?.id === thread ? { ...prev, title, contentVersion, earlier } : prev,
+              prev?.id === thread
+                ? {
+                    ...prev,
+                    title: result.title,
+                    contentVersion: result.contentVersion ?? null,
+                    source: result.source ?? prev.source,
+                    sourceLabel: result.sourceLabel ?? prev.sourceLabel,
+                    originLocation: result.originLocation ?? prev.originLocation,
+                    earlier: result.earlier,
+                  }
+                : prev,
             );
           }
         }
@@ -217,7 +268,7 @@ export function useThread(
       disposed = true;
       window.clearTimeout(timer);
     };
-  }, [id, isDraft, isOngoing, running, setError]);
+  }, [draftTitle, id, isDraft, isOngoing, running, setError]);
 
   const earlierSummaries = isOngoing ? (active?.earlier ?? []) : [];
   const maxRevealedIdx = earlierSummaries.reduce(
@@ -243,17 +294,7 @@ export function useThread(
         try {
           const result = await readConversation(summary.id);
           if (disposed || before !== previewVersion.current) return;
-          setLoadedEarlier((prev) => ({
-            ...prev,
-            [summary.id]: {
-              id: summary.id,
-              title: result.title || summary.title,
-              updated: summary.updated,
-              version: result.contentVersion ?? summary.version,
-              lines: result.lines ?? [],
-              changes: result.changes,
-            },
-          }));
+          setLoadedEarlier((prev) => ({ ...prev, [summary.id]: topicFromRead(summary, result) }));
         } catch {
           /* Retry on next active poll when the server is reachable. */
         }
@@ -280,20 +321,20 @@ export function useThread(
       const { HttpAgent } = await import("@ag-ui/client");
       // The adapter owns the durable history. Only send this turn's new input.
       const agent = new HttpAgent({ url: "/ag-ui", threadId: active.id });
-      await runTurn(
-        agent,
-        text,
-        revision,
-        {
-          accept,
-          setLines(lines) {
-            setSession((prev) =>
-              prev?.id === active.id ? { ...prev, lines: [...active.lines, ...lines] } : prev,
-            );
-          },
+      const titleForTurn = isDraft ? draftTitle?.trim() || undefined : undefined;
+      const handlers = {
+        accept,
+        setLines(lines: ChatLine[]) {
+          setSession((prev) =>
+            prev?.id === active.id ? { ...prev, lines: [...active.lines, ...lines] } : prev,
+          );
         },
-        active.changes,
-      );
+      };
+      if (titleForTurn) {
+        await runTurn(agent, text, revision, handlers, active.changes, titleForTurn);
+      } else {
+        await runTurn(agent, text, revision, handlers, active.changes);
+      }
       clearPendingTurn(pendingId);
       if (retryId) failures.dismiss(retryId);
       if (isDraft) onDraftCommittedRef.current?.(active.id);
@@ -337,6 +378,8 @@ export function useThread(
           version: prevVersion,
           lines: previous.lines,
           changes: previous.changes,
+          turns: previous.turns,
+          branches: previous.branches,
         },
       }));
       setRevealedIds((prev) => (prev.includes(previous.id) ? prev : [previous.id, ...prev]));
@@ -345,14 +388,7 @@ export function useThread(
         ...earlier.filter((t) => t.id !== previous.id),
       ];
     }
-    setSession({
-      id: nextOngoingId,
-      title: "Ongoing",
-      contentVersion: null,
-      lines: [],
-      changes: {},
-      earlier: nextEarlier,
-    });
+    setSession(emptySession(nextOngoingId, "Ongoing", nextEarlier));
     setResetSignal((n) => n + 1);
   }
 
@@ -368,17 +404,7 @@ export function useThread(
     setLoadingEarlier(true);
     try {
       const result = await readConversation(next.id);
-      setLoadedEarlier((prev) => ({
-        ...prev,
-        [next.id]: {
-          id: next.id,
-          title: result.title || next.title,
-          updated: next.updated,
-          version: result.contentVersion ?? next.version,
-          lines: result.lines ?? [],
-          changes: result.changes,
-        },
-      }));
+      setLoadedEarlier((prev) => ({ ...prev, [next.id]: topicFromRead(next, result) }));
       setRevealedIds((prev) => (prev.includes(next.id) ? prev : [...prev, next.id]));
     } catch {
       setError("Couldn’t load earlier topic. Try again.");
@@ -398,6 +424,7 @@ export function useThread(
   return {
     threadId: id,
     isOngoing,
+    isDraft,
     contentVersion: active?.contentVersion ?? null,
     send,
     running,
@@ -409,12 +436,20 @@ export function useThread(
     title: active?.title,
     lines: active?.lines ?? [],
     changes: active?.changes ?? {},
+    turns: active?.turns ?? [],
+    branches: active?.branches ?? [],
+    source: active?.source ?? null,
+    sourceLabel: active?.sourceLabel ?? null,
+    originLocation: active?.originLocation ?? null,
     revealedTopics,
     unrevealedCount,
     loadingEarlier,
     showEarlier,
     resetSignal,
     preserveTopic,
+    setTitle(targetId: string, title: string) {
+      setSession((prev) => (prev?.id === targetId ? { ...prev, title } : prev));
+    },
     updatePreview(callId: string, preview?: Preview, topicId?: string) {
       previewVersion.current++;
       if (topicId && topicId !== id) {

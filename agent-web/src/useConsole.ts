@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { v4 } from "uuid";
 import { loadPendingTurns } from "./FailedPrompt";
-import { forkConversation, type Entry } from "./lib/history";
+import { forkConversation, renameConversation, type Entry } from "./lib/history";
 import { urlThread } from "./lib/routes";
 import { useThread } from "./useThread";
 import { useWorkspace } from "./useWorkspace";
@@ -9,6 +9,7 @@ import type { Action } from "./lib/console";
 
 const threadStorageKey = "fieldwork.assistant.thread";
 const draftIdStorageKey = "fieldwork.assistant.draft-id";
+const draftTitleStorageKey = "fieldwork.assistant.draft-title";
 const draftsStorageKey = "fieldwork.assistant.drafts";
 
 function readStorage(key: string): string | null {
@@ -70,6 +71,9 @@ export function useConsole() {
   const [wake, setWake] = useState(false);
   const [selectedThread, setSelectedThread] = useState<string | null>(readInitialThread);
   const [draftThreadId, setDraftThreadId] = useState<string | null>(readInitialDraftId);
+  const [draftTitle, setDraftTitleState] = useState<string>(
+    () => readStorage(draftTitleStorageKey) ?? "",
+  );
   const [drafts, setDrafts] = useState<Record<string, string>>(readInitialDrafts);
   const [knownTitles, setKnownTitles] = useState<Record<string, string>>({});
   const selectedThreadRef = useRef(selectedThread);
@@ -78,6 +82,16 @@ export function useConsole() {
   const setDraftId = useCallback((id: string | null) => {
     setDraftThreadId(id);
     writeStorage(draftIdStorageKey, id);
+    if (id === null) {
+      setDraftTitleState("");
+      writeStorage(draftTitleStorageKey, null);
+    }
+  }, []);
+
+  const setDraftTitle = useCallback((value: string) => {
+    const clean = value.replace(/\s+/g, " ").trim().slice(0, 100);
+    setDraftTitleState(clean);
+    writeStorage(draftTitleStorageKey, clean || null);
   }, []);
 
   const selectThread = useCallback((id: string | null, titleHint?: string) => {
@@ -100,6 +114,7 @@ export function useConsole() {
   const isDraft = selectedThread !== null && selectedThread === draftThreadId;
   const thread = useThread(view, selectedThread, fallbackToOngoing, accept, refresh, setError, {
     isDraft,
+    draftTitle,
     onDraftCommitted: handleDraftCommitted,
   });
 
@@ -138,19 +153,44 @@ export function useConsole() {
     return id;
   }
 
-  async function forkActiveThread(): Promise<Entry | undefined> {
+  async function branchActiveThread(purpose: string): Promise<Entry | undefined> {
     if (!thread.threadId) return undefined;
     setError("");
     const sourceSelection = selectedThreadRef.current;
     try {
-      const forked = await forkConversation(thread.threadId, thread.contentVersion);
+      const branched = await forkConversation(
+        thread.threadId,
+        thread.contentVersion,
+        purpose.trim() || undefined,
+      );
       if (selectedThreadRef.current !== sourceSelection) return undefined;
-      selectThread(forked.id, forked.title);
-      return forked;
+      selectThread(branched.id, branched.title);
+      return branched;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t fork this conversation.");
+      setError(e instanceof Error ? e.message : "Couldn’t branch this conversation.");
       await refresh();
       return undefined;
+    }
+  }
+
+  async function renameThread(id: string, title: string): Promise<boolean> {
+    const clean = title.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!clean) return false;
+    setError("");
+    if (id === draftThreadId) {
+      setDraftTitle(clean);
+      setKnownTitles((prev) => ({ ...prev, [id]: clean }));
+      thread.setTitle(id, clean);
+      return true;
+    }
+    try {
+      const updated = await renameConversation(id, clean);
+      setKnownTitles((prev) => ({ ...prev, [id]: updated.title }));
+      thread.setTitle(id, updated.title);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t rename this conversation.");
+      return false;
     }
   }
 
@@ -161,18 +201,18 @@ export function useConsole() {
     return true;
   }
 
-  // Expose an unfinished per-tab draft in the directory whenever it holds text or failed prompts.
+  // Expose an unfinished per-tab draft in the directory whenever it holds a title, text, or failed prompts.
   let draftEntry: DraftEntry | null = null;
   if (draftThreadId) {
     const draftText = (drafts[draftThreadId] ?? "").trim();
     const draftFailure = thread.allFailures.find((f) => f.thread === draftThreadId);
     const draftPending = loadPendingTurns().find((p) => p.thread === draftThreadId);
-    if (draftText || draftFailure || draftPending) {
+    if (draftTitle || draftText || draftFailure || draftPending) {
       const sample = draftText || draftFailure?.text || draftPending?.text || "";
       const firstLine = sample.split("\n")[0]?.trim() ?? "";
       draftEntry = {
         id: draftThreadId,
-        title: firstLine.slice(0, 80) || "New conversation",
+        title: draftTitle || firstLine.slice(0, 80) || "New conversation",
         subtitle: draftFailure || draftPending ? "Draft · Interrupted" : "Draft · Unsent",
       };
     }
@@ -193,7 +233,8 @@ export function useConsole() {
     selectThread,
     draftEntry,
     startNewConversation,
-    forkActiveThread,
+    branchActiveThread,
+    renameThread,
     startNewTopic,
     wake,
     setWake,

@@ -7,6 +7,8 @@ const entry = z.object({
   title: z.string(),
   updated: z.string(),
   source: z.string().nullable(),
+  source_label: z.string().nullish(),
+  origin_location: z.string().nullish(),
 });
 export type Entry = z.infer<typeof entry>;
 
@@ -18,6 +20,19 @@ const topicSummary = z.object({
 });
 export type TopicSummary = z.infer<typeof topicSummary>;
 
+const turnMeta = z.object({
+  index: z.number().int(),
+  location: z.string(),
+});
+export type TurnMeta = z.infer<typeof turnMeta>;
+
+const branchMarker = z.object({
+  id: z.string(),
+  title: z.string(),
+  after_turn: z.number().int(),
+});
+export type BranchMarker = z.infer<typeof branchMarker>;
+
 export async function listConversations() {
   return z.object({ conversations: z.array(entry) }).parse(await request("list_conversations"))
     .conversations;
@@ -27,13 +42,22 @@ export async function startConversation(title?: string) {
   return entry.parse(await request("start_conversation", title ? { title } : {}));
 }
 
-export async function forkConversation(threadId?: string, expectedVersion?: string | null) {
+export async function forkConversation(
+  threadId?: string,
+  expectedVersion?: string | null,
+  title?: string,
+) {
   return entry.parse(
     await request("fork_conversation", {
       ...(threadId ? { thread_id: threadId } : {}),
       ...(expectedVersion ? { expected_version: expectedVersion } : {}),
+      ...(title ? { title } : {}),
     }),
   );
+}
+
+export async function renameConversation(threadId: string, title: string) {
+  return entry.parse(await request("rename_conversation", { thread_id: threadId, title }));
 }
 
 const message = z.object({
@@ -53,6 +77,11 @@ export async function readConversation(id: string, version?: string | null) {
       content_version: z.string().nullish(),
       messages: z.array(message).nullable(),
       changes: z.record(previewSchema),
+      turns: z.array(turnMeta).default([]),
+      branches: z.array(branchMarker).default([]),
+      source: z.string().nullish(),
+      source_label: z.string().nullish(),
+      origin_location: z.string().nullish(),
       earlier: z.array(topicSummary).default([]),
       exists: z.boolean().default(true),
     })
@@ -60,6 +89,9 @@ export async function readConversation(id: string, version?: string | null) {
   return {
     ...result,
     contentVersion: result.content_version ?? null,
+    source: result.source ?? null,
+    sourceLabel: result.source_label ?? null,
+    originLocation: result.origin_location ?? null,
     lines: result.messages && transcript(result.messages, new Map()),
   };
 }

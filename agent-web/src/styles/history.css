@@ -16,6 +16,7 @@
   background: white;
   border: 1px solid var(--line);
   border-radius: 10px;
+  overflow: clip;
   list-style: none;
   padding: 0;
   margin-top: 18px;
@@ -23,7 +24,7 @@
 .history li + li {
   border-top: 1px solid var(--line);
 }
-.history li button[aria-current="true"] {
+.history li button.entry-open[aria-current="true"] {
   background: var(--tint);
 }
 .thread-controls .back-ongoing {
@@ -35,17 +36,47 @@
   color: var(--action);
   font-weight: 600;
 }
-.history li button {
+.history .entry-row {
+  display: flex;
+  align-items: stretch;
+}
+.history li button.entry-open {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
+  flex: 1;
   width: 100%;
   padding: 19px;
   text-align: start;
   border: 0;
+  border-radius: 0;
 }
-.history li button > span {
+.history .entry-rename-btn {
+  flex-shrink: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 14px;
+  color: var(--muted);
+  background: transparent;
+}
+.history .entry-rename-btn svg {
+  color: inherit;
+  width: 15px;
+  height: 15px;
+}
+.history .entry-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.history .entry-rename-form input {
+  flex: 1;
+  min-width: 0;
+}
+.history li button.entry-open > span {
   overflow-wrap: anywhere;
 }
 .history li svg {
@@ -108,14 +139,96 @@
   white-space: nowrap;
   min-width: 0;
 }
-.thread-controls .thread-title {
+.thread-controls .thread-title-btn {
+  flex: 1 1 120px;
+  min-width: 0;
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+  padding: 4px 6px;
+  color: var(--muted);
+  font-weight: 560;
+}
+.thread-controls .thread-title-btn:hover:enabled {
+  border-color: var(--line);
+}
+.thread-controls .thread-title-btn svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+.inline-title-form {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.inline-title-form input {
   flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.inline-title-form button {
+  padding: 4px 6px;
+}
+.branch-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #f7fafd;
+  border-bottom: 1px solid var(--line);
+}
+.branch-form label {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+}
+.branch-form input {
+  flex: 1 1 170px;
+  min-width: 0;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+.branch-form button {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.thread-origin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: #f8fafd;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.thread-origin svg {
+  width: 13px;
+  height: 13px;
+  color: var(--action);
+}
+.thread-origin .origin-link {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  line-height: inherit;
 }
 .agent-pane .agent-heading {
   min-height: 56px;
 }
 @container (width<32rem) {
-  .history li button {
+  .history li button.entry-open {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 6px 12px;
     padding: 15px;
@@ -176,9 +289,27 @@
     width: 15px;
     height: 15px;
   }
+  .agent-pane .context-chip {
+    margin: 6px 10px 0;
+  }
   .agent-pane .composer {
     margin: 6px 10px 10px;
     padding: 4px;
+  }
+  .thread-origin {
+    padding: 6px 10px;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .branch-form {
+    padding: 8px 10px;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .thread-header .thread-origin .origin-link {
+    min-block-size: auto;
+    min-inline-size: auto;
+    padding: 0 2px;
   }
   .agent-pane .activity {
     padding: 5px 14px 0;

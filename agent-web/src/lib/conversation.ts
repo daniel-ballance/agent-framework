@@ -66,12 +66,17 @@ export async function runTurn(
     setLines: (lines: ChatLine[]) => void;
   },
   changes: Record<string, Preview> = {},
+  title?: string,
 ) {
   const previews = Object.entries(changes)
     .slice(-12)
     .map(([callId, { block, selected }]) => ({ callId, block, selected }));
   const parsed = new Map<string, Preview>();
-  agent.setState(previews.length ? { revision, previews } : { revision });
+  agent.setState({
+    revision,
+    ...(previews.length ? { previews } : {}),
+    ...(title ? { title } : {}),
+  });
   agent.addMessage({ id: v4(), role: "user", content: text });
   handlers.setLines(transcript(agent.messages, parsed));
   let finished = false;

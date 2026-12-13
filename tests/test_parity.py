@@ -40,10 +40,23 @@ async def same_view(command: Command) -> bool:
         await agent.run(command.name, deps=StateDeps(Cursor(revision=0)))
         async with Client(server) as client:
             result = await client.call_tool("read_console")
+        direct_snap = Snapshot.model_validate(direct.structured_content)
+        model_snap = Snapshot.model_validate(result.structured_content)
+        direct_ws = human.read()
+        model_ws = automated.read()
+        same_events = [(e.seq, e.text) for e in direct_ws.recent] == [
+            (e.seq, e.text) for e in model_ws.recent
+        ]
+        actors_attributed = all(e.actor == "person" for e in direct_ws.recent) and all(
+            e.actor == "assistant" for e in model_ws.recent
+        )
         return (
-            Snapshot.model_validate(direct.structured_content)
-            == Snapshot.model_validate(result.structured_content)
-            and human.read() == automated.read()
+            same_events
+            and actors_attributed
+            and direct_snap.model_copy(update={"recent": []})
+            == model_snap.model_copy(update={"recent": []})
+            and direct_ws.model_copy(update={"recent": []})
+            == model_ws.model_copy(update={"recent": []})
         )
 
 

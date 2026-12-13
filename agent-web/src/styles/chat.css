@@ -70,6 +70,101 @@
   text-align: center;
   padding: 4px 8px;
 }
+.transcript-marker {
+  display: flex;
+  justify-content: center;
+}
+.location-marker {
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 540;
+}
+.location-marker::before,
+.location-marker::after {
+  content: "";
+  flex: 1;
+  max-width: 48px;
+  height: 1px;
+  background: var(--line);
+}
+.branch-marker button {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--action);
+  background: #f4f8ff;
+  border-color: #c9dcf5;
+  padding: 5px 11px;
+  max-width: 100%;
+  text-align: start;
+}
+.branch-marker button span {
+  overflow-wrap: anywhere;
+}
+.branch-marker button b {
+  font-weight: 620;
+}
+.branch-marker svg {
+  width: 14px;
+  height: 14px;
+}
+.context-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 14px 0;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: #f4f8fd;
+  border: 1px solid #d5e2f2;
+  color: #2e4a69;
+  font-size: 12px;
+  line-height: 1.35;
+  min-width: 0;
+}
+.context-chip svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--action);
+}
+.context-chip span {
+  overflow-wrap: anywhere;
+}
+.context-chip + .composer {
+  margin-top: 6px;
+}
+.activity-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.activity-item .actor {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #edf2f7;
+  color: #364b61;
+}
+.activity-item .actor.assistant {
+  background: var(--tint);
+  color: var(--action);
+}
+.activity-item .activity-text {
+  flex: 1;
+  min-width: 0;
+}
+.activity-item time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
 .intro {
   padding: 14px 6px;
 }

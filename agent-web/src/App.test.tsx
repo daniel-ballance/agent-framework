@@ -8,6 +8,7 @@ import {
   forkConversation,
   listConversations,
   readConversation,
+  renameConversation,
   startConversation,
 } from "./lib/history";
 
@@ -20,6 +21,7 @@ vi.mock("./lib/history", () => ({
   readConversation: vi.fn(),
   startConversation: vi.fn(),
   forkConversation: vi.fn(),
+  renameConversation: vi.fn(),
 }));
 vi.mock("./lib/conversation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/conversation")>();
@@ -98,6 +100,13 @@ beforeEach(() => {
         messages: [],
         lines: [{ id: "m1", role: "You", text: "Audit Linux hosts" }],
         changes: {},
+        turns: [],
+        branches: [],
+        source: null,
+        source_label: null,
+        sourceLabel: null,
+        origin_location: null,
+        originLocation: null,
         earlier: [],
         exists: true,
       };
@@ -111,6 +120,13 @@ beforeEach(() => {
         messages: [],
         lines: [{ id: "old1", role: "You", text: "Legacy question" }],
         changes: {},
+        turns: [],
+        branches: [],
+        source: null,
+        source_label: null,
+        sourceLabel: null,
+        origin_location: null,
+        originLocation: null,
         earlier: [],
         exists: true,
       };
@@ -123,6 +139,13 @@ beforeEach(() => {
       messages: [],
       lines: [{ id: "o1", role: "You", text: "Current ongoing prompt" }],
       changes: {},
+      turns: [],
+      branches: [],
+      source: null,
+      source_label: null,
+      sourceLabel: null,
+      origin_location: null,
+      originLocation: null,
       earlier: [
         {
           id: "console",
@@ -224,7 +247,7 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   await screen.findByRole("heading", { name: "Conversations" });
 
   // Open a conversation from directory: opens expanded without leaving directory.
-  const convBtn = await screen.findByRole("button", { name: /Linux audit/ });
+  const convBtn = await screen.findByRole("button", { name: /^Linux audit/ });
   fireEvent.click(convBtn);
   const aside = await screen.findByRole("complementary", { name: "Assistant" });
   expect(aside.className).toContain("expanded");
@@ -242,8 +265,11 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   fireEvent.click(within(dockedAside).getByRole("button", { name: "Ongoing" }));
   expect(await screen.findByText("Current ongoing prompt")).toBeTruthy();
 
-  // Fork opens in place without leaving the page.
-  fireEvent.click(within(dockedAside).getByRole("button", { name: "Fork" }));
+  // Branch off opens inline purpose form prefilled from latest user message; Enter confirms in place.
+  fireEvent.click(within(dockedAside).getByRole("button", { name: "Branch off" }));
+  const purposeInput = within(dockedAside).getByLabelText("Purpose") as HTMLInputElement;
+  expect(purposeInput.value).toBe("Current ongoing prompt");
+  fireEvent.submit(purposeInput.form!);
   await waitFor(() =>
     expect(within(dockedAside).getByRole("button", { name: "Ongoing" })).toBeTruthy(),
   );
@@ -375,12 +401,15 @@ test("New topic reveals divider, focuses composer, and fork passes expectedVersi
   });
   render(<App />);
   await screen.findByText("Current ongoing prompt");
-  fireEvent.click(screen.getByRole("button", { name: "Fork" }));
-  expect(forkConversation).toHaveBeenCalledWith("ongoing", "1:");
+  fireEvent.click(screen.getByRole("button", { name: "Branch off" }));
+  const purposeField = screen.getByLabelText("Purpose") as HTMLInputElement;
+  fireEvent.change(purposeField, { target: { value: "Investigate Linux hosts" } });
+  fireEvent.submit(purposeField.form!);
+  expect(forkConversation).toHaveBeenCalledWith("ongoing", "1:", "Investigate Linux hosts");
 
   // Switch to another conversation before fork resolves: stale fork result must not hijack selection.
   fireEvent.click(screen.getByRole("link", { name: "Conversations" }));
-  fireEvent.click(await screen.findByRole("button", { name: /Linux audit/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Linux audit/ }));
   expect(await screen.findByText("Audit Linux hosts")).toBeTruthy();
 
   resolveFork({
@@ -437,13 +466,20 @@ test("opening a saved conversation carries its directory title immediately durin
       messages: [],
       lines: [],
       changes: {},
+      turns: [],
+      branches: [],
+      source: null,
+      source_label: null,
+      sourceLabel: null,
+      origin_location: null,
+      originLocation: null,
       earlier: [],
       exists: true,
     };
   });
 
   render(<App />);
-  const convBtn = await screen.findByRole("button", { name: /Linux audit/ });
+  const convBtn = await screen.findByRole("button", { name: /^Linux audit/ });
   fireEvent.click(convBtn);
 
   const aside = await screen.findByRole("complementary", { name: "Assistant" });
@@ -458,6 +494,13 @@ test("opening a saved conversation carries its directory title immediately durin
     messages: [],
     lines: [{ id: "m1", role: "You", text: "Audit Linux hosts" }],
     changes: {},
+    turns: [],
+    branches: [],
+    source: null,
+    source_label: null,
+    sourceLabel: null,
+    origin_location: null,
+    originLocation: null,
     earlier: [],
     exists: true,
   });
@@ -481,6 +524,13 @@ test("earlier topic refreshes when its server version changes and stays chronolo
           messages: [],
           lines: [{ id: "old1", role: "Assistant", text: earlierText }],
           changes: {},
+          turns: [],
+          branches: [],
+          source: null,
+          source_label: null,
+          sourceLabel: null,
+          origin_location: null,
+          originLocation: null,
           earlier: [],
           exists: true,
         };
@@ -494,6 +544,13 @@ test("earlier topic refreshes when its server version changes and stays chronolo
           messages: [],
           lines: [{ id: "o1", role: "You", text: "Topic middle prompt" }],
           changes: {},
+          turns: [],
+          branches: [],
+          source: null,
+          source_label: null,
+          sourceLabel: null,
+          origin_location: null,
+          originLocation: null,
           earlier: [
             {
               id: "console",
@@ -513,6 +570,13 @@ test("earlier topic refreshes when its server version changes and stays chronolo
         messages: [],
         lines: [],
         changes: {},
+        turns: [],
+        branches: [],
+        source: null,
+        source_label: null,
+        sourceLabel: null,
+        origin_location: null,
+        originLocation: null,
         earlier: [
           {
             id: "ongoing",
@@ -568,4 +632,119 @@ test("closing and reopening the drawer preserves reading position when scrolled 
 
   const reopenedLog = await screen.findByRole("log", { name: "Conversation" });
   expect(reopenedLog.scrollTop).toBe(120);
+});
+
+test("context chip, location markers, activity actors, branch marker reopening, and inline rename work", async () => {
+  const filteredView = makeView({
+    revision: 4,
+    pageContext: {
+      layout: "abc",
+      platform: "Linux",
+      selected: "LON-006",
+      filters: {},
+    },
+    recent: [
+      {
+        seq: 2,
+        actor: "person",
+        at: "2026-12-13T10:01:00Z",
+        text: "Filtered to Linux (2 endpoints)",
+      },
+      { seq: 3, actor: "assistant", at: "2026-12-13T10:02:00Z", text: "Selected LON-006" },
+    ],
+  });
+  vi.mocked(call).mockResolvedValue(filteredView);
+  vi.mocked(renameConversation).mockResolvedValue({
+    id: "chat-branch-1",
+    title: "LON-006 check-in",
+    updated: "2026-12-13T12:00:00Z",
+    source: "ongoing",
+    source_label: "Ongoing",
+    origin_location: "Alert Triage",
+  });
+  vi.mocked(readConversation).mockImplementation(async (id) => {
+    if (id === "chat-branch-1") {
+      return {
+        title: "Investigate LON-006",
+        version: "2:|",
+        content_version: "2:",
+        contentVersion: "2:",
+        messages: [],
+        lines: [
+          { id: "b1", role: "You", text: "First prompt" },
+          { id: "b2", role: "Assistant", text: "Reply 1" },
+          { id: "b3", role: "You", text: "Now on triage" },
+        ],
+        changes: {},
+        turns: [
+          { index: 0, location: "Asset Inventory & Visibility › Overview" },
+          { index: 1, location: "Alert Triage" },
+        ],
+        branches: [],
+        source: "ongoing",
+        source_label: "Ongoing",
+        sourceLabel: "Ongoing",
+        origin_location: "Alert Triage",
+        originLocation: "Alert Triage",
+        earlier: [],
+        exists: true,
+      };
+    }
+    return {
+      title: "Ongoing",
+      version: "2:|",
+      content_version: "2:",
+      contentVersion: "2:",
+      messages: [],
+      lines: [
+        { id: "u1", role: "You", text: "First prompt" },
+        { id: "a1", role: "Assistant", text: "Reply 1" },
+        { id: "u2", role: "You", text: "Now on triage" },
+      ],
+      changes: {},
+      turns: [
+        { index: 0, location: "Asset Inventory & Visibility › Overview" },
+        { index: 1, location: "Alert Triage" },
+      ],
+      branches: [{ id: "chat-branch-1", title: "Investigate LON-006", after_turn: 2 }],
+      source: null,
+      source_label: null,
+      sourceLabel: null,
+      origin_location: null,
+      originLocation: null,
+      earlier: [],
+      exists: true,
+    };
+  });
+
+  render(<App />);
+  const aside = await screen.findByRole("complementary", { name: "Assistant" });
+
+  // Point 1: Live context chip above composer.
+  expect(
+    within(aside).getByText("Asset Inventory & Visibility › Overview · Linux · LON-006 selected"),
+  ).toBeTruthy();
+
+  // Point 2: Durable location marker before the user message where location changed.
+  expect(await within(aside).findByText("On Alert Triage")).toBeTruthy();
+
+  // Point 3: Recent activity shows actor ("You" and "Assistant").
+  expect(within(aside).getByText("Filtered to Linux (2 endpoints)")).toBeTruthy();
+  expect(within(aside).getByText("Selected LON-006")).toBeTruthy();
+  const activity = aside.querySelector(".activity")!;
+  expect(within(activity as HTMLElement).getByText("You")).toBeTruthy();
+  expect(within(activity as HTMLElement).getByText("Assistant")).toBeTruthy();
+
+  // Point 4: Clicking "Branched off: ..." marker in Ongoing reopens the branch, which shows origin + way back.
+  fireEvent.click(within(aside).getByRole("button", { name: /Branched off: Investigate LON-006/ }));
+  expect(await within(aside).findByText(/Branched from/)).toBeTruthy();
+  expect(aside.querySelector(".thread-origin")?.textContent).toContain("Alert Triage");
+
+  // Point 5: Inline rename in drawer header calls renameConversation and updates the title.
+  fireEvent.click(within(aside).getByRole("button", { name: "Rename Investigate LON-006" }));
+  const renameInput = within(aside).getByLabelText("Conversation title") as HTMLInputElement;
+  fireEvent.change(renameInput, { target: { value: "LON-006 check-in" } });
+  fireEvent.submit(renameInput.form!);
+  expect(renameConversation).toHaveBeenCalledWith("chat-branch-1", "LON-006 check-in");
+  expect(await within(aside).findByText("LON-006 check-in")).toBeTruthy();
 });

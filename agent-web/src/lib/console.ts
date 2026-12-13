@@ -29,6 +29,12 @@ export const previewSchema = z.object({
   surface: CreateSurfaceMessageSchema,
 });
 export type Preview = z.infer<typeof previewSchema>;
+const activitySchema = z.object({
+  seq: z.number().int(),
+  actor: z.enum(["person", "assistant"]),
+  at: z.string(),
+  text: z.string(),
+});
 export const viewSchema = z.object({
   revision: z.number().int(),
   group: groupSchema.nullable(),
@@ -50,11 +56,33 @@ export const viewSchema = z.object({
   locked: z.boolean(),
   agentEnabled: z.boolean(),
   agentLabel: z.string().nullish(),
-  recent: z.array(z.string()),
+  recent: z.array(activitySchema),
   page: z.number().int(),
   surface: CreateSurfaceMessageSchema.nullable(),
 });
 export type View = z.infer<typeof viewSchema>;
+
+export function formatLocation(view: View): string {
+  const { group } = view;
+  if (!group) return "Conversations";
+  if (group.pages.length === 1) return group.title;
+  return `${group.title} › ${group.pages[view.page]?.title ?? ""}`;
+}
+
+export function formatContext(view: View): string {
+  const parts = [formatLocation(view)];
+  if (view.group && view.pageContext) {
+    const { platform, filters, selected } = view.pageContext;
+    if (platform && platform !== "All") {
+      parts.push(platform);
+    } else if (filters) {
+      const scoped = [...new Set(Object.values(filters).filter((p) => p && p !== "All"))];
+      if (scoped.length) parts.push(scoped.join(", "));
+    }
+    if (selected) parts.push(`${selected} selected`);
+  }
+  return parts.join(" · ");
+}
 export const operationNames = ["triage_alert", "update_case", "update_client_profile"] as const;
 
 export type Action = (
@@ -95,6 +123,7 @@ export async function request(
     | Parameters<Action>[0]
     | "start_conversation"
     | "fork_conversation"
+    | "rename_conversation"
     | "update_preview"
     | "read_console"
     | "list_conversations"

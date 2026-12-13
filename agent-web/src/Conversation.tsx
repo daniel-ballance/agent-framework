@@ -1,9 +1,10 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Plus, PanelTop } from "lucide-react";
+import { Check, Copy, GitBranch, Plus, PanelTop } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { Surface } from "./Surface";
 import {
   changePreview,
+  formatLocation,
   type Action,
   type Block,
   type Group,
@@ -11,6 +12,7 @@ import {
   type View,
 } from "./lib/console";
 import type { ChatLine } from "./lib/conversation";
+import type { BranchMarker, TurnMeta } from "./lib/history";
 import type { EarlierTopic } from "./useThread";
 
 class CardBoundary extends Component<{ children: ReactNode }> {
@@ -237,6 +239,9 @@ type Props = Context & {
   showEarlier?: () => void;
   resetSignal?: number;
   scrollMemory?: Map<string, ScrollAnchor>;
+  turns?: TurnMeta[];
+  branches?: BranchMarker[];
+  openBranch?: (id: string, title: string) => void;
   failed: Failure[];
   retry: (text: string, id: string) => void;
   dismiss: (id: string) => void;
@@ -246,33 +251,95 @@ type Props = Context & {
   send: (text: string) => Promise<void>;
 };
 
+function renderBranchMarkers(
+  items: BranchMarker[],
+  running: boolean,
+  openBranch?: (id: string, title: string) => void,
+) {
+  return items.map((branch) => (
+    <div key={"branch-" + branch.id} className="transcript-marker branch-marker">
+      <button
+        type="button"
+        disabled={running}
+        onClick={() => openBranch?.(branch.id, branch.title)}
+      >
+        <GitBranch aria-hidden="true" />
+        <span>
+          Branched off: <b>{branch.title}</b>
+        </span>
+      </button>
+    </div>
+  ));
+}
+
 function renderLines(
   lines: ChatLine[],
   threadId: string,
   changes: Record<string, Preview>,
+  turns: TurnMeta[],
+  branches: BranchMarker[],
   running: boolean,
   context: Context,
+  openBranch?: (id: string, title: string) => void,
+  optimisticCurrent = false,
 ) {
-  return lines.map((line) =>
-    line.role === "Preview" ? (
-      <CardBoundary key={line.id}>
-        <div inert={running}>
-          <PreviewCard
-            {...context}
-            id={line.id}
-            threadId={threadId}
-            original={line.preview}
-            changed={changes[line.id]}
-          />
-        </div>
-      </CardBoundary>
-    ) : (
-      <div key={line.id} className={"bubble " + line.role}>
-        <b>{line.role}</b>
-        {line.text}
-      </div>
-    ),
-  );
+  const turnLocations = new Map(turns.map((t) => [t.index, t.location]));
+  const totalUsers = lines.filter((l) => l.role === "You").length;
+  const placedBranches = new Set<string>();
+  const nodes: ReactNode[] = [];
+  let userIndex = 0;
+
+  for (const line of lines) {
+    if (line.role === "You") {
+      const beforeTurn = branches.filter(
+        (b) => b.after_turn <= userIndex && !placedBranches.has(b.id),
+      );
+      beforeTurn.forEach((b) => placedBranches.add(b.id));
+      nodes.push(...renderBranchMarkers(beforeTurn, running, openBranch));
+
+      const loc =
+        turnLocations.get(userIndex) ??
+        (optimisticCurrent && running && userIndex === totalUsers - 1
+          ? formatLocation(context.view)
+          : undefined);
+      const prevLoc = userIndex > 0 ? turnLocations.get(userIndex - 1) : undefined;
+      if (loc && prevLoc && loc !== prevLoc) {
+        nodes.push(
+          <div key={"loc-" + line.id} className="transcript-marker location-marker">
+            <span>On {loc}</span>
+          </div>,
+        );
+      }
+      userIndex++;
+    }
+
+    if (line.role === "Preview") {
+      nodes.push(
+        <CardBoundary key={line.id}>
+          <div inert={running}>
+            <PreviewCard
+              {...context}
+              id={line.id}
+              threadId={threadId}
+              original={line.preview}
+              changed={changes[line.id]}
+            />
+          </div>
+        </CardBoundary>,
+      );
+    } else {
+      nodes.push(
+        <div key={line.id} className={"bubble " + line.role}>
+          <b>{line.role}</b>
+          {line.text}
+        </div>,
+      );
+    }
+  }
+
+  const trailing = branches.filter((b) => !placedBranches.has(b.id));
+  nodes.push(...renderBranchMarkers(trailing, running, openBranch));
+  return nodes;
 }
 
 export function Conversation({
@@ -284,6 +351,9 @@ export function Conversation({
   showEarlier,
   resetSignal = 0,
   scrollMemory,
+  turns = [],
+  branches = [],
+  openBranch,
   lines,
   running,
   changes,
@@ -447,7 +517,16 @@ export function Conversation({
         {revealedTopics.map((topic) => (
           <div key={topic.id} className="earlier-topic">
             <div className="earlier-messages">
-              {renderLines(topic.lines, topic.id, topic.changes, running, context)}
+              {renderLines(
+                topic.lines,
+                topic.id,
+                topic.changes,
+                topic.turns,
+                topic.branches,
+                running,
+                context,
+                openBranch,
+              )}
             </div>
             <div className="topic-divider" role="separator">
               <span>New topic</span>
@@ -509,7 +588,7 @@ export function Conversation({
             )}
           </>
         )}
-        {renderLines(lines, threadId, changes, running, context)}
+        {renderLines(lines, threadId, changes, turns, branches, running, context, openBranch, true)}
         {failed.map((item) => (
           <FailedPrompt
             key={item.id}

@@ -4,6 +4,8 @@ import hashlib
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
@@ -22,6 +24,16 @@ Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
 ]
 Platform = Literal["All", "Windows", "macOS", "Linux"]
+Actor = Literal["person", "assistant"]
+CURRENT_ACTOR: ContextVar[Actor] = ContextVar("fieldwork_actor", default="person")
+MAX_ACTIVITY = 50
+
+
+class Activity(BaseModel):
+    seq: int
+    actor: Actor = "person"
+    at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    text: str
 
 
 class Definition(BaseModel):
@@ -105,7 +117,20 @@ class Workspace(BaseModel):
     platform: Platform = "All"
     selected: str | None = None
     filters: dict[int, Platform] = Field(default_factory=dict)
-    recent: list[str] = Field(default_factory=list)
+    recent: list[Activity] = Field(default_factory=list)
+
+    @field_validator("recent", mode="before")
+    @classmethod
+    def upgrade_recent(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return value
+        now = datetime.now(UTC)
+        return [
+            Activity(seq=0, actor="person", at=now, text=item)
+            if isinstance(item, str)
+            else item
+            for item in value
+        ]
 
     @model_validator(mode="before")
     @classmethod
@@ -126,6 +151,31 @@ class Workspace(BaseModel):
         if self.active is None:
             return None
         return BUILT_INS.get(self.active) or self.saved[self.active]
+
+    @property
+    def location_label(self) -> str:
+        group = self.group
+        if group is None:
+            return "Conversations"
+        if len(group.pages) == 1:
+            return group.title
+        return f"{group.title} \u203a {group.pages[self.page].title}"
+
+    @property
+    def location_summary(self) -> str:
+        parts = [self.location_label]
+        if self.group is not None:
+            if self.platform != "All":
+                parts.append(self.platform)
+            else:
+                scoped = list(
+                    dict.fromkeys(p for p in self.filters.values() if p != "All")
+                )
+                if scoped:
+                    parts.append(", ".join(scoped))
+            if self.selected is not None:
+                parts.append(f"{self.selected} selected")
+        return " · ".join(parts)
 
     @property
     def page_context(self) -> PageContext | None:
@@ -167,11 +217,7 @@ class Workspace(BaseModel):
         self.surface_revision = self.revision + 1
         self.filters.clear()
         self.page, self.platform, self.selected = page, "All", None
-        return (
-            f"Opened {title} / {group.pages[page].title}"
-            if group
-            else "Opened Conversations"
-        )
+        return f"Opened {self.location_label}"
 
     def save(self, group: Group, replace: str | None) -> str:
         if any(
@@ -252,8 +298,14 @@ class Store:
                         "Workspace changed. Read the latest view and retry."
                     )
                 event = change(state)
-                state.recent = [*state.recent[-7:], event]
                 state.revision += 1
+                entry = Activity(
+                    seq=state.revision,
+                    actor=CURRENT_ACTOR.get(),
+                    at=datetime.now(UTC),
+                    text=event,
+                )
+                state.recent = [*state.recent[-(MAX_ACTIVITY - 1) :], entry]
                 db.execute(
                     "REPLACE INTO workspace VALUES(1, ?)", (state.model_dump_json(),)
                 )

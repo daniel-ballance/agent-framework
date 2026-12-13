@@ -9,6 +9,7 @@ from pydantic.alias_generators import to_camel
 from agent_core.catalog import REPORTS, SECTIONS
 from agent_core.workbench import (
     BUILT_INS,
+    Activity,
     Block,
     Group,
     PageContext,
@@ -146,7 +147,7 @@ class Snapshot(SurfacePayload):
     locked: bool
     group: Group | None
     page: int
-    recent: list[str]
+    recent: list[Activity]
     surface: CreateSurfaceMessage | None
 
 

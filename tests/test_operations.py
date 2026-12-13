@@ -21,7 +21,8 @@ def test_environment(tmp_path: Path) -> None:
     assert state.reports["Incident Response"].rows[0][-2:] == ["Security", "Monitoring"]
     assert state.reports["Client Configuration"].rows[0][-2:] == ["Preview", "20"]
     assert REPORTS["Client Configuration"].rows[0][-2:] == ["Stable", "15"]
-    assert "15 → 20" in state.recent[-1]
+    assert "15 → 20" in state.recent[-1].text
+    assert state.recent[-1].actor == "person"
 
 
 async def exercise(store: Store) -> None:

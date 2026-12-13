@@ -1,5 +1,6 @@
 """Durable conversation controls shared by the browser and the assistant."""
 
+import re
 from datetime import datetime
 from typing import Any
 from uuid import uuid4
@@ -23,11 +24,50 @@ def is_ongoing(conversation_id: str) -> bool:
     )
 
 
+_LEAD_IN = re.compile(
+    r"^(?:"
+    r"(?:hi|hello|hey)(?:\s+there)?[,!.\s]+|"
+    r"(?:please|pls)[,:\s]+|"
+    r"(?:can|could|would|will)\s+you\s+(?:please\s+)?|"
+    r"(?:help\s+me(?:\s+to)?|i\s+(?:want|need|would\s+like)\s+to)\s+|"
+    r"(?:let'?s)\s+"
+    r")+",
+    re.IGNORECASE,
+)
+_GENERIC_PROMPTS = {"hi", "hello", "hey", "help", "test", "ping", "thanks", "thank you"}
+
+
+def clean_title(text: str) -> str:
+    return " ".join(text.split())[:100]
+
+
+def derive_title(prompt: str, location: str | None = None) -> str:
+    """Turn a first prompt into a concise title without a model call."""
+    first_line = next(
+        (line.strip() for line in prompt.splitlines() if line.strip()), ""
+    )
+    compact = " ".join(first_line.split())
+    stripped = _LEAD_IN.sub("", compact).strip(" \t\r\n?!.,;:-")
+    if not stripped or stripped.lower() in _GENERIC_PROMPTS:
+        if location is not None and location and location != "Conversations":
+            return f"{location} check-in"
+        return clean_title(compact) or "New conversation"
+    first_word = stripped.split()[0]
+    if stripped[0].islower() and not any(c.isupper() for c in first_word):
+        stripped = stripped[0].upper() + stripped[1:]
+    if len(stripped) > 72:
+        cut = stripped[:72].rsplit(" ", 1)[0]
+        stripped = cut if len(cut) >= 32 else stripped[:72]
+    return stripped
+
+
 class Thread(BaseModel):
     id: str
     title: str
     updated: datetime
     source: str | None
+    source_label: str | None = None
+    origin_location: str | None = None
 
 
 class Directory(BaseModel):
@@ -41,12 +81,28 @@ class TopicSummary(BaseModel):
     version: str
 
 
+class TurnMeta(BaseModel):
+    index: int
+    location: str
+
+
+class BranchMarker(BaseModel):
+    id: str
+    title: str
+    after_turn: int
+
+
 class History(BaseModel):
     title: str
     version: str | None
     content_version: str | None = None
     messages: list[dict[str, Any]] | None
     changes: dict[str, Preview] = {}
+    turns: list[TurnMeta] = []
+    branches: list[BranchMarker] = []
+    source: str | None = None
+    source_label: str | None = None
+    origin_location: str | None = None
     earlier: list[TopicSummary] = []
     exists: bool = True
 
@@ -56,28 +112,182 @@ def record_version(record: ConversationRecord) -> str:
     return f"{record.revision}:{metadata.get('change_id', '')}"
 
 
+def origin_fields(record: ConversationRecord) -> tuple[str | None, str | None]:
+    metadata = record.metadata or {}
+    if record.forked_from is None or not record.forked_from:
+        return None, None
+    raw_label = metadata.get("origin_label")
+    label: str = (
+        "Ongoing"
+        if is_ongoing(record.forked_from)
+        else (raw_label if isinstance(raw_label, str) else "Conversation")
+    )
+    raw_location = metadata.get("origin_location")
+    location: str | None = raw_location if isinstance(raw_location, str) else None
+    return label, location
+
+
 def describe(record: ConversationRecord) -> Thread:
     fallback = "New conversation" if record.head_id is None else "Untitled conversation"
+    source_label, origin_location = origin_fields(record)
     return Thread(
         id=record.conversation_id,
         title=record.title or fallback,
         updated=record.updated_at,
         source=record.forked_from,
+        source_label=source_label,
+        origin_location=origin_location,
     )
 
 
-async def title_turn(history: ConversationStore, result: AgentRunResult[Any]) -> None:
-    """Use the first prompt as the title, without spending another model call."""
+def user_prompts(messages: list[Any]) -> list[str]:
+    return [
+        part.content
+        for message in messages
+        for part in message.parts
+        if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+    ]
+
+
+async def record_turn(
+    history: ConversationStore,
+    store: Store,
+    result: AgentRunResult[Any],
+    start_location: str,
+    draft_title: str | None = None,
+) -> None:
+    """Persist per-turn location, activity cursor, and a purposeful first title."""
     record = await history.read_record(result.conversation_id)
-    if record is None or record.title is not None:
+    if record is None:
         return
-    for message in result.all_messages():
-        for part in message.parts:
-            if isinstance(part, UserPromptPart) and isinstance(part.content, str):
-                await history.update(
-                    result.conversation_id, title=" ".join(part.content.split())[:100]
-                )
-                return
+    prompts = user_prompts(result.all_messages())
+    turn_index = max(len(prompts) - 1, 0)
+    metadata = dict(record.metadata or {})
+    turns = [
+        t
+        for t in metadata.get("turns", [])
+        if isinstance(t, dict) and t.get("index") != turn_index
+    ]
+    turns.append({"index": turn_index, "location": start_location})
+    turns.sort(key=lambda t: int(t["index"]))
+    metadata["turns"] = turns
+    metadata["last_seq"] = store.read().revision
+    metadata["change_id"] = str(uuid4())
+    title = record.title
+    if title is None:
+        if draft_title is not None and draft_title.strip():
+            title = clean_title(draft_title)
+        elif prompts:
+            title = derive_title(prompts[0], start_location)
+    await history.update(result.conversation_id, title=title, metadata=metadata)
+
+
+async def rename_thread(
+    history: ConversationStore, thread_id: str, title: str
+) -> Thread:
+    if is_ongoing(thread_id):
+        raise ValueError("Ongoing cannot be renamed")
+    clean = clean_title(title)
+    if not clean:
+        raise ValueError("Enter a title for this conversation")
+    record = await history.read_record(thread_id)
+    if record is None:
+        raise ValueError("Conversation unavailable")
+    updated = await history.update(
+        thread_id,
+        title=clean,
+        metadata={**(record.metadata or {}), "change_id": str(uuid4())},
+    )
+    if record.forked_from is not None and record.forked_from:
+        source = await history.read_record(record.forked_from)
+        if (
+            source is not None
+            and source.metadata is not None
+            and source.metadata.get("branches")
+        ):
+            branches = [
+                {**b, "title": clean}
+                if isinstance(b, dict) and b.get("id") == thread_id
+                else b
+                for b in source.metadata["branches"]
+            ]
+            await history.update(
+                record.forked_from,
+                metadata={
+                    **source.metadata,
+                    "branches": branches,
+                    "change_id": str(uuid4()),
+                },
+            )
+    return describe(updated)
+
+
+async def branch_thread(
+    store: Store,
+    history: ConversationStore,
+    thread_id: str | None,
+    expected_version: str | None,
+    title: str | None,
+) -> Thread:
+    ws = store.read()
+    current_ongoing = ws.ongoing_id
+    source_id = thread_id or current_ongoing
+    if thread_id is not None and is_ongoing(thread_id) and thread_id != current_ongoing:
+        raise ValueError(
+            "Ongoing moved to a new topic. "
+            "Refresh to see the latest topic before branching."
+        )
+    source = await history.read_record(source_id)
+    if source is None or source.head_id is None:
+        raise ValueError("Send a message before branching")
+    if expected_version is not None and record_version(source) != expected_version:
+        raise ValueError(
+            "This conversation changed. "
+            "Refresh to see the latest messages before branching."
+        )
+    source_conv = await history.load(source_id)
+    prompts = user_prompts(source_conv.messages) if source_conv is not None else []
+    branch_title = (
+        clean_title(title)
+        if title is not None and title.strip()
+        else (
+            derive_title(prompts[-1], ws.location_label)
+            if prompts
+            else (source.title or "Branched conversation")
+        )
+    )
+    origin_label = (
+        "Ongoing" if is_ongoing(source_id) else (source.title or "Conversation")
+    )
+    fork_meta = {k: v for k, v in (source.metadata or {}).items() if k != "branches"}
+    fork_meta["origin_label"] = origin_label
+    fork_meta["origin_location"] = ws.location_label
+    fork_meta["change_id"] = str(uuid4())
+    fork = await history.fork(
+        source_id,
+        from_entry=source.head_id,
+        new_conversation_id=f"chat-{uuid4()}",
+    )
+    try:
+        updated = await history.update(
+            fork.conversation_id, title=branch_title, metadata=fork_meta
+        )
+        source_meta = dict(source.metadata or {})
+        branches = list(source_meta.get("branches", []))
+        branches.append(
+            {
+                "id": fork.conversation_id,
+                "title": branch_title,
+                "after_turn": len(prompts),
+            }
+        )
+        source_meta["branches"] = branches
+        source_meta["change_id"] = str(uuid4())
+        await history.update(source_id, metadata=source_meta)
+    except Exception:
+        await history.delete(fork.conversation_id)
+        raise
+    return describe(updated)
 
 
 def register_conversations(
@@ -94,11 +304,7 @@ def register_conversations(
         """Create a new purpose-driven conversation without changing the active page."""
         chat_id = f"chat-{uuid4()}"
         await history.save(Conversation(conversation_id=chat_id))
-        clean = (
-            " ".join(title.split())[:100]
-            if title is not None and title.strip()
-            else None
-        )
+        clean = clean_title(title) if title is not None and title.strip() else None
         if clean is not None:
             record = await history.update(chat_id, title=clean)
         else:
@@ -118,43 +324,18 @@ def register_conversations(
         return snapshot(store.transact(revision, apply), enabled, label)
 
     @server.tool
+    async def rename_conversation(thread_id: str, title: str) -> Thread:
+        """Rename a purpose-driven conversation and keep branch markers in sync."""
+        return await rename_thread(history, thread_id, title)
+
+    @server.tool
     async def fork_conversation(
         thread_id: str | None = None,
         expected_version: str | None = None,
+        title: str | None = None,
     ) -> Thread:
-        """Fork Ongoing (or a thread) into a purpose-driven conversation in place."""
-        current_ongoing = store.read().ongoing_id
-        source_id = thread_id or current_ongoing
-        if (
-            thread_id is not None
-            and is_ongoing(thread_id)
-            and thread_id != current_ongoing
-        ):
-            raise ValueError(
-                "Ongoing moved to a new topic. "
-                "Refresh to see the latest topic before forking."
-            )
-        source = await history.read_record(source_id)
-        if source is None or source.head_id is None:
-            raise ValueError("Send a message before forking")
-        if expected_version is not None and record_version(source) != expected_version:
-            raise ValueError(
-                "This conversation changed. "
-                "Refresh to see the latest messages before forking."
-            )
-        fork = await history.fork(
-            source_id,
-            from_entry=source.head_id,
-            new_conversation_id=f"chat-{uuid4()}",
-        )
-        try:
-            updated = await history.update(
-                fork.conversation_id, title=source.title, metadata=source.metadata
-            )
-        except Exception:
-            await history.delete(fork.conversation_id)
-            raise
-        return describe(updated)
+        """Branch Ongoing (or a thread) into a purpose-driven conversation in place."""
+        return await branch_thread(store, history, thread_id, expected_version, title)
 
 
 def register_history(server: FastMCP, store: Store, history: ConversationStore) -> None:
@@ -312,23 +493,42 @@ async def read_history(
         if ongoing_id is not None and thread_id == ongoing_id
         else describe(record).title
     )
+    source_label, origin_location = origin_fields(record)
     if version == token:
         return History(
             title=title,
             version=version,
             content_version=content_ver,
             messages=None,
+            source=record.forked_from,
+            source_label=source_label,
+            origin_location=origin_location,
             earlier=earlier,
         )
     conversation = await history.load(thread_id)
     if conversation is None:
         raise ValueError("Conversation unavailable")
     public, changes = project_messages(conversation, metadata.get("filters", {}))
+    turns = [
+        TurnMeta.model_validate(item)
+        for item in metadata.get("turns", [])
+        if isinstance(item, dict)
+    ]
+    branches = [
+        BranchMarker.model_validate(item)
+        for item in metadata.get("branches", [])
+        if isinstance(item, dict)
+    ]
     return History(
         title=title,
         version=token,
         content_version=content_ver,
         messages=public,
         changes=changes,
+        turns=turns,
+        branches=branches,
+        source=record.forked_from,
+        source_label=source_label,
+        origin_location=origin_location,
         earlier=earlier,
     )

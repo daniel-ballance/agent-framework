@@ -68,6 +68,7 @@ async def filter_linux(
         "read_conversation",
         "new_topic",
         "fork_conversation",
+        "rename_conversation",
         "start_conversation",
         "render_inline",
         "add_component",
