@@ -224,18 +224,21 @@ test("the drawer follows the keyboard and keeps Send in place through blur", () 
     offsetTop: 0,
   });
   vi.stubGlobal("visualViewport", viewport);
-  const { unmount } = renderDrawer();
+  const { container, unmount } = renderDrawer();
+  vi.spyOn(container, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 52, 390, 700));
   const pane = screen.getByRole("complementary", { name: "Agent" });
   const field = screen.getByRole("textbox", { name: "Message" });
   field.focus();
   viewport.height = 380;
   viewport.dispatchEvent(new Event("resize"));
+  expect(pane.style.getPropertyValue("--visible-height")).toBe("328px");
+  expect(pane.style.getPropertyValue("--visible-top")).toBe("0px");
   viewport.offsetTop = 120;
   viewport.dispatchEvent(new Event("scroll"));
   field.blur();
   expect(pane.hasAttribute("data-reduced-viewport")).toBe(true);
   expect(pane.style.getPropertyValue("--visible-height")).toBe("380px");
-  expect(pane.style.getPropertyValue("--visible-top")).toBe("120px");
+  expect(pane.style.getPropertyValue("--visible-top")).toBe("68px");
   viewport.height = window.innerHeight;
   viewport.dispatchEvent(new Event("resize"));
   expect(pane.hasAttribute("data-reduced-viewport")).toBe(false);

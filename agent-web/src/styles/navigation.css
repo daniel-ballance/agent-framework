@@ -1,13 +1,13 @@
 .shell {
   --rail: 52px;
   --menu: 265px;
-  /* The rail and page share the first row. Wire and workspace tools span both. */
-  grid-template: minmax(0, 1fr) auto auto / var(--rail) minmax(0, 1fr);
+  /* Workspace header, rail beside content, then the optional wire log. */
+  grid-template: auto minmax(0, 1fr) auto / var(--rail) minmax(0, 1fr);
 }
 /* A resize can switch the grid before React replaces the drawer with the rail. */
 .shell > .content {
   grid-column: -2 / -1;
-  grid-row: 1;
+  grid-row: 2;
   min-block-size: 0;
 }
 .nav-toggle {
@@ -155,7 +155,7 @@
 }
 @media (max-width: 700px) {
   .shell {
-    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .shell > .navigation {
     display: none;

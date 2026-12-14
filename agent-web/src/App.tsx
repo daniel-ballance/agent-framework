@@ -400,9 +400,69 @@ export function App() {
                   >
                     Skip to content
                   </a>
-                  <a className="skip" href="#workspace-tools">
-                    Skip to workspace controls
-                  </a>
+                  <header className="workspace-tools">
+                    <button
+                      type="button"
+                      className="nav-toggle"
+                      aria-label="Open navigation"
+                      aria-haspopup="dialog"
+                      onClick={() => navDrawer.current?.showModal()}
+                    >
+                      <Menu aria-hidden="true" />
+                    </button>
+                    <strong>{PRODUCT.name}</strong>
+                    {view.study === "working" && <FinishTask act={act} busy={thread.running} />}
+                    {!view.study && (
+                      <ModeSwitch
+                        mode={mode}
+                        disabled={wb.isEditing}
+                        choose={(next) => {
+                          choose(next);
+                          if (next === "Use it" && group && view.examples?.length) {
+                            if (view.examples.some((e) => e.title === group.title)) {
+                              if (view.page !== 0) void open(group.title);
+                            } else if (locked && (group.title !== "The Bets" || view.page !== 0))
+                              void open("The Bets");
+                          }
+                        }}
+                      />
+                    )}
+                    {builder && (
+                      <small
+                        className={"level-chip level-" + view.level.number}
+                        title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
+                      >
+                        <b>Level {view.level.number}</b>
+                        {view.level.name}
+                      </small>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Refresh"
+                      onClick={() => {
+                        setError("");
+                        void refresh();
+                      }}
+                    >
+                      <RefreshCw aria-hidden="true" />
+                    </button>
+                    {view.agentEnabled && (
+                      <button
+                        type="button"
+                        aria-label={builder ? "Agent" : "Ask"}
+                        ref={toggleRef}
+                        aria-expanded={drawerOpen}
+                        aria-keyshortcuts="Control+/ Meta+/"
+                        title={`Agent (${shortcutHint})`}
+                        onClick={() => {
+                          if (drawerOpen) closeDrawer(false);
+                          else openDrawer({ focus: true });
+                        }}
+                      >
+                        {builder ? "Agent" : "Ask"}
+                      </button>
+                    )}
+                  </header>
                   <Navigation
                     view={view}
                     drawer={navDrawer}
@@ -548,69 +608,6 @@ export function App() {
                     )}
                   </div>
                   {builder && <WireLog />}
-                  <footer className="workspace-tools" id="workspace-tools" tabIndex={-1}>
-                    <button
-                      type="button"
-                      className="nav-toggle"
-                      aria-label="Open navigation"
-                      aria-haspopup="dialog"
-                      onClick={() => navDrawer.current?.showModal()}
-                    >
-                      <Menu aria-hidden="true" />
-                    </button>
-                    <strong>{PRODUCT.name}</strong>
-                    {view.study === "working" && <FinishTask act={act} busy={thread.running} />}
-                    {!view.study && (
-                      <ModeSwitch
-                        mode={mode}
-                        disabled={wb.isEditing}
-                        choose={(next) => {
-                          choose(next);
-                          if (next === "Use it" && group && view.examples?.length) {
-                            if (view.examples.some((e) => e.title === group.title)) {
-                              if (view.page !== 0) void open(group.title);
-                            } else if (locked && (group.title !== "The Bets" || view.page !== 0))
-                              void open("The Bets");
-                          }
-                        }}
-                      />
-                    )}
-                    {builder && (
-                      <small
-                        className={"level-chip level-" + view.level.number}
-                        title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
-                      >
-                        <b>Level {view.level.number}</b>
-                        {view.level.name}
-                      </small>
-                    )}
-                    <button
-                      type="button"
-                      aria-label="Refresh"
-                      onClick={() => {
-                        setError("");
-                        void refresh();
-                      }}
-                    >
-                      <RefreshCw aria-hidden="true" />
-                    </button>
-                    {view.agentEnabled && (
-                      <button
-                        type="button"
-                        aria-label={builder ? "Agent" : "Ask"}
-                        ref={toggleRef}
-                        aria-expanded={drawerOpen}
-                        aria-keyshortcuts="Control+/ Meta+/"
-                        title={`Agent (${shortcutHint})`}
-                        onClick={() => {
-                          if (drawerOpen) closeDrawer(false);
-                          else openDrawer({ focus: true });
-                        }}
-                      >
-                        {builder ? "Agent" : "Ask"}
-                      </button>
-                    )}
-                  </footer>
                   <DeleteWorkbenchDialog
                     title={wb.pendingDelete}
                     busy={wb.deleting}

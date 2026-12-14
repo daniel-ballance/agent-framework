@@ -362,7 +362,7 @@ test("Duplicate to edit works in one click with Undo, and archived workbenches d
   await waitFor(() => expect(state.archived).toEqual([]));
 });
 
-test("the workspace footer names the level, and the chat and the empty page offer only what that level allows", async () => {
+test("the workspace header names the level, and the chat and the empty page offer only what that level allows", async () => {
   const empty: Partial<View> = {
     locked: false,
     group: { title: "Scratch", version: 1, pages: [{ title: "Notes", blocks: [] }] },
@@ -375,7 +375,10 @@ test("the workspace footer names the level, and the chat and the empty page offe
     }),
   );
   const assisted = render(<App />);
-  expect((await screen.findByText("Level 1")).parentElement?.textContent).toBe(
+  const header = await screen.findByRole("banner");
+  expect(within(header).getByRole("button", { name: "Refresh" })).toBeTruthy();
+  expect(within(header).getByRole("button", { name: "Agent" })).toBeTruthy();
+  expect(within(header).getByText("Level 1").parentElement?.textContent).toBe(
     "Level 1Human driven, agent assisted",
   );
   expect(await screen.findByRole("button", { name: "What have I been doing?" })).toBeTruthy();

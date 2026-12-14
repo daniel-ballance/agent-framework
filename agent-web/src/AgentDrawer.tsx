@@ -81,8 +81,12 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
         pane.style.removeProperty("--visible-top");
         return;
       }
-      pane.style.setProperty("--visible-height", `${viewport.height}px`);
-      pane.style.setProperty("--visible-top", `${viewport.offsetTop}px`);
+      // The pane starts below the workspace header. Safari can pan part or all
+      // of that header out of view when it reveals a focused field.
+      const contentTop = pane.parentElement?.getBoundingClientRect().top ?? 0;
+      const headerVisible = Math.max(0, contentTop - viewport.offsetTop);
+      pane.style.setProperty("--visible-height", `${viewport.height - headerVisible}px`);
+      pane.style.setProperty("--visible-top", `${Math.max(0, viewport.offsetTop - contentTop)}px`);
       const field = pane.querySelector<HTMLElement>(":is(input, textarea):focus");
       if (field) {
         const bottom = field.getBoundingClientRect().bottom + 12;

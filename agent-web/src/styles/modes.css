@@ -136,6 +136,7 @@
 }
 @media (max-width: 620px) {
   .workspace-tools {
+    min-block-size: 52px;
     padding: 4px 6px;
     gap: 4px;
   }

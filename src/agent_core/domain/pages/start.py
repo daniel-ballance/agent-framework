@@ -122,7 +122,7 @@ FOUR_LEVELS = workbench(
             """
             The agent is also told its level, so at level 1 it explains what to
             click and does not claim to have clicked it. Choose **Build it** to
-            see the level in the footer on wider screens. The ladder always marks it.
+            see the level in the header on wider screens. The ladder always marks it.
 
             > **Honest limit:** one setting for everyone is the simplest dial.
             A real product sets the level for each person, workspace and tool,

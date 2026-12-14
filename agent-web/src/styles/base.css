@@ -125,6 +125,7 @@ button.primary:hover:enabled {
   overflow-wrap: anywhere;
   display: grid;
 }
+.workspace-tools,
 .line,
 footer,
 .composer {
@@ -134,7 +135,8 @@ footer,
 }
 .workspace-tools {
   grid-column: 1 / -1;
-  margin: 0;
+  flex-wrap: wrap;
+  min-block-size: 56px;
   padding: 6px 18px;
   background: #112539;
   color: white;

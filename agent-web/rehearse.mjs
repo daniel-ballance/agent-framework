@@ -317,6 +317,20 @@ async function purchasing(page) {
 async function checkPanels(page, name) {
   const failures = await page.evaluate(() => {
     const problems = [];
+    const header = document.querySelector(".shell > header.workspace-tools");
+    const bar = header?.getBoundingClientRect();
+    const workspace = document.querySelector(".shell > .content").getBoundingClientRect();
+    if (!bar?.height || bar.top !== 0 || Math.abs(bar.bottom - workspace.top) > 1)
+      problems.push("Workspace bar must sit at the top above the content");
+    if (matchMedia("(max-width: 700px)").matches) {
+      const toggle = header?.querySelector(".nav-toggle")?.getBoundingClientRect();
+      if (!toggle?.width || toggle.left > 24 || toggle.bottom > bar.bottom)
+        problems.push("Navigation must open from the top left");
+    } else {
+      const rail = document.querySelector(".shell > .navigation")?.getBoundingClientRect();
+      if (!rail?.width || rail.left !== 0 || workspace.left <= 0 || rail.top !== workspace.top)
+        problems.push("Navigation rail must sit to the left of the content");
+    }
     const panels = new Set();
     for (const panel of document.querySelectorAll("article, section, aside")) {
       // A panel can contain subsections, but its top heading level identifies one title.
@@ -356,14 +370,16 @@ async function checkPanels(page, name) {
       }
       if (
         el.matches("button, select, input, textarea, a[href]") &&
-        el.closest("header, h1, h2, h3, h4, .toolbar, .thread-header")
+        el.closest(
+          "header:not(.shell > .workspace-tools), h1, h2, h3, h4, .toolbar, .thread-header",
+        )
       ) {
         problems.push(`Control inside heading: ${el.getAttribute("aria-label") || el.innerText}`);
       }
       // Navigation, item pickers, and per-row controls operate on the item in place.
       if (
         el.matches("button:not([aria-pressed])") &&
-        !el.closest("footer, nav, table, .block-gallery")
+        !el.closest(".shell > header.workspace-tools, footer, nav, table, .block-gallery")
       ) {
         problems.push(`Action outside footer: ${el.getAttribute("aria-label") || el.innerText}`);
       }
@@ -404,6 +420,10 @@ async function inspectPanels(page) {
         width,
         height: width === 320 ? 568 : width === 844 ? 390 : 800,
       });
+      // Let the media query replace the rail with the dialog or vice versa.
+      await page
+        .locator(width <= 700 ? ".shell > .nav-drawer" : ".shell > .navigation")
+        .waitFor({ state: "attached" });
       failures.push(...(await checkPanels(page, name)));
     }
     count++;
@@ -411,6 +431,7 @@ async function inspectPanels(page) {
 
   await visible(page, "What would you like to try?");
   await inspect("Practice tasks");
+  await auditPractice(page, ".workspace-tools");
   await click(page, "Try the incident lab");
   await page.locator(".ticket").first().click();
   await click(page, "Review change");

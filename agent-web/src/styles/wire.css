@@ -1,4 +1,4 @@
-/* The wire log: spans the shell grid above workspace tools (navigation.css). */
+/* The wire log spans both columns below the workspace. */
 .wire {
   grid-column: 1 / -1;
   min-inline-size: 0;
