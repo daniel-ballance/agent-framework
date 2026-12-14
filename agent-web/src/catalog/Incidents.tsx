@@ -1,3 +1,4 @@
+import { task } from "../Study";
 import { useContext, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
@@ -160,8 +161,9 @@ function Queue({ data }: { data: unknown }) {
           <div>
             <h2>Get payroll back on track</h2>
             <p>
-              The bank needs a file by 11:00. Find out what happened, choose an owner and save the
-              remaining urgent work for the next shift.
+              {live.view.study
+                ? task
+                : "The bank needs a file by 11:00. Find out what happened, choose an owner and save the remaining urgent work for the next shift."}
             </p>
           </div>
           <small>Practice data · 10:00</small>
@@ -300,7 +302,7 @@ function Queue({ data }: { data: unknown }) {
                   Open a row to read its notes{live.view.agentEnabled ? ", ask a question" : ""} or
                   review an update.
                 </p>
-                {isExample && (
+                {isExample && !live.view.study && (
                   <>
                     <h3>What to watch for</h3>
                     <p>
@@ -314,6 +316,12 @@ function Queue({ data }: { data: unknown }) {
                       onClick={() => void live.act("open_page", { title: "Incident lab", page: 1 })}
                     >
                       How it works
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void live.act("open_page", { title: "Incident lab", page: 2 })}
+                    >
+                      Try six experiments
                     </button>
                   </>
                 )}

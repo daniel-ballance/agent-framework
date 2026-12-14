@@ -23,6 +23,7 @@ class Console:
     agent_label: str | None = None
     local_lab: bool = False
     interrupt: bool = False
+    study: bool = False
 
     @property
     def log(self) -> AutomationLog:
@@ -36,11 +37,17 @@ class Console:
             self.agent_label,
             self.log.read(),
             self.local_lab,
+            self.study,
         )
 
     def change(self, revision: int, apply: Callable[[Workspace], str]) -> Snapshot:
         """Apply one revision-checked change and answer with the new snapshot."""
         state = self.store.transact(revision, apply)
         return snapshot(
-            state, self.level, self.agent_label, self.log.read(), self.local_lab
+            state,
+            self.level,
+            self.agent_label,
+            self.log.read(),
+            self.local_lab,
+            self.study,
         )

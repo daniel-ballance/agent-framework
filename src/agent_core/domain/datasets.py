@@ -77,6 +77,8 @@ REFERENCE: dict[str, Report] = {
         "Search, cite evidence or draft a change. None writes a record.",
         "Incident decisions|decide_incident, undo_incident, reset_incidents|"
         "Only a person can confirm, cancel, undo or restore the sample data.",
+        "Practice|run_experiment, study_step|"
+        "Try a disposable example or advance an isolated study session.",
         "Navigate|open_page|Revision-checked. Clears page filters and selection.",
         "Author|save_group, add_component, archive_group, restore_group, "
         "delete_group|Revision-checked. Built-in workbenches refuse edits.",
@@ -114,6 +116,7 @@ REFERENCE: dict[str, Report] = {
         "The collection, with a detail strip for the selected row",
         "Records|/dataN|Any tool with a form binding|"
         "A named table with optional row actions",
+        "Experiments|Local copy|Run an isolated exercise|Six interactive lessons",
         "Incidents|/dataN|Review, assign, update, save query|The practice queue",
         "Ladder|/dataN|None|What each level allows",
         "Bets|/dataN|open_page|One decision record, or the whole ledger",
@@ -340,6 +343,7 @@ REFERENCE: dict[str, Report] = {
     "Tools by Level": report(
         "Tool levels and restrictions",
         "Tool|Level tag|Kind|What it does",
+        "run_experiment|Level 1|Observe|Person only · Try an isolated lesson",
         "read_console|Level 1|Observe|The open page, its data and recent activity",
         "list_conversations|Level 1|Observe|Saved conversations, newest first",
         "read_conversation|Level 1|Observe|The public messages of one conversation",
@@ -350,6 +354,7 @@ REFERENCE: dict[str, Report] = {
         "propose_incident|Level 2|Operate|Lab only · Draft an update for review",
         "decide_incident|Level 2|Operate|Person only · Approve or cancel a draft",
         "undo_incident|Level 2|Operate|Person only · Reverse an assignment or status",
+        "study_step|Level 2|Operate|Person only · Advance a local study",
         "reset_incidents|Level 2|Operate|Person only · Restore sample data",
         "open_page|Level 2|Operate|Go to a page or to Conversations",
         "filter_stack|Level 2|Operate|Filter the stack by layer",

@@ -92,7 +92,13 @@ export const ladderBlock = createComponentImplementation(
                       {item.unlocks.map((tool) => (
                         <li key={tool}>
                           <code>{tool}</code>
-                          {["decide_incident", "undo_incident", "reset_incidents"].includes(tool)
+                          {[
+                            "run_experiment",
+                            "study_step",
+                            "decide_incident",
+                            "undo_incident",
+                            "reset_incidents",
+                          ].includes(tool)
                             ? " · Person only"
                             : ""}
                         </li>

@@ -1,0 +1,129 @@
+.experiments {
+  container: lessons / inline-size;
+}
+.experiments > p {
+  color: var(--muted);
+  margin-block-end: 16px;
+}
+.experiment-layout,
+.experiment-list,
+.experiment-body,
+.experiment-evidence,
+.experiment-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+.experiment-layout {
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.experiment-list {
+  gap: 6px;
+}
+.experiment-list button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 44px;
+  border-color: transparent;
+}
+.experiment-list button[aria-pressed="true"] {
+  border-color: #8fbae9;
+}
+.experiment-list span {
+  font: 13px var(--mono);
+  color: var(--muted);
+  padding-inline: 4px;
+}
+.experiment-body {
+  padding: clamp(16px, 3cqi, 32px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.experiment-body h2 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+.experiment-body h3 {
+  color: var(--muted);
+}
+.experiment-body > div,
+.experiment-evidence {
+  width: 100%;
+  min-width: 0;
+}
+.experiment-strip,
+.experiment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.experiment-strip {
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--good-tint);
+  color: #11463e;
+  border-radius: 8px;
+}
+.experiment-actions label {
+  display: grid;
+  gap: 4px;
+  font-weight: 550;
+  min-width: 0;
+}
+.experiment-actions select {
+  font-weight: 400;
+  max-width: 100%;
+}
+.experiment-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.experiment-pair:empty {
+  display: none;
+}
+.experiment-evidence {
+  background: #f4f7fb;
+  border-radius: 8px;
+  padding: 16px;
+  gap: 8px;
+}
+.experiment-evidence summary {
+  color: var(--action);
+  cursor: pointer;
+  padding-block: 6px;
+}
+.experiment-evidence pre {
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+  margin-block: 5px;
+}
+.experiment-status {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@container lessons (max-width:720px) {
+  .experiment-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .experiment-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    font-size: 13px;
+  }
+  .experiment-list button {
+    padding: 6px;
+    gap: 4px;
+  }
+}

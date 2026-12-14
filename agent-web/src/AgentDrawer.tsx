@@ -478,11 +478,13 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           )}
           {!view.desk && (
             <small className="chat-permissions">
-              {view.level.number === 1
-                ? "Read only · I can explain and show results."
-                : view.agentLabel === "Local demo"
-                  ? "Scripted practice · I can show and filter the stack."
-                  : "I can change this page and its demo records when asked."}
+              {view.agentLabel === "Local guide"
+                ? "Read only · This guide can explain the exercises."
+                : view.level.number === 1
+                  ? "Read only · I can explain and show results."
+                  : view.agentLabel === "Local demo"
+                    ? "Scripted practice · I can show and filter the stack."
+                    : "I can change this page and its demo records when asked."}
             </small>
           )}
           <form

@@ -67,6 +67,7 @@ class Block(Definition):
         "Ladder",
         "Automations",
         "Incidents",
+        "Experiments",
         "Note",
     ]
     query: Query | None = None

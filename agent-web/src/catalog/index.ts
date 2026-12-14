@@ -9,6 +9,7 @@
  */
 import type { Block } from "../lib/console";
 import { automations } from "./Automations";
+import { experiments } from "./Experiments";
 import { incidents } from "./Incidents";
 import { bets } from "./Bets";
 import { flowBlock } from "./Flow";
@@ -30,6 +31,7 @@ const renderers = {
   Note: note,
   Automations: automations,
   Incidents: incidents,
+  Experiments: experiments,
 } satisfies Record<Block["component"], unknown>;
 
 export const components = Object.values(renderers);

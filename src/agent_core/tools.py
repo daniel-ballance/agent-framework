@@ -39,12 +39,13 @@ def create_server(
     *,
     local_lab: bool = False,
     interrupt: bool = False,
+    study: bool = False,
 ) -> FastMCP:
     """Build the server. ``enabled`` says whether a model is configured at all."""
     server = FastMCP("agent-core")
     store.path.parent.mkdir(parents=True, exist_ok=True)
     console = Console(
-        store, level if enabled else Level.HUMAN, label, local_lab, interrupt
+        store, level if enabled else Level.HUMAN, label, local_lab, interrupt, study
     )
     register_core(server, console)
     register_automations(server, console)

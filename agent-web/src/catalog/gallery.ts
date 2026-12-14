@@ -49,6 +49,11 @@ export const GALLERY: Record<Block["component"], Entry> = {
     description: "Prose with headings, lists, callouts and code.",
     thumb: "lines",
   },
+  Experiments: {
+    title: "Experiments",
+    description: "Try six ways people and assistants work together on a sample incident.",
+    thumb: "steps",
+  },
   Incidents: {
     title: "Incident queue",
     description: "Practice reviewing an assistant’s proposed changes to sample incidents.",

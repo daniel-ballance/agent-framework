@@ -371,7 +371,24 @@ export function Conversation({
         )}
         {!lines.length && !failed.length && (
           <>
-            {view.desk ? (
+            {view.agentLabel === "Local guide" ? (
+              <div className="intro">
+                <h3>Ask about an experiment</h3>
+                <p>
+                  This scripted guide explains the examples. Run them on the page to see what
+                  happens.
+                </p>
+                {[
+                  "What can the assistant see?",
+                  "Who approves a change?",
+                  "What if the reply is lost?",
+                ].map((q) => (
+                  <button type="button" key={q} disabled={running} onClick={() => void send(q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            ) : view.desk ? (
               <div className="intro">
                 <h3>Try a handover</h3>
                 <p>

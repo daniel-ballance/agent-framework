@@ -25,6 +25,12 @@ From the introduction choose **Try the incident lab**. The bank needs the payrol
 
 **Reset example** restores the four fictional records. `make reset-demo` does the same in the practice database. Both keep saved views and conversations and invalidate old proposals. To rehearse a lost reply after the database commits, start the API with `AGENT_CORE_INTERRUPT_AFTER_SAVE=true make demo`. The client checks the stored decision before offering another action.
 
+### Test what the assistant does
+
+Open **Incident lab → Experiments** to compare manual and assistant calls, change permissions, approve or cancel a draft, inspect memory, introduce a competing edit and interrupt a reply. Each exercise runs on a fresh copy. This tab has its own local, read-only guide.
+
+Use [the evaluation guide](docs/evaluation.md) to prepare five first-time sessions with `make study SESSION=1`, run a disposable Chromium rehearsal with `make rehearse`, or test twelve incident scenarios with `make evaluate`. The default evaluation runs locally. Supplying `MODELS` opts into live providers.
+
 ### Explore the tour
 
 Use `make api` for the full tour assistant with a configured provider. The local script supports the incident exercise, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Turn on **Builder** to see the wire log, permission level and page editor.
@@ -54,7 +60,7 @@ A block action either stages activity for the agent's next turn or, if the block
 
 ## Choose a model
 
-Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident lab uses the local script. An explicit model applies to both. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
+Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident lab uses the local script. An explicit model applies to both. The Experiments guide and the dedicated study use local scripts. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
 
 | Value | Sign in on the API host | Integration |
 | --- | --- | --- |

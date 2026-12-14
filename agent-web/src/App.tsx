@@ -1,3 +1,4 @@
+import { FinishTask, StudyScreen } from "./Study";
 import { Builder, LabContext } from "./LabContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Boxes, Menu, PanelRight, RefreshCw, X } from "lucide-react";
@@ -310,6 +311,8 @@ export function App() {
       </main>
     );
 
+  if (view.study && view.study !== "working")
+    return <StudyScreen phase={view.study} act={act} error={error} />;
   const { group, locked } = view;
   const isExpanded = drawerOpen && drawerPrefs.expanded && !group;
   isExpandedRef.current = isExpanded;
@@ -394,6 +397,7 @@ export function App() {
                   <Boxes aria-hidden="true" />
                   {PRODUCT.name}
                 </strong>
+                {view.study === "working" && <FinishTask act={act} busy={thread.running} />}
                 {builder && (
                   <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
                 )}

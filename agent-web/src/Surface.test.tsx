@@ -296,3 +296,23 @@ test("incident selection, evidence and review keep the original target and save 
   const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(audit.violations.map((v) => v.id)).toEqual([]);
 });
+
+test("an experiments page explains the server limit before offering a draft", async () => {
+  const [view] = snapshots("Workspace(active='Incident lab', page=2), Level.ASSISTED");
+  if (!view?.surface) throw new Error("Missing experiments");
+  expect(view.agentLabel).toBe("Local guide");
+  const { container } = render(
+    <AgentLevel value={view.level.number}>
+      <Surface message={view.surface} act={vi.fn(async () => true)} />
+    </AgentLevel>,
+  );
+  expect(await screen.findByText("Review from form")).toBeTruthy();
+  expect(screen.queryByText("Ask “Give this to Jo”")).toBeNull();
+  fireEvent.click(screen.getByText("Permissions"));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "0 · Off",
+    "1 · Read only",
+  ]);
+  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(result.violations.map((v) => v.id)).toEqual([]);
+});

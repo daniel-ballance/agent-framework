@@ -27,6 +27,8 @@ from agent_core.domain.pages import BUILT_INS, SECTIONS, Section
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import LAYERS, stack_model, visible
 from agent_core.domain.starters import STARTERS
+from agent_core.domain.study import Phase
+from agent_core.domain.trials import Experiment
 from agent_core.levels import Autonomy, Level, Starter, autonomy
 from agent_core.workspace import Activity, Workspace
 
@@ -190,6 +192,8 @@ class Snapshot(SurfacePayload):
     locked: bool
     page_context: PageContext | None
     surface: CreateSurfaceMessage | None
+    study: Phase | None = None
+    experiment: Experiment | None = None
     desk: Desk | None = None
     pending_checks: list[Watch] = []
     ongoing_id: str
@@ -205,6 +209,7 @@ def snapshot(
     label: str | None = None,
     runs: Runs | None = None,
     local_lab: bool = False,
+    study: bool = False,
 ) -> Snapshot:
     """Describe the console at this revision. A bare bool means "all or nothing"."""
     if isinstance(level, bool):
@@ -212,10 +217,15 @@ def snapshot(
     group = state.group
     lab = state.in_lab
     return Snapshot(
+        study=(state.study.phase if state.study else "ready") if study else None,
         revision=state.revision,
         level=autonomy(level),
         agent_enabled=level > Level.HUMAN,
-        agent_label="Local demo" if local_lab and lab else label,
+        agent_label="Local guide"
+        if state.in_experiments and level > Level.HUMAN
+        else "Local demo"
+        if local_lab and lab
+        else label,
         starters=[starter for starter in STARTERS if starter.needs <= level],
         groups=[*BUILT_INS, *state.saved],
         built_ins={

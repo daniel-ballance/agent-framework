@@ -25,7 +25,7 @@ export const incident = z.object({
   notes: z.array(z.object({ author: z.string(), time: z.string(), text: z.string() })),
 });
 export type Incident = z.infer<typeof incident>;
-const proposal = z.object({
+export const proposal = z.object({
   operation: z.string().uuid(),
   record: z.string(),
   title: z.string(),

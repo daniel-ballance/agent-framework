@@ -221,6 +221,11 @@ INCIDENT_LAB = workbench(
         save the result. Assign one and reopen your saved view. It remembers
         the filter and looks up the rows again.
 
+        Open **Experiments** to try a collision or interrupt a reply. Each
+        exercise runs on a fresh copy. In **Memory**, switch from payroll
+        to invoices, then clear the selection. Compare what the assistant
+        received with what it chose to do.
+
         Turn on **Builder** to inspect the calls in **Wire**. Compare a change
         you start from the form with one the assistant drafts. Both use
         `propose_incident` and `decide_incident`. The tool definitions live in
@@ -265,4 +270,5 @@ INCIDENT_LAB = workbench(
             ),
         ),
     ),
+    page("Experiments", Block(component="Experiments")),
 )

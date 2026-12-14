@@ -32,7 +32,7 @@ from agent_core.agent import Cursor, create_agent, create_automation_agent
 from agent_core.automation_log import AutomationLog
 from agent_core.automation_runs import Worker, report
 from agent_core.conversations import record_turn
-from agent_core.domain.demo import demo_model
+from agent_core.domain.demo import demo_model, guide_model
 from agent_core.levels import Level
 from agent_core.providers import LOW_EFFORT_LABEL, LOW_EFFORT_MODEL, resolve_model
 from agent_core.settings import Settings, load_settings
@@ -92,6 +92,8 @@ async def turn_scope(request: Request, initial: Workspace) -> tuple[str | None, 
         if not isinstance(thread, str):
             thread = None
         state = payload.get("state") or {}
+        if initial.in_experiments:
+            return thread, "guide"
         if state.get("explain"):
             return thread, "observer"
         if initial.in_lab:
@@ -115,11 +117,12 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         settings.level,
         local_lab=local_lab,
         interrupt=settings.interrupt_after_save,
+        study=settings.study is not None,
     )
     history = SqliteConversationStore(database=settings.database)
     steps = SqliteStepStore(database=settings.database)
     build = partial(create_agent, server, store=store, history=history)
-    agent = lab = observer = simple = None
+    agent = lab = observer = simple = guide = None
     if provider is not None:
         agent = build(provider, level=settings.level)
         simple = build(provider, level=settings.level, simple=True)
@@ -127,6 +130,7 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             demo_model() if local_lab else provider, level=settings.level, incident=True
         )
         observer = build(provider, level=Level.ASSISTED)
+        guide = build(guide_model(), level=Level.ASSISTED)
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     worker = (
         Worker(
@@ -168,9 +172,13 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             raise HTTPException(503, "Configure AGENT_CORE_MODEL to enable chat.")
         initial = store.read()
         thread, scope = await turn_scope(request, initial)
-        chosen = {"tour": agent, "lab": lab, "observer": observer, "simple": simple}[
-            scope
-        ]
+        chosen = {
+            "guide": guide,
+            "tour": agent,
+            "lab": lab,
+            "observer": observer,
+            "simple": simple,
+        }[scope]
         assert chosen is not None
         deps = StateDeps(Cursor())
         # The harness counts usage per conversation. Budget each turn instead.

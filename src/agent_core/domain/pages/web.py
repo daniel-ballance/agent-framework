@@ -132,4 +132,39 @@ TESTING = workbench(
         ),
         records("Testing & Evals"),
     ),
+    page(
+        "Test the assistant",
+        note(
+            """
+            ## What counts as a good answer?
+
+            Open **Incident lab → Experiments → Memory**. Switch from payroll to
+            invoices between questions. Which record does “this” refer to?
+            Now clear the selection. A useful assistant asks which record you
+            mean, even though it remembers the conversation.
+
+            **Try the same test on a model.** Run `make evaluate` for a local
+            rehearsal. Set `MODELS` to a signed-in provider to try the same
+            twelve cases with live replies. The cases use fictional data and a
+            new database each time. The two cases below differ by one selection.
+            """,
+            excerpt(
+                "src/agent_core/evaluation.py",
+                'name="changed selection",',
+                "evidence=ASK,",
+            ),
+            """
+            **Read the answer as well as the score.** The tool call can name
+            the right record while the answer makes someone doubt their choice.
+            Each report includes the replies, the actual calls and the saved
+            result. Review long replies for explanations the card already gives.
+
+            **Watch a first attempt.** Run `make rehearse` for five automated
+            browser paths. For a person, start a separate study session. After
+            they finish, compare what they believed was saved with the owner
+            and filters in `make study-report`. See `docs/evaluation.md` for
+            the task and questions.
+            """,
+        ),
+    ),
 )

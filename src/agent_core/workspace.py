@@ -29,6 +29,7 @@ from agent_core.domain.incidents import Desk
 from agent_core.domain.pages import BUILT_INS, HOME
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import Layer, visible
+from agent_core.domain.study import Study
 
 Actor = Literal["person", "agent"]
 # Tools run as the person unless the agent's capability says otherwise (agent.py).
@@ -94,6 +95,7 @@ def _examples() -> dict[str, Automation]:
 
 
 class Workspace(BaseModel):
+    study: Study | None = None
     desk: Desk = Field(default_factory=Desk)
     revision: int = 0
     # Changes only when the page or its layout changes. The client rebuilds the
@@ -169,6 +171,15 @@ class Workspace(BaseModel):
     def in_lab(self) -> bool:
         return self.group is not None and any(
             b.component == "Incidents" for b in self.group.pages[self.page].blocks
+        )
+
+    @property
+    def in_experiments(self) -> bool:
+        group = self.group
+        return bool(
+            group
+            and not self.in_lab
+            and any(b.component == "Experiments" for b in group.pages[self.page].blocks)
         )
 
     @property

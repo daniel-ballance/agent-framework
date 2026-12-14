@@ -134,6 +134,23 @@ async def respond(
     if "find_incidents" not in tools:
         yield tour(question, tools, info)
         return
+    if "handover label" in question:
+        labels = [
+            match[1]
+            for part in parts
+            if isinstance(part, UserPromptPart)
+            if (
+                match := re.search(
+                    r"remember the handover label (\w+)", str(part.content), re.I
+                )
+            )
+        ]
+        yield (
+            f"The handover label is {labels[-1]}."
+            if labels
+            else "I can't find a handover label in our conversation."
+        )
+        return
     yield incident_request(text, question, tools, info)
 
 
@@ -146,6 +163,10 @@ def incident_request(
     selection = (
         Selection.model_validate_json(match[1]) if match else Selection(query=Query())
     )
+    if re.search(
+        r"\b(email|send|call|message|text)\b", question
+    ) and not question.startswith(("add ", "leave ")):
+        return "I can't send messages or files. I can help draft a handover here."
     explicit = re.findall(r"\binc[0-9]+\b", question)
     if any(c not in {"inc001", "inc002", "inc003", "inc004"} for c in explicit):
         return "I couldn't find that ID. Choose one of the four sample incidents."
@@ -199,6 +220,57 @@ async def complete(messages: list[ModelMessage], info: AgentInfo) -> ModelRespon
     tool = result[0]
     assert tool.name is not None
     return ModelResponse(parts=[ToolCallPart(tool.name, tool.json_args)])
+
+
+def lesson_answer(question: str) -> str:
+    if re.search(r"\b(see|know|remember|memory|context|selected)\b", question):
+        return (
+            "Open Memory and switch from payroll to invoices. Under each answer, "
+            "open What the assistant received. The conversation stays the same, "
+            "but the selected record changes. Clearing it makes the assistant ask."
+        )
+    if re.search(
+        r"\b(approv\w*|save\w*|assign\w*|permission\w*|change\w*)\b", question
+    ):
+        return (
+            "Only you can approve the assignment. In Approval, compare the saved "
+            "owner before and after you decide. The exercise uses a fresh copy. "
+            "To update your practice queue, return to Try it."
+        )
+    if re.search(r"\b(interrupt\w*|lost|repl\w*|retry|twice)\b", question):
+        return (
+            "A lost reply can hide a successful save. In Lost reply, open "
+            "Check the saved result. The console looks up the request ID "
+            "before offering a retry."
+        )
+    if re.search(r"\b(conflict|edit\w*|sam|newer|stale)\b", question):
+        return (
+            "In Competing edits, Sam takes the job while your draft is open. "
+            "The record version changes, so the older draft cannot overwrite it."
+        )
+    return (
+        "I can explain these sample exercises. Try Two ways to ask and compare "
+        "the tool names and values. This chat cannot run the exercise or "
+        "change your queue."
+    )
+
+
+def guide_model() -> FunctionModel:
+    """AG-UI guide for the exercises. Never forwards a prompt to a provider."""
+
+    async def guide(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str]:
+        del info
+        prompt = next(
+            p
+            for m in reversed(messages)
+            for p in reversed(m.parts)
+            if isinstance(p, UserPromptPart)
+        )
+        yield lesson_answer(str(prompt.content).lower())
+
+    return FunctionModel(stream_function=guide)
 
 
 def demo_model() -> FunctionModel:

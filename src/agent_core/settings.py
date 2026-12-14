@@ -1,10 +1,12 @@
 """Centralized application configuration."""
 
 from pathlib import Path
+from typing import Self
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from agent_core.domain.study import session_path
 from agent_core.levels import Level
 
 
@@ -17,6 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    study: int | None = None
     debug: bool = False
     interrupt_after_save: bool = False
     model: str | None = "chatgpt:gpt-6.1-terra"
@@ -26,6 +29,15 @@ class Settings(BaseSettings):
     # Whether this process checks automations, and how often it looks.
     automations: bool = True
     automation_seconds: float = 2.0
+
+    @model_validator(mode="after")
+    def isolate_study(self) -> Self:
+        if self.study is not None:
+            self.database = session_path(self.study)
+            self.model = "demo"
+            self.automations = False
+            self.interrupt_after_save = False
+        return self
 
     @field_validator("model")
     @classmethod

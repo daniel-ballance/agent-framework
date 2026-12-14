@@ -3,7 +3,7 @@
 import asyncio
 import json
 import sqlite3
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -65,18 +65,26 @@ def run_turn(path: Path, thread: str, prompt: str, expected: int) -> None:
     assert any(e.get("name") == "pydantic_ai_conversation_saved" for e in events)
 
 
-async def tool(path: Path, tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-    async with Client(create_server(Store(path), True)) as client:
-        result = await client.call_tool(tool_name, kwargs)
-        assert result.structured_content is not None
-        return result.structured_content
+def tool_client(path: Path) -> Callable[..., dict[str, Any]]:
+    """Reuse the registry across requests, as a running API does."""
+    server = create_server(Store(path), True)
+
+    async def request(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        async with Client(server) as client:
+            result = await client.call_tool(name, args)
+            assert result.structured_content is not None
+            return result.structured_content
+
+    def call(name: str, /, **kwargs: Any) -> dict[str, Any]:
+        return asyncio.run(request(name, kwargs))
+
+    return call
 
 
 def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
     path = tmp_path / "nested" / "workspace.db"
 
-    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, tool_name, **kwargs))
+    call = tool_client(path)
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -147,8 +155,7 @@ def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
 def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
     path = tmp_path / "topics.db"
 
-    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, tool_name, **kwargs))
+    call = tool_client(path)
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -213,8 +220,7 @@ def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
 def test_older_console_ids_remain_ongoing_topics(tmp_path: Path) -> None:
     path = tmp_path / "older.db"
 
-    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, tool_name, **kwargs))
+    call = tool_client(path)
 
     # Ongoing topics minted before the "ongoing-" prefix used "console" ids.
     run_turn(path, "console", "Old console session", 1)
@@ -355,8 +361,7 @@ def send_simple_turn(
 def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None:
     path = tmp_path / "phase2-activity.db"
 
-    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, tool_name, **kwargs))
+    call = tool_client(path)
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -405,8 +410,7 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
 def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
     path = tmp_path / "phase2-branch.db"
 
-    def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
-        return asyncio.run(tool(path, tool_name, **kwargs))
+    call = tool_client(path)
 
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
@@ -536,7 +540,7 @@ def test_automatic_explanation_and_an_edit_during_the_reply(tmp_path: Path) -> N
         )
     assert "RUN_FINISHED" in result.text
     saved = History.model_validate(
-        asyncio.run(tool(path, "read_conversation", thread_id="ongoing"))
+        tool_client(path)("read_conversation", thread_id="ongoing")
     )
     assert saved.turns[-1].automatic
     assert "render_inline" in offered and "update_demo_status" not in offered

@@ -1,3 +1,4 @@
+import { experimentSchema } from "./trials";
 import { tabHeaders } from "./tab";
 import { deskSchema, querySchema } from "./incidents";
 /**
@@ -29,6 +30,7 @@ const block = z
       "Note",
       "Automations",
       "Incidents",
+      "Experiments",
     ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
@@ -60,6 +62,8 @@ export type Preview = z.infer<typeof previewSchema>;
 
 // Mirrors agent_core.surface.Snapshot.
 export const viewSchema = z.object({
+  experiment: experimentSchema.nullish(),
+  study: z.enum(["ready", "working", "feedback", "done"]).nullish(),
   revision: z.number().int(),
   // Counts automation checks and runs. They change what an Automations block
   // shows without changing the workspace, so the revision stays where it was.

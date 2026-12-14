@@ -72,3 +72,32 @@ def test_model_routing() -> None:
         resolve_model("x:")
     with pytest.raises(UnexpectedModelBehavior):
         parse_reply("claude", b'{"is_error":true,"result":"sensitive"}')
+
+
+def test_cursor_managed_grok_uses_local_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from agent_core.providers.cli import complete
+
+    executable = tmp_path / "grok"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        + """
+import json,sys
+if "--json-schema" in sys.argv:
+    sys.exit("outputSchema (--json-schema) does not apply to Cursor-managed inference")
+assert "--no-subagents" in sys.argv and "--disable-web-search" in sys.argv
+assert sys.argv[sys.argv.index("--tools")+1]==""
+prompt=sys.stdin.read()
+assert prompt.startswith("Return only a JSON object")
+reply={"tool":"","arguments":"{}","answer":"ok"} if prompt.endswith("valid") else {}
+print(json.dumps({"text":json.dumps(reply)}))
+"""
+    )
+    executable.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert asyncio.run(complete("x", "demo", "valid")).answer == "ok"
+    with pytest.raises(UnexpectedModelBehavior):
+        asyncio.run(complete("x", "demo", "reject"))

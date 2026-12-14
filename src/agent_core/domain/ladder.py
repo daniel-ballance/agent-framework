@@ -86,6 +86,7 @@ RUNGS = [
         "left five minutes ago.",
         unlocks=[
             "read_console",
+            "run_experiment",
             "render_inline",
             "find_incidents",
             "inspect_incident",
@@ -133,6 +134,7 @@ RUNGS = [
             "decide_incident",
             "undo_incident",
             "reset_incidents",
+            "study_step",
             "filter_stack",
             "select_technology",
             "update_demo_status",

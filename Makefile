@@ -7,7 +7,7 @@ HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hyprage
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
-.PHONY: help sync api demo reset-demo web hooks fmt test check gate-full check-commits
+.PHONY: rehearse evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
 
 ##@ General
 help: ## Show available targets
@@ -35,6 +35,20 @@ web: ## Run the local development UI
 
 hooks: ## Sync and activate managed git hooks (.githooks/)
 	$(HYPRAGENT) hooks sync
+
+##@ Evaluation
+study: ## Start one isolated usability session (SESSION=1 through 5)
+	@case "$(SESSION)" in [1-5]) ;; *) echo "Use make study SESSION=1 through SESSION=5"; exit 2;; esac
+	AGENT_CORE_STUDY="$(SESSION)" $(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888
+
+rehearse: ## Run five disposable Chromium sessions, including the experiments
+	$(UV) run --locked $(PNPM) --dir agent-web run rehearse
+
+study-report: ## Show recorded outcomes and answers for the five sessions
+	@$(UV) run --locked python -m agent_core.study_report
+
+evaluate: ## Exercise the incident agent (MODELS defaults to demo)
+	PYDANTIC_AI_NO_BANNER=1 $(UV) run --locked python -m agent_core.evaluation $(MODELS)
 
 ##@ Verify & Format
 fmt: ## Auto-format source and Markdown files
