@@ -54,24 +54,13 @@ Replace `<model>` with a model supported by your plan. Native Pydantic AI names 
 
 The three CLI adapters launch a fresh process per model step, pass structured input over stdin, and validate a text answer or a request for one declared tool. Pydantic AI executes the tool through MCP. CLI replies arrive in AG-UI events after each complete step, without token-by-token output. They support text and function tools. They use the host's CLI login, an isolated working directory and a limited environment. The Grok adapter uses Linux `/dev/stdin`. CLI options, login state and plan permissions can vary. Tests use isolated executable fixtures, never live accounts.
 
-## Development server on the Framework
+## Reach it from another device
 
-The running instance uses two transient user services. Vite binds to the Tailscale IPv4 address only. The API stays on loopback. The services survive the shell exiting but are not enabled at boot.
-
-```sh
-systemctl --user status agent-framework-api agent-framework-web
-systemctl --user restart agent-framework-api
-systemctl --user stop agent-framework-web agent-framework-api
-```
-
-To recreate them from the project root after a stop or reboot, use the following commands.
+`make web` listens on loopback. To open the console from another device on a private network, bind Vite to that interface and name the host the browser will use. The API stays on loopback and Vite proxies to it.
 
 ```sh
-systemd-run --user --collect --unit=agent-framework-api --working-directory="$PWD" \
-  --setenv=PATH="$PATH" "$(command -v make)" api
-systemd-run --user --collect --unit=agent-framework-web --working-directory="$PWD/agent-web" \
-  --setenv=PATH="$PATH" --setenv=TAILNET_HOST="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')" \
-  "$(command -v pnpm)" run dev --host "$(tailscale ip -4)" --port 8888 --strictPort
+TAILNET_HOST=<host name the browser will use> \
+  pnpm --dir agent-web run dev --host <address to bind> --port 8888 --strictPort
 ```
 
 **Trust boundary.** This is an unauthenticated development server. Anyone able to reach the port can read and change the shared workspace, view frontend source, and use the configured model if enabled. Keep access limited to your own trusted devices. Never expose it publicly. Before wider use, add authenticated principals, isolated workspaces, quotas and operation-level authorization.
@@ -84,7 +73,7 @@ make check
 make gate-full
 ```
 
-The Makefile uses the Hypragent checkout under `~/Code/hypragent` when available. Otherwise install the CLI on PATH. The generated Git hooks also look for `hypragent` on PATH or in the local virtual environment. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
+`make check`, `make gate-full` and the Git hooks run [Hypragent](https://github.com/daniel-ballance/hypragent). Install it with `uv tool install git+https://github.com/daniel-ballance/hypragent.git`. The Makefile prefers a checkout under `~/Code/hypragent` when one exists and otherwise uses `hypragent` on PATH; the hooks look on PATH or in the local virtual environment. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
 
 The Python tests cover parity between direct calls and agent calls with Pydantic Evals, AG-UI events, the subscription adapters, revision conflicts, recovery after an interrupted turn, and every file path and code excerpt the built-in pages cite. The web tests render Python's real A2UI output through the React catalog and audit it with axe-core, excluding colour contrast, which jsdom cannot measure. No test calls a live model. The development server sends no telemetry.
 
