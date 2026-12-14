@@ -85,13 +85,16 @@ export const ladderBlock = createComponentImplementation(
                 <section>
                   <h3>
                     <KeyRound aria-hidden="true" />
-                    The agent gains
+                    Tools at this level
                   </h3>
                   {item.unlocks.length ? (
                     <ul className="chips">
                       {item.unlocks.map((tool) => (
                         <li key={tool}>
                           <code>{tool}</code>
+                          {["decide_incident", "undo_incident", "reset_incidents"].includes(tool)
+                            ? " · Person only"
+                            : ""}
                         </li>
                       ))}
                     </ul>

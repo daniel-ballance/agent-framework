@@ -49,7 +49,8 @@ BRIEFS: dict[Level, str] = {
     "say exactly what the person should click or type. Never claim to have done it.",
     Level.SUPERVISED: "You are running at level 2 of 3: you can use the controls "
     "that already exist on pages, such as navigating, filtering, selecting and "
-    "editing rows. You cannot create previews, blocks or workbenches. If asked for "
+    "editing rows. You can show previews but cannot create blocks or workbenches. "
+    "If asked for "
     "one, say so and offer what the existing pages can show.",
     Level.AGENT: "You are running at level 3 of 3: you can also compose "
     "previews, blocks and workbenches from the catalog.",
@@ -75,11 +76,46 @@ def autonomy(level: Level) -> Autonomy:
     return Autonomy(number=int(level), name=NAMES[level])
 
 
-def agent_view(server: FastMCP, level: Level) -> FastMCP:
-    """The same server with every tool above ``level`` hidden from the agent."""
-    withheld = {tag for tag, needed in NEEDS.items() if needed > level}
-    if not withheld:
-        return server
+def agent_view(
+    server: FastMCP,
+    level: Level,
+    *,
+    incident: bool = False,
+    unattended: bool = False,
+    simple: bool = False,
+) -> FastMCP:
+    """Start from no capabilities. A level tag is necessary, never sufficient."""
     view = FastMCP(server.name)
     view.mount(server)
-    return view.disable(tags=withheld)
+    allowed = {tag for tag, needed in NEEDS.items() if needed <= level}
+    if not allowed:
+        return view.disable(components={"tool"})
+    view.enable(tags=allowed, only=True, components={"tool"})
+    if simple:
+        view.disable(
+            names={
+                "new_topic",
+                "start_conversation",
+                "fork_conversation",
+                "rename_conversation",
+                "update_preview",
+                "delete_automation",
+                "add_component",
+                "save_group",
+                "archive_group",
+                "restore_group",
+                "delete_group",
+            }
+        )
+    if unattended:
+        view.disable(names={"render_inline"})
+    if incident:
+        view.enable(
+            names={"find_incidents", "inspect_incident", "propose_incident"},
+            tags=allowed,
+            only=True,
+            components={"tool"},
+        )
+    else:
+        view.disable(tags={"incident"})
+    return view.disable(tags={"person", *(set(NEEDS) - allowed)})

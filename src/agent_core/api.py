@@ -10,10 +10,11 @@ long as the server is.
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from functools import partial
 from typing import Any
+from uuid import UUID
 
 from ag_ui.core import StateSnapshotEvent
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -31,11 +32,12 @@ from agent_core.agent import Cursor, create_agent, create_automation_agent
 from agent_core.automation_log import AutomationLog
 from agent_core.automation_runs import Worker, report
 from agent_core.conversations import record_turn
+from agent_core.domain.demo import demo_model
 from agent_core.levels import Level
 from agent_core.providers import LOW_EFFORT_LABEL, LOW_EFFORT_MODEL, resolve_model
 from agent_core.settings import Settings, load_settings
 from agent_core.tools import create_server
-from agent_core.workspace import Store
+from agent_core.workspace import CURRENT_TAB, Store, Workspace
 
 TURN_REQUESTS = 10
 
@@ -44,22 +46,87 @@ class HealthResponse(BaseModel):
     status: str
 
 
-def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
+def providers(
+    settings: Settings, model: Model | None
+) -> tuple[Model | str | None, bool, str | None]:
     # Level 0 is the console with no agent, whatever model is configured.
     wanted = settings.model if settings.level > Level.HUMAN else None
-    provider = model or (resolve_model(wanted) if wanted is not None else None)
-    label = LOW_EFFORT_LABEL if provider == LOW_EFFORT_MODEL else None
-    store = Store(settings.database)
-    server = create_server(store, provider is not None, label, settings.level)
-    history = SqliteConversationStore(database=settings.database)
-    steps = SqliteStepStore(database=settings.database)
-    agent = (
-        create_agent(
-            server, provider, store=store, history=history, level=settings.level
-        )
-        if provider is not None
+    provider = model or (
+        demo_model()
+        if wanted == "demo"
+        else resolve_model(wanted)
+        if wanted is not None
         else None
     )
+    if settings.level == Level.HUMAN:
+        provider = None
+    local_lab = model is None and (
+        "model" not in settings.model_fields_set or wanted == "demo"
+    )
+    label = LOW_EFFORT_LABEL if provider == LOW_EFFORT_MODEL else None
+    if wanted == "demo":
+        label = "Local demo"
+    return provider, local_lab, label
+
+
+async def bind_tab(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Both transports carry a document ID so agents follow the initiating tab."""
+    key = request.headers.get("X-Fieldwork-Tab")
+    if key is None:
+        return await call_next(request)
+    try:
+        tab = str(UUID(key))
+    except ValueError:
+        return Response(status_code=400)
+    with CURRENT_TAB.set(tab):
+        return await call_next(request)
+
+
+async def turn_scope(request: Request, initial: Workspace) -> tuple[str | None, str]:
+    """Pick the agent from the server's page, never from a client tool list."""
+    try:
+        payload = await request.json()
+        thread = payload.get("threadId")
+        if not isinstance(thread, str):
+            thread = None
+        state = payload.get("state") or {}
+        if state.get("explain"):
+            return thread, "observer"
+        if initial.in_lab:
+            return thread, "lab"
+        if state.get("incident") is not None:
+            raise HTTPException(
+                409, "The page changed. Open the incident before asking again."
+            )
+        return thread, "simple" if state.get("builder") is False else "tour"
+    except ValueError, AttributeError:
+        return None, "tour"
+
+
+def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
+    provider, local_lab, label = providers(settings, model)
+    store = Store(settings.database)
+    server = create_server(
+        store,
+        provider is not None,
+        label,
+        settings.level,
+        local_lab=local_lab,
+        interrupt=settings.interrupt_after_save,
+    )
+    history = SqliteConversationStore(database=settings.database)
+    steps = SqliteStepStore(database=settings.database)
+    build = partial(create_agent, server, store=store, history=history)
+    agent = lab = observer = simple = None
+    if provider is not None:
+        agent = build(provider, level=settings.level)
+        simple = build(provider, level=settings.level, simple=True)
+        lab = build(
+            demo_model() if local_lab else provider, level=settings.level, incident=True
+        )
+        observer = build(provider, level=Level.ASSISTED)
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     worker = (
         Worker(
@@ -88,6 +155,7 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
                         await checks
 
     api = FastAPI(title="agent-core", debug=settings.debug, lifespan=lifespan)
+    api.middleware("http")(bind_tab)
     api.mount("/mcp", transport)
 
     @api.get("/health")
@@ -98,14 +166,14 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     async def chat(request: Request) -> Response:
         if agent is None:
             raise HTTPException(503, "Configure AGENT_CORE_MODEL to enable chat.")
-        start_location = store.read().location_label
+        initial = store.read()
+        thread, scope = await turn_scope(request, initial)
+        chosen = {"tour": agent, "lab": lab, "observer": observer, "simple": simple}[
+            scope
+        ]
+        assert chosen is not None
         deps = StateDeps(Cursor())
-        # The harness counts usage per conversation. Budget each turn instead, so a
-        # long-lived thread such as Ongoing never runs out.
-        try:
-            thread = (await request.json()).get("threadId")
-        except ValueError, AttributeError:
-            thread = None
+        # The harness counts usage per conversation. Budget each turn instead.
         stored = await history.load(thread) if isinstance(thread, str) else None
         used = stored.usage.requests if stored is not None else 0
 
@@ -114,14 +182,22 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         ) -> AsyncIterator[StateSnapshotEvent]:
             # End the run with the workspace as it now is, read through the same
             # tool the browser polls, so the page and the chat cannot disagree.
-            await record_turn(history, store, result, start_location, deps.state.title)
+            await record_turn(
+                history,
+                store,
+                result,
+                initial.location_label,
+                deps.state.title,
+                initial.revision,
+                automatic=scope == "observer",
+            )
             async with Client(server) as client:
                 snap = await client.call_tool("read_console")
             yield StateSnapshotEvent(snapshot=snap.structured_content)
 
         return await AGUIAdapter.dispatch_request(
             request,
-            agent=agent,
+            agent=chosen,
             deps=deps,
             conversation_store=history,
             capabilities=[StepPersistence(store=steps)],

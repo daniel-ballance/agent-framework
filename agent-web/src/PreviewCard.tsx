@@ -1,8 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { Builder } from "./LabContext";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, PanelTop, Plus } from "lucide-react";
 import { Surface } from "./Surface";
 import { blockLabel } from "./catalog/gallery";
-import { changePreview, type Action, type Block, type Preview, type View } from "./lib/console";
+import {
+  request,
+  previewSchema,
+  uniqueWorkbenchTitle,
+  changePreview,
+  type Action,
+  type Block,
+  type Preview,
+  type View,
+} from "./lib/console";
 
 export type PreviewContext = {
   view: View;
@@ -31,7 +41,30 @@ export function PreviewCard({
     changed.selected === original.selected
   )
     changed = undefined;
-  const preview = changed ?? original;
+  const builder = useContext(Builder);
+  const [refreshed, setRefreshed] = useState<Preview>();
+  const base = changed ?? original;
+  const preview =
+    refreshed &&
+    JSON.stringify(refreshed.block) === JSON.stringify(base.block) &&
+    refreshed.selected === base.selected
+      ? refreshed
+      : base;
+  async function refresh() {
+    setBusy(true);
+    setIssue("");
+    try {
+      setRefreshed(
+        previewSchema.parse(
+          await request("render_inline", { block: base.block, selected: base.selected }),
+        ),
+      );
+    } catch {
+      setIssue("Couldn’t refresh. The previous result is still here.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const { block, surface } = preview;
   const { group, locked } = view;
   const page = group?.pages[view.page];
@@ -78,7 +111,8 @@ export function PreviewCard({
       b.text === block.text &&
       b.dataset === block.dataset &&
       b.notify === block.notify &&
-      b.layer === block.layer,
+      (b.layer ?? "All") === (block.layer ?? "All") &&
+      JSON.stringify(b.query ?? null) === JSON.stringify(block.query ?? null),
   );
   const full = page?.blocks.length === 12;
   const title = blockLabel(block);
@@ -176,7 +210,18 @@ export function PreviewCard({
       <div className="preview-label">
         <PanelTop aria-hidden="true" />
         {title}
-        <small>{changed ? "Modified" : "Preview"}</small>
+        <small>
+          {preview.createdAt ? (
+            <time dateTime={preview.createdAt}>
+              {new Date(preview.createdAt).toLocaleTimeString()}
+            </time>
+          ) : (
+            "Preview"
+          )}
+        </small>
+        <button type="button" onClick={() => void refresh()} disabled={busy}>
+          Refresh
+        </button>
       </div>
       <Surface message={surface} act={interact} />
       {changed && (
@@ -196,13 +241,32 @@ export function PreviewCard({
       <footer>
         {issue && <p role="alert">{issue}</p>}
         <div className="promote-group">
-          {!locked && group && existing !== undefined && existing >= 0 ? (
+          {group && existing !== undefined && existing >= 0 ? (
             <span role="status">
               <Check aria-hidden="true" /> On {page?.title}
               <button type="button" onClick={() => reveal(existing)}>
                 View on page
               </button>
             </span>
+          ) : !builder ? (
+            <button
+              type="button"
+              className="promote-primary"
+              disabled={busy}
+              onClick={() =>
+                void runCreate((b) =>
+                  act("save_group", {
+                    group: {
+                      version: 1,
+                      title: uniqueWorkbenchTitle(title + (b.layer ? " · " + b.layer : ""), view),
+                      pages: [{ title: "Overview", blocks: [b] }],
+                    },
+                  }),
+                )
+              }
+            >
+              Save this view
+            </button>
           ) : !locked && group && full ? (
             <small>Page full · 12 blocks</small>
           ) : !locked && group && page ? (
@@ -239,7 +303,7 @@ export function PreviewCard({
               New workbench
             </button>
           )}
-          {showMenu && (
+          {builder && showMenu && (
             <div
               className="promote-menu-wrap"
               ref={menuWrapRef}

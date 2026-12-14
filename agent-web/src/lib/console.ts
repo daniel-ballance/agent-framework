@@ -1,3 +1,5 @@
+import { tabHeaders } from "./tab";
+import { deskSchema, querySchema } from "./incidents";
 /**
  * The client's whole contract with the server.
  *
@@ -26,10 +28,12 @@ const block = z
       "Ladder",
       "Note",
       "Automations",
+      "Incidents",
     ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
     dataset: z.string().nullish(),
+    query: querySchema.nullish(),
     layer: z.string().nullish(),
   })
   .strict();
@@ -47,6 +51,7 @@ export type Block = z.infer<typeof block>;
 // Mirrors agent_core.surface.Preview.
 export const previewSchema = z.object({
   kind: z.literal("inline"),
+  createdAt: z.string().optional(),
   block,
   selected: z.string().nullable(),
   surface: CreateSurfaceMessageSchema,
@@ -84,6 +89,15 @@ export const viewSchema = z.object({
     })
     .nullish(),
   surface: CreateSurfaceMessageSchema.nullable(),
+  desk: deskSchema.nullish(),
+  pendingChecks: z
+    .array(
+      z.object({
+        summary: z.string(),
+        automation: z.object({ title: z.string(), prompt: z.string() }).passthrough(),
+      }),
+    )
+    .optional(),
   ongoingId: z.string(),
   recent: z.array(
     z.object({
@@ -173,7 +187,11 @@ async function connect() {
     { name: "agent-web", version: "0.1.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  await client.connect(new StreamableHTTPClientTransport(new URL("/mcp/", location.origin)));
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL("/mcp/", location.origin), {
+      requestInit: { headers: tabHeaders },
+    }),
+  );
   return client;
 }
 

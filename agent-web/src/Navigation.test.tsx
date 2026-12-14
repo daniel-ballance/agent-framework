@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Navigation } from "./Navigation";
+import { Builder } from "./LabContext";
 import type { View } from "./lib/console";
 
 afterEach(() => {
@@ -45,13 +46,15 @@ function setup(mobile = false) {
   const removeArchived = vi.fn();
   const drawer = createRef<HTMLDialogElement>();
   render(
-    <Navigation
-      restore={vi.fn()}
-      removeArchived={removeArchived}
-      {...{ view, open, drawer }}
-      create={vi.fn()}
-      importFile={vi.fn()}
-    />,
+    <Builder value={true}>
+      <Navigation
+        restore={vi.fn()}
+        removeArchived={removeArchived}
+        {...{ view, open, drawer }}
+        create={vi.fn()}
+        importFile={vi.fn()}
+      />
+    </Builder>,
   );
   if (mobile) drawer.current?.setAttribute("open", "");
   return {

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     )
 
     debug: bool = False
+    interrupt_after_save: bool = False
     model: str | None = "chatgpt:gpt-6.1-terra"
     # How much the agent may do, 0 to 3. See agent_core.levels.
     level: Level = Level.AGENT

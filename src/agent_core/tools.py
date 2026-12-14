@@ -36,11 +36,16 @@ def create_server(
     enabled: bool,
     label: str | None = None,
     level: Level = Level.AGENT,
+    *,
+    local_lab: bool = False,
+    interrupt: bool = False,
 ) -> FastMCP:
     """Build the server. ``enabled`` says whether a model is configured at all."""
     server = FastMCP("agent-core")
     store.path.parent.mkdir(parents=True, exist_ok=True)
-    console = Console(store, level if enabled else Level.HUMAN, label)
+    console = Console(
+        store, level if enabled else Level.HUMAN, label, local_lab, interrupt
+    )
     register_core(server, console)
     register_automations(server, console)
     register_conversations(
@@ -56,7 +61,7 @@ def register_core(server: FastMCP, console: Console) -> None:
         """Read the current page, workbench definition, data and recent activity."""
         return console.read()
 
-    @server.tool(tags={COMPOSE}, annotations={"readOnlyHint": True})
+    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
         """Show an interactive component in the Agent without changing the page."""
         return preview(block, selected, console.store.read())

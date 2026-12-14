@@ -3,7 +3,13 @@ import { RotateCcw, Pencil, X } from "lucide-react";
 import { z } from "zod";
 
 const failures = z.array(
-  z.object({ id: z.string(), thread: z.string(), text: z.string(), reason: z.string() }),
+  z.object({
+    id: z.string(),
+    thread: z.string(),
+    text: z.string(),
+    reason: z.string(),
+    automatic: z.boolean().optional(),
+  }),
 );
 export type Failure = z.infer<typeof failures>[number];
 const key = "fieldwork.failed-prompts";
@@ -13,6 +19,7 @@ const pendingTurnsSchema = z.array(
     id: z.string(),
     thread: z.string(),
     text: z.string(),
+    automatic: z.boolean().optional(),
     priorCount: z.number().int().nonnegative(),
   }),
 );
@@ -73,11 +80,13 @@ export function useFailures() {
 
 export function FailedPrompt({
   item,
+  readOnly,
   disabled,
   retry,
   dismiss,
 }: {
   item: Failure;
+  readOnly?: boolean;
   disabled: boolean;
   retry: (text: string, id: string) => void;
   dismiss: (id: string) => void;
@@ -88,6 +97,17 @@ export function FailedPrompt({
   useEffect(() => {
     if (editing) field.current?.focus();
   }, [editing]);
+  if (item.automatic)
+    return (
+      <section className="failed-prompt">
+        <p role="status">
+          The automatic explanation was interrupted. Your action has its own result.
+        </p>
+        <button type="button" onClick={() => dismiss(item.id)}>
+          Dismiss
+        </button>
+      </section>
+    );
   return (
     <section className="failed-prompt">
       <div role="status">{item.reason}</div>
@@ -101,7 +121,11 @@ export function FailedPrompt({
       ) : (
         <p>{item.text}</p>
       )}
-      <small>Check recent activity before retrying. Changes may already have been applied.</small>
+      <small>
+        {readOnly
+          ? "Only changes you approve can be saved. Check your selection before asking again."
+          : "Check recent activity before retrying. Changes may already have been applied."}
+      </small>
       <footer>
         <button disabled={disabled || !text.trim()} onClick={() => retry(text, item.id)}>
           <RotateCcw />

@@ -12,15 +12,17 @@ The client renders the message with components it registered itself under
 MCP structured content and every agent run ends with it as AG-UI state.
 """
 
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from pydantic.alias_generators import to_camel
 
 from agent_core.automation_log import Runs, Status
 from agent_core.automations import Automation, matching
 from agent_core.definitions import Block, Group, PageContext
+from agent_core.domain.incidents import Desk, Query
 from agent_core.domain.pages import BUILT_INS, SECTIONS, Section
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import LAYERS, stack_model, visible
@@ -75,11 +77,20 @@ def watches(state: Workspace, runs: Runs | None) -> dict[str, Any]:
 def project(
     surface_id: str, blocks: list[Block], state: Workspace, runs: Runs | None = None
 ) -> CreateSurfaceMessage:
-    data: dict[str, Any] = {"stack": stack_model(state.layer, state.selected)}
+    data: dict[str, Any] = {}
+    if any(block.component != "Incidents" for block in blocks):
+        data["stack"] = stack_model(state.layer, state.selected)
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
         path = "stack"
-        if block.component == "Automations":
+        if block.component == "Incidents":
+            path = f"data{index}"
+            data[path] = {
+                "query": (block.query or Query()).model_dump(),
+                "rows": [row.model_dump() for row in state.desk.rows],
+                "live": state.group is not None,
+            }
+        elif block.component == "Automations":
             path = f"data{index}"
             data[path] = watches(state, runs)
         elif block.dataset is not None:
@@ -129,6 +140,7 @@ class Preview(SurfacePayload):
     """One block rendered for a conversation. It never touches the workspace."""
 
     kind: Literal["inline"] = "inline"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     block: Block
     selected: str | None
     surface: CreateSurfaceMessage
@@ -143,6 +155,7 @@ def preview(
     state = Workspace(active=None, layer=layer, selected=selected)
     if source is not None:
         state.reports = source.reports
+        state.desk = source.desk
         state.automations = source.automations
     return Preview(
         block=block,
@@ -177,6 +190,8 @@ class Snapshot(SurfacePayload):
     locked: bool
     page_context: PageContext | None
     surface: CreateSurfaceMessage | None
+    desk: Desk | None = None
+    pending_checks: list[Watch] = []
     ongoing_id: str
     recent: list[Activity]
     # Moves when a check or a run changes an Automations block. The revision
@@ -189,16 +204,18 @@ def snapshot(
     level: Level | bool,
     label: str | None = None,
     runs: Runs | None = None,
+    local_lab: bool = False,
 ) -> Snapshot:
     """Describe the console at this revision. A bare bool means "all or nothing"."""
     if isinstance(level, bool):
         level = Level.AGENT if level else Level.HUMAN
     group = state.group
+    lab = state.in_lab
     return Snapshot(
         revision=state.revision,
         level=autonomy(level),
         agent_enabled=level > Level.HUMAN,
-        agent_label=label,
+        agent_label="Local demo" if local_lab and lab else label,
         starters=[starter for starter in STARTERS if starter.needs <= level],
         groups=[*BUILT_INS, *state.saved],
         built_ins={
@@ -226,6 +243,12 @@ def snapshot(
         )
         if group is not None
         else None,
+        desk=state.desk if lab else None,
+        pending_checks=[
+            Watch(automation=a, summary=a.words(), matching=[], status=None)
+            for a in state.automations.values()
+            if a.awaiting_approval
+        ],
         ongoing_id=state.ongoing_id,
         recent=state.recent,
         automations_version=runs.version if runs else 0,

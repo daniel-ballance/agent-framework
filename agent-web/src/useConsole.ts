@@ -1,3 +1,5 @@
+import type { RecordRef } from "./lib/conversation";
+import { useIncidentSelection } from "./LabContext";
 import { useCallback, useRef, useState } from "react";
 import { v4 } from "uuid";
 import { loadPendingTurns } from "./FailedPrompt";
@@ -66,8 +68,13 @@ export type DraftEntry = {
   subtitle: string;
 };
 
-export function useConsole() {
-  const { view, change, accept, refresh, setError, error } = useWorkspace();
+export function useConsole(builder = true) {
+  const { view, change, accept, refresh, setError, error, recovered } = useWorkspace();
+  const lab = useIncidentSelection(view);
+  const [row, setRow] = useState<{ layout?: string; record?: RecordRef }>();
+  const layout = view?.surface?.createSurface.surfaceId;
+  const record = layout && row?.layout === layout ? row.record : undefined;
+  const focus = { record, select: (next?: RecordRef) => setRow({ layout, record: next }) };
   const [wake, setWake] = useState(false);
   const [selectedThread, setSelectedThread] = useState<string | null>(readInitialThread);
   const [draftThreadId, setDraftThreadId] = useState<string | null>(readInitialDraftId);
@@ -114,6 +121,9 @@ export function useConsole() {
   const isDraft = selectedThread !== null && selectedThread === draftThreadId;
   const thread = useThread(view, selectedThread, fallbackToOngoing, accept, refresh, setError, {
     isDraft,
+    builder,
+    record,
+    incident: view?.desk ? lab.selection : undefined,
     draftTitle,
     onDraftCommitted: handleDraftCommitted,
   });
@@ -139,7 +149,7 @@ export function useConsole() {
     if (notify === "wake" && wake && next.agentEnabled && !thread.running) {
       void thread.send(
         "Review my latest action and briefly explain the result. Leave the view unchanged.",
-        { revision: next.revision },
+        { revision: next.revision, explain: true },
       );
     }
     return true;
@@ -221,6 +231,8 @@ export function useConsole() {
   const displayTitle = thread.title ?? (selectedThread ? knownTitles[selectedThread] : undefined);
 
   return {
+    focus,
+    lab: { ...lab, recovered },
     change,
     view,
     act,

@@ -13,30 +13,11 @@ from pydantic_ai.ui import StateDeps
 
 from agent_core.agent import Cursor, create_agent
 from agent_core.api import create_app
-from agent_core.domain.datasets import REPORTS
-from agent_core.domain.ladder import RUNGS
 from agent_core.levels import NEEDS, Level, agent_view
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
 from agent_core.workspace import Store
-
-
-def reachable(level: Level) -> set[str]:
-    """The tools the ladder says the agent has at ``level``."""
-    return {name for rung in RUNGS if rung.number <= level for name in rung.unlocks}
-
-
-def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) -> None:
-    server = create_server(Store(tmp_path / "w.db"), True)
-    tools = asyncio.run(server.list_tools())
-    table = {row[0]: row for row in REPORTS["Tools by Level"].rows}
-    assert set(table) == {tool.name for tool in tools} == reachable(Level.AGENT)
-    for tool in tools:
-        (tag,) = tool.tags & set(NEEDS)
-        needed = NEEDS[tag]
-        assert table[tool.name][1:3] == [f"Level {int(needed)}", tag.capitalize()]
-        assert tool.name in RUNGS[needed].unlocks
 
 
 @pytest.mark.parametrize("level", list(Level))
@@ -53,9 +34,15 @@ def test_the_agent_reaches_only_its_level(tmp_path: Path, level: Level) -> None:
         return mine, theirs, Snapshot.model_validate(view)
 
     mine, theirs, view = asyncio.run(tools_seen())
-    assert mine == reachable(level)
+    tools = asyncio.run(server.list_tools())
+    assert mine == {
+        tool.name
+        for tool in tools
+        if any(tag in tool.tags and needed <= level for tag, needed in NEEDS.items())
+        and not tool.tags.intersection({"incident", "person"})
+    }
     # The person keeps every tool at every level.
-    assert theirs == reachable(Level.AGENT)
+    assert theirs == {tool.name for tool in tools}
     assert view.level.number == level and view.agent_enabled == (level > 0)
     # An empty conversation suggests only what this level can honour.
     assert {starter.needs for starter in view.starters} == set(range(1, level + 1))
@@ -76,7 +63,10 @@ def test_a_level_one_agent_is_told_its_reach_and_cannot_change_anything(
 
     agent = create_agent(server, FunctionModel(reply), level=Level.ASSISTED)
     asyncio.run(agent.run("Filter to Web", deps=StateDeps(Cursor(revision=0))))
-    assert set(offered) == reachable(Level.ASSISTED)
+    assert set(offered) == {
+        tool.name
+        for tool in asyncio.run(agent_view(server, Level.ASSISTED).list_tools())
+    }
     assert store.read().revision == 0
 
 

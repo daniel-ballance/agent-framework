@@ -190,7 +190,7 @@ AUTOMATIONS = workbench(
             excerpt(
                 "src/agent_core/agent.py",
                 "# Unattended runs report.",
-                "capabilities=[MCP(local=agent_view(server, Level.ASSISTED))]",
+                "agent_view(server, Level.ASSISTED, unattended=True)",
             ),
             """
             - **A person switches it on.** The agent can write an automation

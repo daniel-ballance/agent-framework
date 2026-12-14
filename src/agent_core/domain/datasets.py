@@ -69,10 +69,14 @@ REFERENCE: dict[str, Report] = {
         "JSON-RPC framing, and discipline about what is not a tool",
     ),
     "MCP Tool Registry": report(
-        "All twenty-four tools",
+        "Shared tools by task",
         "Group|Tools|Contract",
         "Read|read_console, render_inline|"
         "Read-only. Return the snapshot or a preview card.",
+        "Incident lab|find_incidents, inspect_incident, propose_incident|"
+        "Search, cite evidence or draft a change. None writes a record.",
+        "Incident decisions|decide_incident, undo_incident, reset_incidents|"
+        "Only a person can confirm, cancel, undo or restore the sample data.",
         "Navigate|open_page|Revision-checked. Clears page filters and selection.",
         "Author|save_group, add_component, archive_group, restore_group, "
         "delete_group|Revision-checked. Built-in workbenches refuse edits.",
@@ -110,6 +114,8 @@ REFERENCE: dict[str, Report] = {
         "The collection, with a detail strip for the selected row",
         "Records|/dataN|Any tool with a form binding|"
         "A named table with optional row actions",
+        "Incidents|/dataN|Review, assign, update, save query|The practice queue",
+        "Ladder|/dataN|None|What each level allows",
         "Bets|/dataN|open_page|One decision record, or the whole ledger",
         "Flow|/dataN|None|Tracks of steps, each naming a file",
         "Automations|/dataN|save_automation, delete_automation, "
@@ -231,8 +237,10 @@ REFERENCE: dict[str, Report] = {
     "Client & Shared State": report(
         "Where each piece of state lives",
         "State|Lives in|Kept in step by|Why there",
-        "Active page, filter, selection|SQLite|Polling and tool results|"
-        "The agent has to see what you see",
+        "Page and stack selection|SQLite visits|One ID on both transports|"
+        "Stay on your own page while the assistant follows you",
+        "Incident selection and filters|Browser|Sent with the next turn|"
+        "Point to a record without changing someone else's queue",
         "Workbenches and activity|SQLite|Polling and tool results|They are the product",
         "Conversation history|SQLite|Polling and the AG-UI stream|"
         "Any tab or device can resume",
@@ -330,12 +338,19 @@ REFERENCE: dict[str, Report] = {
         "one of your tables|Nothing|tests/test_automations.py",
     ),
     "Tools by Level": report(
-        "Which level unlocks which tool for the agent",
-        "Tool|Agent has it from|Kind|What it does",
+        "Tool levels and restrictions",
+        "Tool|Level tag|Kind|What it does",
         "read_console|Level 1|Observe|The open page, its data and recent activity",
         "list_conversations|Level 1|Observe|Saved conversations, newest first",
         "read_conversation|Level 1|Observe|The public messages of one conversation",
         "list_automations|Level 1|Observe|Automations, what matches now, recent runs",
+        "render_inline|Level 1|Observe|Show a block in the conversation",
+        "find_incidents|Level 1|Observe|Lab only · Search the sample queue",
+        "inspect_incident|Level 1|Observe|Lab only · Read a record and its notes",
+        "propose_incident|Level 2|Operate|Lab only · Draft an update for review",
+        "decide_incident|Level 2|Operate|Person only · Approve or cancel a draft",
+        "undo_incident|Level 2|Operate|Person only · Reverse an assignment or status",
+        "reset_incidents|Level 2|Operate|Person only · Restore sample data",
         "open_page|Level 2|Operate|Go to a page or to Conversations",
         "filter_stack|Level 2|Operate|Filter the stack by layer",
         "select_technology|Level 2|Operate|Select or clear a row",
@@ -348,7 +363,6 @@ REFERENCE: dict[str, Report] = {
         "fork_conversation|Level 2|Operate|Branch a thread into a conversation",
         "update_preview|Level 2|Operate|Change the filter on a card in the chat",
         "run_automation_now|Level 2|Operate|Run a switched-on automation once",
-        "render_inline|Level 3|Compose|Show a block in the conversation",
         "add_component|Level 3|Compose|Add a block to an editable page",
         "save_group|Level 3|Compose|Create or rewrite a workbench",
         "archive_group|Level 3|Compose|Put a workbench away",
@@ -369,7 +383,8 @@ REFERENCE: dict[str, Report] = {
         "Change delivery|Polling every 3 to 5 seconds|Resumable change notifications",
         "Audit|Fifty prose activity entries|"
         "A structured event log with operation and causation ids",
-        "Undo|One local step that expires on the next save|Server-side change history",
+        "Undo|Server checks the latest incident version. Layout undo is local.|"
+        "History for all editable records",
         "Model behaviour|Scripted models only|"
         "A recorded set of live cases, run on a schedule",
         "Quotas|Ten model requests per turn|Per-user budgets",

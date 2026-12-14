@@ -1,3 +1,5 @@
+import { tabHeaders } from "./lib/tab";
+import type { Selection } from "./lib/incidents";
 import { useEffect, useRef, useState } from "react";
 import { v4 } from "uuid";
 import {
@@ -13,11 +15,12 @@ import {
   type TopicSummary,
   type TurnMeta,
 } from "./lib/history";
-import { runTurn, type ChatLine } from "./lib/conversation";
+import { runTurn, type RecordRef, type ChatLine } from "./lib/conversation";
 import type { Preview, View } from "./lib/console";
 
 type SendOptions = {
   revision?: number;
+  explain?: boolean;
   retryId?: string;
   onStart?: () => void;
 };
@@ -122,6 +125,7 @@ function reconcilePendingTurns(
         id: item.id,
         thread: item.thread,
         text: item.text,
+        automatic: item.automatic,
         reason: "This request was interrupted before finishing.",
       });
     }
@@ -136,6 +140,9 @@ export function useThread(
   refresh: () => Promise<void>,
   setError: (message: string) => void,
   options: {
+    incident?: Selection;
+    record?: RecordRef;
+    builder?: boolean;
     isDraft?: boolean;
     draftTitle?: string;
     onDraftCommitted?: (id: string) => void;
@@ -149,6 +156,7 @@ export function useThread(
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [pending, setPending] = useState<SendOptions>();
+  const [progress, setProgress] = useState("");
   const [resetSignal, setResetSignal] = useState(0);
   const running = !!pending;
   const active = session?.id === id ? session : undefined;
@@ -313,24 +321,39 @@ export function useThread(
     const pendingId = retryId ?? v4();
     const priorCount = active.lines.filter((l) => l.role === "You").length;
     turn.current = true;
-    savePendingTurn({ id: pendingId, thread: active.id, text, priorCount });
+    savePendingTurn({
+      id: pendingId,
+      thread: active.id,
+      text,
+      priorCount,
+      automatic: sendOptions.explain,
+    });
     onStart?.();
     setPending(sendOptions);
+    setProgress("");
     setError("");
     try {
       const { HttpAgent } = await import("@ag-ui/client");
       // The adapter owns the durable history. Only send this turn's new input.
-      const agent = new HttpAgent({ url: "/ag-ui", threadId: active.id });
+      const agent = new HttpAgent({ url: "/ag-ui", headers: tabHeaders, threadId: active.id });
       const titleForTurn = isDraft ? draftTitle?.trim() || undefined : undefined;
       const handlers = {
         accept,
+        setProgress,
         setLines(lines: ChatLine[]) {
           setSession((prev) =>
             prev?.id === active.id ? { ...prev, lines: [...active.lines, ...lines] } : prev,
           );
         },
       };
-      if (titleForTurn) {
+      if (options.record || options.incident || sendOptions.explain || options.builder === false) {
+        await runTurn(agent, text, revision, handlers, active.changes, titleForTurn, {
+          builder: options.builder,
+          incident: options.incident,
+          record: options.record,
+          explain: sendOptions.explain,
+        });
+      } else if (titleForTurn) {
         await runTurn(agent, text, revision, handlers, active.changes, titleForTurn);
       } else {
         await runTurn(agent, text, revision, handlers, active.changes);
@@ -345,6 +368,7 @@ export function useThread(
         id: pendingId,
         thread: active.id,
         text,
+        automatic: sendOptions.explain,
         reason:
           error instanceof Error && /output retries/i.test(error.message)
             ? "The agent couldn’t finish its answer."
@@ -428,6 +452,7 @@ export function useThread(
     contentVersion: active?.contentVersion ?? null,
     send,
     running,
+    progress,
     failed: failures.items.filter((f) => f.thread === id && f.id !== pending?.retryId),
     allFailures: failures.items,
     retry: (text: string, failedId: string) => send(text, { retryId: failedId }),

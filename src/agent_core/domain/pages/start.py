@@ -22,23 +22,22 @@ THE_BETS = workbench(
             """
             ## A console a person and an agent operate together
 
-            Most products add an agent by attaching a chat panel to an app that
-            already has an API. The person clicks through one set of endpoints, the
-            agent calls a smaller set of wrappers, and the two drift apart.
+            When you click a button and when you ask an assistant to do the
+            same thing, do you get the same result? Fieldwork lets you try both
+            and see exactly what happened.
 
-            Fieldwork is a working argument for a different shape: **one
-            workspace, one set of tools, one page format**. A person and a
-            Pydantic AI agent both operate it, and each can see what the other did.
+            **Try the incident lab** to help a payroll team meet a deadline.
+            Read the work notes, ask for a handover and decide whether to approve
+            a change. The example uses fictional records. You can reset it anytime.
 
-            The console documents itself. Every page here is built from the
-            blocks, tools and storage it describes, and every opinion is written
-            down as a **bet**: what it buys, what it costs, and what would
-            change our mind. **Four Levels**, the next workbench, sets out how
-            much the agent does at each stage and what each stage demands.
+            **Explore the design.** Each page here uses the same tools and page
+            format it explains. We call each design decision a **bet**. Read
+            what it buys, what it costs and what would change our mind.
+            **Four Levels** explains how much the assistant can do.
 
-            > **Try it:** open **The Stack** tab and click a layer bar. Then ask
-            the Agent to filter to the same layer. The **Wire** strip at the
-            bottom of the page shows both arriving as the same tool call.
+            > Open **The Stack** and choose a layer. Turn on **Builder** to
+            see the call in **Wire**. With an assistant at level 2 or 3, ask
+            it to filter to the same layer and compare the two calls.
             """
         ),
         flow("One action, two callers"),
@@ -102,19 +101,24 @@ FOUR_LEVELS = workbench(
             `AGENT_CORE_LEVEL` sets the level for a deployment, from 0 to 3.
             Every tool declares what it does with one tag: **observe**,
             **operate** or **compose**. The person always has every tool. The
-            agent is given the same server with the tools above its level
-            hidden, so a lower level does not depend on the model behaving.
+            agent only gets tools tagged for its level and task. The incident
+            lab has two read tools and, from level 2, a proposal tool. Decision,
+            undo and reset always belong to the person.
             """,
-            excerpt("src/agent_core/levels.py", "def agent_view(", "return view."),
+            excerpt(
+                "src/agent_core/levels.py",
+                "def agent_view(",
+                "return view.disable(tags=",
+            ),
             """
             The agent is also told its level, so at level 1 it explains what to
-            click and does not claim to have clicked it. The header shows the
-            level in force.
+            click and does not claim to have clicked it. Turn on **Builder** to
+            see the level in the header.
 
             > **Honest limit:** one setting for everyone is the simplest dial.
             A real product sets the level for each person, workspace and tool,
-            and asks before a consequential tool runs. That is the
-            authorization work listed under **Build on This**.
+            and checks permission again when a person approves a change.
+            See **Build on This** for the remaining work.
             """,
         ),
         records("Tools by Level"),
@@ -129,16 +133,20 @@ BUILD_ON_THIS = workbench(
             """
             ## Keep the machinery, replace the subject
 
-            The project is split so that a clone can be pointed at another
-            system without rereading all of it. Everything about **what the
-            console shows** lives in one Python package,
-            `src/agent_core/domain/`. Everything about **how a shared console
-            works** lives beside it and does not mention technologies, bets or
-            demos.
+            Start with one job a person already knows how to do. Put sample
+            records in `src/agent_core/domain/` and give the person a way to
+            complete the job without chat. Then let the assistant read the same
+            records and suggest the next step.
 
-            The web client follows from that. Navigation, edit mode, the agent
-            drawer and the wire log read whatever the snapshot contains. Only
-            `agent-web/src/catalog/` knows what a block looks like.
+            For a new table, register a report and a tool with a form binding.
+            **Live Forms** shows how the existing client turns the tool into
+            controls. Select the first cell of a row to ask about it.
+
+            For a task that needs a custom review step, follow **Incident lab**.
+            Its typed query, record and receipt live in
+            `src/agent_core/domain/incidents.py`. The queue is a catalog block.
+            `agent-web/src/IncidentCard.tsx` shows how the form and the chat
+            share the same approval controls.
 
             > **Read next:** `AGENTS.md` for the working rules, and
             `docs/adapting.md` for the same steps as this page with code.
@@ -184,5 +192,77 @@ BUILD_ON_THIS = workbench(
             """
         ),
         records("Before Production"),
+    ),
+)
+
+INCIDENT_LAB = workbench(
+    "Incident lab",
+    page("Try it", Block(component="Incidents")),
+    page(
+        "How it works",
+        note("""
+        ## What did the assistant actually do?
+
+        **1. Point at a record.** Select Payroll export failed. The chat shows
+        the incident number it will use for “this”. The browser sends that ID
+        and your filters. The server reads the record again. Try clearing the
+        selection before asking “How urgent is this?”
+
+        **2. Ask for evidence.** Ask for a handover. The assistant can read the
+        same notes you see without opening another page. A result in the chat
+        records what it saw at the time.
+
+        **3. Decide who acts.** Ask “Give this to Jo.” At level 1 the assistant
+        can only read. At levels 2 and 3 it can propose an assignment. Try Cancel,
+        then try again and confirm. Only you can save the change. Undo works
+        until another edit changes the record. Notes are permanent in this exercise.
+
+        **4. Keep a question.** Ask for urgent incidents without an owner and
+        save the result. Assign one and reopen your saved view. It remembers
+        the filter and looks up the rows again.
+
+        Turn on **Builder** to inspect the calls in **Wire**. Compare a change
+        you start from the form with one the assistant drafts. Both use
+        `propose_incident` and `decide_incident`. The tool definitions live in
+        `src/agent_core/domain/incident_tools.py`. Open **Four Levels** for the
+        full permission model.
+
+        This exercise uses fictional records in one shared workspace. It has
+        no sign-in. A production app must check the signed-in user's access
+        to each record and action on the server.
+    """),
+        note(
+            """
+            ## Follow an assignment into the code
+
+            **The assistant can draft.** The server looks up the record and
+            returns a proposed change. Closing chat here leaves the owner alone.
+            """,
+            excerpt(
+                "src/agent_core/domain/incident_tools.py",
+                "def propose_incident(",
+                "return Review(",
+            ),
+            """
+            **You decide.** The decision tool checks who called it before
+            opening the same transaction used for a manual edit.
+            """,
+            excerpt(
+                "src/agent_core/domain/incident_tools.py",
+                "def decide_incident(",
+                "result = console.change(",
+            ),
+            """
+            **Try a collision.** Leave the proposal open. In a second tab,
+            assign the incident to someone else. Return to the first tab.
+            The old proposal can no longer overwrite the newer assignment.
+            The operation ID also stops a second click from applying it twice.
+            """,
+            excerpt(
+                "src/agent_core/domain/incidents.py",
+                "if proposal.operation in self.receipts:",
+                "Review its latest details and try again.",
+            ),
+        ),
     ),
 )

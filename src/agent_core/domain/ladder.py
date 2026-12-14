@@ -86,6 +86,9 @@ RUNGS = [
         "left five minutes ago.",
         unlocks=[
             "read_console",
+            "render_inline",
+            "find_incidents",
+            "inspect_incident",
             "list_conversations",
             "read_conversation",
             "list_automations",
@@ -126,6 +129,10 @@ RUNGS = [
         "page cannot show, and the person cannot do or undo them by hand.",
         unlocks=[
             "open_page",
+            "propose_incident",
+            "decide_incident",
+            "undo_incident",
+            "reset_incidents",
             "filter_stack",
             "select_technology",
             "update_demo_status",
@@ -141,9 +148,8 @@ RUNGS = [
         try_it="Set AGENT_CORE_LEVEL=2. Ask the agent to filter to Python and "
         "mark the Layer filter demo as Explored. Watch the Wire strip and Recent "
         "activity, then reverse the edit yourself with the same form.",
-        gap="Supervision is after the fact. There is no approval step before a "
-        "consequential tool runs, no per-person permissions and no server-side "
-        "undo.",
+        gap="The incident lab reserves decisions, undo and reset for people. "
+        "Other tour edits are immediate. There is no sign-in or user authorization.",
         proof=[
             "src/agent_core/levels.py",
             "tests/test_parity.py",
@@ -174,7 +180,6 @@ RUNGS = [
         "interface nobody can verify, built on state the agent does not "
         "understand.",
         unlocks=[
-            "render_inline",
             "save_group",
             "add_component",
             "archive_group",
@@ -188,8 +193,8 @@ RUNGS = [
         "bet as a preview, then add it to a page.",
         gap="Working unsupervised is the thinnest part. Automations run the "
         "agent on a schedule with nobody present, but only to read and "
-        "report, and a person has to switch each one on. That approval is the "
-        "only gate there is. There are no budgets per person, and an "
+        "report, and a person has to switch each one on. "
+        "There are no budgets per person, and an "
         "unattended run that edits is not built: it needs tools that cannot "
         "move the page someone is looking at.",
         proof=[

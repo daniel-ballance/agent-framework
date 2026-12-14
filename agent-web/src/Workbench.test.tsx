@@ -110,6 +110,7 @@ beforeEach(() => {
   });
   Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
   localStorage.clear();
+  localStorage.setItem("fieldwork.builder", "on");
   sessionStorage.clear();
   history.replaceState(null, "", "/");
   vi.mocked(listConversations).mockResolvedValue([]);

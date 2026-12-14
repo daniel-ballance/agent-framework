@@ -32,6 +32,7 @@ _SECTIONS = [
         "Start Here",
         "compass",
         start.THE_BETS,
+        start.INCIDENT_LAB,
         start.FOUR_LEVELS,
         start.BUILD_ON_THIS,
     ),

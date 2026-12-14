@@ -1,3 +1,4 @@
+import { Builder, LabContext } from "./LabContext";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Boxes, Menu, PanelRight, RefreshCw, X } from "lucide-react";
 import { AgentDrawer } from "./AgentDrawer";
@@ -11,7 +12,7 @@ import { useConsole } from "./useConsole";
 import { useWorkbenchEditor } from "./useWorkbenchEditor";
 import { DeleteWorkbenchDialog, WorkbenchView } from "./WorkbenchControls";
 import { blockLabel } from "./catalog/gallery";
-import { AgentLevel, OpenThread } from "./catalog/shared";
+import { AgentLevel, OpenThread, RecordFocus } from "./catalog/shared";
 import type { Action, View } from "./lib/console";
 import { WireLog } from "./WireLog";
 
@@ -53,7 +54,16 @@ function saveDrawerPrefs(prefs: DrawerPrefs) {
 }
 
 export function App() {
+  const [builder, setBuilder] = useState(() => {
+    try {
+      return localStorage.getItem("fieldwork.builder") === "on";
+    } catch {
+      return false;
+    }
+  });
   const {
+    lab,
+    focus,
     change,
     view,
     act,
@@ -72,10 +82,11 @@ export function App() {
     wake,
     setWake,
     refresh,
-  } = useConsole();
+  } = useConsole(builder);
   const [drawerPrefs, setDrawerPrefsState] = useState<DrawerPrefs>(loadDrawerPrefs);
   const [mobileDismissed, setMobileDismissed] = useState(false);
-  const drawerOpen = drawerPrefs.open && !mobileDismissed;
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const drawerOpen = drawerPrefs.open && !mobileDismissed && (!!view?.agentEnabled || historyOpen);
   const drawerOpenRef = useRef(drawerOpen);
   drawerOpenRef.current = drawerOpen;
   const drawerPrefsRef = useRef(drawerPrefs);
@@ -167,6 +178,7 @@ export function App() {
   const closeDrawer = useCallback(
     (restoreFocus = true) => {
       drawerOwnedRef.current = false;
+      setHistoryOpen(false);
       setMobileDismissed(false);
       updateDrawer((prev) => ({ ...prev, open: false, expanded: false }));
       if (!restoreFocus) return;
@@ -306,6 +318,7 @@ export function App() {
     : `agent-pane ${drawerPrefs.wide ? "wide" : "show"}`;
 
   function open(title: string | null, page = 0) {
+    setHistoryOpen(false);
     if (title !== null || drawerPrefsRef.current.expanded) dockOnPage();
     dismissOnPhone();
     wb.onNavigate(title);
@@ -333,213 +346,263 @@ export function App() {
 
   return (
     <AgentLevel value={view.level.number}>
-      <div className="shell">
-        <title>
-          {group
-            ? group.pages.length === 1
-              ? `${group.title} · ${PRODUCT.name}`
-              : `${group.pages[view.page]?.title} · ${group.title} · ${PRODUCT.name}`
-            : `Conversations · ${PRODUCT.name}`}
-        </title>
-        <header>
-          <a
-            href="#content"
-            className="skip"
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById("content")?.focus();
+      <RecordFocus value={view.agentEnabled && !view.desk ? focus : null}>
+        <Builder value={builder}>
+          <LabContext
+            value={{
+              ...lab,
+              view,
+              act: pageAction,
+              refresh,
+              ask: () => openDrawer({ focus: true }),
+              reveal: () => {
+                dockOnPage();
+                if (window.innerWidth <= 1040) closeDrawer(false);
+                requestAnimationFrame(() => document.getElementById("incident-details")?.focus());
+              },
             }}
           >
-            Skip to content
-          </a>
-          <button
-            type="button"
-            className="nav-toggle"
-            aria-label="Open navigation"
-            aria-haspopup="dialog"
-            onClick={() => navDrawer.current?.showModal()}
-          >
-            <Menu aria-hidden="true" />
-          </button>
-          <strong>
-            <Boxes aria-hidden="true" />
-            {PRODUCT.name}
-          </strong>
-          <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
-          <small
-            className={"level-chip level-" + view.level.number}
-            title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
-          >
-            <b>Level {view.level.number}</b>
-            {view.level.name}
-          </small>
-          <button
-            type="button"
-            aria-label="Refresh"
-            onClick={() => {
-              setError("");
-              void refresh();
-            }}
-          >
-            <RefreshCw aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            ref={toggleRef}
-            aria-expanded={drawerOpen}
-            aria-keyshortcuts="Control+/ Meta+/"
-            title={`Agent (${shortcutHint})`}
-            onClick={() => {
-              if (drawerOpen) closeDrawer(false);
-              else openDrawer({ focus: true });
-            }}
-          >
-            <PanelRight aria-hidden="true" />
-            Agent
-          </button>
-        </header>
-        <Navigation
-          view={view}
-          drawer={navDrawer}
-          open={(title, page) => void open(title, page)}
-          restore={(title) => void wb.restore(title)}
-          removeArchived={(name) => wb.setPendingDelete(name)}
-          importFile={() => file.current?.click()}
-          create={() => void wb.createWorkbench()}
-        />
-        <input
-          hidden
-          type="file"
-          accept=".json"
-          ref={file}
-          onChange={(e) => {
-            const source = e.target.files?.[0];
-            e.target.value = "";
-            if (source) void wb.importFile(source);
-          }}
-        />
-        <div className="content">
-          {error && (
-            <div role="alert">
-              {error}
-              <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
-                <X aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          {group ? (
-            <OpenThread
-              value={(id, title) => {
-                selectThread(id, title);
-                openDrawer({ focus: true });
-              }}
-            >
-              <WorkbenchView
+            <div className="shell" data-builder={builder}>
+              <title>
+                {group
+                  ? group.pages.length === 1
+                    ? `${group.title} · ${PRODUCT.name}`
+                    : `${group.pages[view.page]?.title} · ${group.title} · ${PRODUCT.name}`
+                  : `Conversations · ${PRODUCT.name}`}
+              </title>
+              <header>
+                <a
+                  href="#content"
+                  className="skip"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById("content")?.focus();
+                  }}
+                >
+                  Skip to content
+                </a>
+                <button
+                  type="button"
+                  className="nav-toggle"
+                  aria-label="Open navigation"
+                  aria-haspopup="dialog"
+                  onClick={() => navDrawer.current?.showModal()}
+                >
+                  <Menu aria-hidden="true" />
+                </button>
+                <strong>
+                  <Boxes aria-hidden="true" />
+                  {PRODUCT.name}
+                </strong>
+                {builder && (
+                  <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={builder}
+                  className="builder-toggle"
+                  disabled={wb.isEditing}
+                  onClick={() => {
+                    setBuilder(!builder);
+                    try {
+                      localStorage.setItem("fieldwork.builder", builder ? "off" : "on");
+                    } catch {
+                      /* Preferences are optional. */
+                    }
+                  }}
+                >
+                  Builder
+                </button>
+                {builder && (
+                  <small
+                    className={"level-chip level-" + view.level.number}
+                    title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
+                  >
+                    <b>Level {view.level.number}</b>
+                    {view.level.name}
+                  </small>
+                )}
+                <button
+                  type="button"
+                  aria-label="Refresh"
+                  onClick={() => {
+                    setError("");
+                    void refresh();
+                  }}
+                >
+                  <RefreshCw aria-hidden="true" />
+                </button>
+                {view.agentEnabled && (
+                  <button
+                    type="button"
+                    aria-label={builder ? "Agent" : "Ask"}
+                    ref={toggleRef}
+                    aria-expanded={drawerOpen}
+                    aria-keyshortcuts="Control+/ Meta+/"
+                    title={`Agent (${shortcutHint})`}
+                    onClick={() => {
+                      if (drawerOpen) closeDrawer(false);
+                      else openDrawer({ focus: true });
+                    }}
+                  >
+                    <PanelRight aria-hidden="true" />
+                    {builder ? "Agent" : "Ask"}
+                  </button>
+                )}
+              </header>
+              <Navigation
                 view={view}
-                group={group}
-                locked={locked}
-                wb={wb}
-                act={pageAction}
-                placement={placement}
-                agentRunning={thread.running}
+                drawer={navDrawer}
                 open={(title, page) => void open(title, page)}
-                onDescribe={(prompt) => {
-                  openDrawer({ focus: true });
-                  void thread.send(prompt);
+                restore={(title) => void wb.restore(title)}
+                removeArchived={(name) => wb.setPendingDelete(name)}
+                importFile={() => file.current?.click()}
+                create={() => void wb.createWorkbench()}
+              />
+              <input
+                hidden
+                type="file"
+                accept=".json"
+                ref={file}
+                onChange={(e) => {
+                  const source = e.target.files?.[0];
+                  e.target.value = "";
+                  if (source) void wb.importFile(source);
                 }}
               />
-            </OpenThread>
-          ) : (
-            <Conversations
-              hidden={isExpanded}
-              activeThreadId={selectedThread}
-              draftEntry={draftEntry}
-              busy={thread.running}
-              openConversation={(entry) => {
-                selectThread(entry.id, entry.title);
-                openDrawer({ expanded: true, focus: true });
-              }}
-              startConversation={() => {
-                startNewConversation();
-                openDrawer({ expanded: true, focus: true });
-              }}
-              renameConversation={renameThread}
-            />
-          )}
-          {drawerOpen && thread.threadId && (
-            <AgentDrawer
-              view={view}
-              thread={thread}
-              draft={{ text, setText }}
-              wake={{ enabled: wake, setEnabled: setWake }}
-              drawer={{
-                paneClass,
-                isWideOrExpanded: group ? drawerPrefs.wide : isExpanded,
-                resizeLabel: group
-                  ? drawerPrefs.wide
-                    ? "Narrow agent"
-                    : "Widen agent"
-                  : isExpanded
-                    ? "Dock agent"
-                    : "Expand agent",
-                asideRef,
-                composerRef,
-                returnFocusRef,
-                scrollMemory: scrollMemoryRef.current,
-                onResize: () => {
-                  if (group) updateDrawer((prev) => ({ ...prev, wide: !prev.wide }));
-                  else updateDrawer((prev) => ({ ...prev, expanded: !prev.expanded }));
-                },
-                onClose: () => closeDrawer(true),
-                onFocusInside: () => {
-                  drawerOwnedRef.current = true;
-                },
-              }}
-              actions={{
-                act: chatAction,
-                reveal: (index) => reveal(view, index),
-                promoteNew: wb.promoteNew,
-                duplicateAndAdd: wb.duplicateAndAdd,
-                onNewTopic: async () => {
-                  if (await startNewTopic()) requestComposerFocus();
-                },
-                onBranchOff: async (purpose) => {
-                  const branched = await branchActiveThread(purpose);
-                  if (branched) requestComposerFocus();
-                  return Boolean(branched);
-                },
-                onRename: async (title) =>
-                  thread.threadId ? renameThread(thread.threadId, title) : false,
-                onOpenBranch: (id, title) => {
-                  selectThread(id, title);
-                  requestComposerFocus();
-                },
-                onReturnToOrigin: (source) => {
-                  selectThread(isOngoing(source) ? null : source);
-                  requestComposerFocus();
-                },
-                onBackToOngoing: () => {
-                  selectThread(null);
-                  requestComposerFocus();
-                },
-                onNewConversation: () => {
-                  startNewConversation();
-                  requestComposerFocus();
-                },
-              }}
-            />
-          )}
-        </div>
-        <WireLog />
-        <DeleteWorkbenchDialog
-          title={wb.pendingDelete}
-          busy={wb.deleting}
-          onCancel={() => {
-            if (!wb.deleting) wb.setPendingDelete(null);
-          }}
-          onConfirm={wb.confirmDeleteArchived}
-        />
-      </div>
+              <div className="content">
+                {error && (
+                  <div role="alert">
+                    {error}
+                    <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>
+                      <X aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+                {group ? (
+                  <OpenThread
+                    value={(id, title) => {
+                      selectThread(id, title);
+                      openDrawer({ focus: true });
+                    }}
+                  >
+                    <WorkbenchView
+                      view={view}
+                      group={group}
+                      locked={locked}
+                      wb={wb}
+                      act={pageAction}
+                      placement={placement}
+                      agentRunning={thread.running}
+                      open={(title, page) => void open(title, page)}
+                      onDescribe={(prompt) => {
+                        openDrawer({ focus: true });
+                        void thread.send(prompt);
+                      }}
+                    />
+                  </OpenThread>
+                ) : (
+                  <Conversations
+                    hidden={isExpanded}
+                    ongoing={view.ongoingId}
+                    readOnly={!view.agentEnabled}
+                    current={
+                      thread.isOngoing
+                        ? thread.lines.find((l) => l.role === "You")?.text
+                        : undefined
+                    }
+                    activeThreadId={selectedThread}
+                    draftEntry={draftEntry}
+                    busy={thread.running}
+                    openConversation={(entry) => {
+                      setHistoryOpen(!view.agentEnabled);
+                      selectThread(isOngoing(entry.id) ? null : entry.id, entry.title);
+                      openDrawer({ expanded: true, focus: true });
+                    }}
+                    startConversation={() => {
+                      startNewConversation();
+                      openDrawer({ expanded: true, focus: true });
+                    }}
+                    renameConversation={renameThread}
+                  />
+                )}
+                {drawerOpen && thread.threadId && (
+                  <AgentDrawer
+                    view={view}
+                    thread={thread}
+                    draft={{ text, setText }}
+                    wake={{ enabled: wake, setEnabled: setWake }}
+                    drawer={{
+                      paneClass,
+                      isWideOrExpanded: group ? drawerPrefs.wide : isExpanded,
+                      resizeLabel: group
+                        ? drawerPrefs.wide
+                          ? "Narrow agent"
+                          : "Widen agent"
+                        : isExpanded
+                          ? "Dock agent"
+                          : "Expand agent",
+                      asideRef,
+                      composerRef,
+                      returnFocusRef,
+                      scrollMemory: scrollMemoryRef.current,
+                      onResize: () => {
+                        if (group) updateDrawer((prev) => ({ ...prev, wide: !prev.wide }));
+                        else updateDrawer((prev) => ({ ...prev, expanded: !prev.expanded }));
+                      },
+                      onClose: () => closeDrawer(true),
+                      onFocusInside: () => {
+                        drawerOwnedRef.current = true;
+                      },
+                    }}
+                    actions={{
+                      act: chatAction,
+                      reveal: (index) => reveal(view, index),
+                      promoteNew: wb.promoteNew,
+                      duplicateAndAdd: wb.duplicateAndAdd,
+                      onNewTopic: async () => {
+                        if (await startNewTopic()) requestComposerFocus();
+                      },
+                      onBranchOff: async (purpose) => {
+                        const branched = await branchActiveThread(purpose);
+                        if (branched) requestComposerFocus();
+                        return Boolean(branched);
+                      },
+                      onRename: async (title) =>
+                        thread.threadId ? renameThread(thread.threadId, title) : false,
+                      onOpenBranch: (id, title) => {
+                        selectThread(id, title);
+                        requestComposerFocus();
+                      },
+                      onReturnToOrigin: (source) => {
+                        selectThread(isOngoing(source) ? null : source);
+                        requestComposerFocus();
+                      },
+                      onBackToOngoing: () => {
+                        selectThread(null);
+                        requestComposerFocus();
+                      },
+                      onNewConversation: () => {
+                        startNewConversation();
+                        requestComposerFocus();
+                      },
+                    }}
+                  />
+                )}
+              </div>
+              {builder && <WireLog />}
+              <DeleteWorkbenchDialog
+                title={wb.pendingDelete}
+                busy={wb.deleting}
+                onCancel={() => {
+                  if (!wb.deleting) wb.setPendingDelete(null);
+                }}
+                onConfirm={wb.confirmDeleteArchived}
+              />
+            </div>
+          </LabContext>
+        </Builder>
+      </RecordFocus>
     </AgentLevel>
   );
 }

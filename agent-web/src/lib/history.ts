@@ -21,6 +21,7 @@ const topicSummary = z.object({
 export type TopicSummary = z.infer<typeof topicSummary>;
 
 const turnMeta = z.object({
+  automatic: z.boolean().optional(),
   index: z.number().int(),
   location: z.string(),
 });

@@ -37,14 +37,15 @@ export const formBinding = (form: Operation) => form._meta[FORM_META];
 
 async function discover() {
   const client = await getClient();
-  const forms = new Map<string, Operation>();
+  const forms = new Map<string, Operation[]>();
   let cursor: string | undefined;
   do {
     const page = await client.listTools({ cursor });
     for (const tool of page.tools) {
       if (!tool._meta || !(FORM_META in tool._meta)) continue;
       const form = operation.parse(tool);
-      forms.set(formBinding(form).dataset, form);
+      const key = formBinding(form).dataset;
+      forms.set(key, [...(forms.get(key) ?? []), form]);
     }
     cursor = page.nextCursor;
   } while (cursor);

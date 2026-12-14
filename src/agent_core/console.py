@@ -21,6 +21,8 @@ class Console:
     # The level in force. HUMAN means no model is configured.
     level: Level
     agent_label: str | None = None
+    local_lab: bool = False
+    interrupt: bool = False
 
     @property
     def log(self) -> AutomationLog:
@@ -29,10 +31,16 @@ class Console:
 
     def read(self) -> Snapshot:
         return snapshot(
-            self.store.read(), self.level, self.agent_label, self.log.read()
+            self.store.read(),
+            self.level,
+            self.agent_label,
+            self.log.read(),
+            self.local_lab,
         )
 
     def change(self, revision: int, apply: Callable[[Workspace], str]) -> Snapshot:
         """Apply one revision-checked change and answer with the new snapshot."""
         state = self.store.transact(revision, apply)
-        return snapshot(state, self.level, self.agent_label, self.log.read())
+        return snapshot(
+            state, self.level, self.agent_label, self.log.read(), self.local_lab
+        )

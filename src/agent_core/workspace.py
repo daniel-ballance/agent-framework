@@ -1,7 +1,7 @@
 """The shared state document and the single way to change it.
 
 ``Workspace`` is everything two tabs, or a person and the agent, must agree on:
-which page is open, the filter and selection, saved workbenches and recent
+saved workbenches, sample data and recent
 activity, and the automations that watch it. It is one Pydantic model stored
 as one JSON row.
 
@@ -25,6 +25,7 @@ from agent_core.automations import MAX_AUTOMATIONS, Automation
 from agent_core.definitions import MAX_BLOCKS, Block, Group, PageContext
 from agent_core.domain.automations import EXAMPLES
 from agent_core.domain.datasets import Report
+from agent_core.domain.incidents import Desk
 from agent_core.domain.pages import BUILT_INS, HOME
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import Layer, visible
@@ -33,6 +34,9 @@ Actor = Literal["person", "agent"]
 # Tools run as the person unless the agent's capability says otherwise (agent.py).
 CURRENT_ACTOR: ContextVar[Actor] = ContextVar("actor", default="person")
 MAX_ACTIVITY = 50
+# A browser document has its own navigation, shared by its two transports.
+# This identifier is a display preference, never a security boundary.
+CURRENT_TAB: ContextVar[str | None] = ContextVar("tab", default=None)
 
 
 class Activity(BaseModel):
@@ -90,6 +94,7 @@ def _examples() -> dict[str, Automation]:
 
 
 class Workspace(BaseModel):
+    desk: Desk = Field(default_factory=Desk)
     revision: int = 0
     # Changes only when the page or its layout changes. The client rebuilds the
     # surface when this moves and updates data in place when it does not.
@@ -159,6 +164,12 @@ class Workspace(BaseModel):
         if self.active is None:
             return None
         return BUILT_INS.get(self.active) or self.saved[self.active]
+
+    @property
+    def in_lab(self) -> bool:
+        return self.group is not None and any(
+            b.component == "Incidents" for b in self.group.pages[self.page].blocks
+        )
 
     @property
     def location_label(self) -> str:
@@ -376,6 +387,63 @@ class Workspace(BaseModel):
         return self.filters.get(index, block.layer)
 
 
+class Visit(BaseModel):
+    """Per-tab navigation. Revalidate it after edits to the shared layout."""
+
+    active: str | None = HOME
+    page: int = 0
+    surface_revision: int = 0
+    context: PageContext | None = None
+
+    @classmethod
+    def capture(cls, ws: Workspace) -> Self:
+        return cls(
+            active=ws.active,
+            page=ws.page,
+            surface_revision=ws.surface_revision,
+            context=ws.page_context,
+        )
+
+    def restore(self, ws: Workspace) -> None:
+        try:
+            ws.navigate(self.active, self.page)
+        except ValueError:
+            ws.navigate(HOME, 0)
+            return
+        if self.context is not None:
+            ws.revisit(self.context)
+            current = ws.page_context
+            if current is None or current.layout != self.context.layout:
+                ws.surface_revision = ws.revision
+                return
+        ws.surface_revision = self.surface_revision
+
+
+def visit_tab(db: sqlite3.Connection, ws: Workspace, tab: str) -> Visit:
+    original = Visit.capture(ws)
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS visits "
+        "(tab TEXT PRIMARY KEY, body TEXT NOT NULL, updated INTEGER)"
+    )
+    row = db.execute("SELECT body FROM visits WHERE tab=?", (tab,)).fetchone()
+    visit = Visit.model_validate_json(row[0]) if row else Visit()
+    visit.restore(ws)
+    return original
+
+
+def save_tab(
+    db: sqlite3.Connection, ws: Workspace, tab: str, original: Visit
+) -> Workspace:
+    db.execute("DELETE FROM visits WHERE updated < unixepoch('-30 days')")
+    db.execute(
+        "REPLACE INTO visits VALUES (?, ?, unixepoch())",
+        (tab, Visit.capture(ws).model_dump_json()),
+    )
+    shared = ws.model_copy(deep=True)
+    original.restore(shared)
+    return shared
+
+
 class Store:
     """One workspace in one SQLite file."""
 
@@ -404,6 +472,8 @@ class Store:
             db.execute("BEGIN IMMEDIATE" if change else "BEGIN")
             row = db.execute("SELECT body FROM workspace WHERE id=1").fetchone()
             state = Workspace.model_validate_json(row[0]) if row else Workspace()
+            tab = CURRENT_TAB.get()
+            original = visit_tab(db, state, tab) if tab is not None else None
             if change:
                 if state.revision != revision:
                     raise ValueError(
@@ -415,7 +485,12 @@ class Store:
                     seq=state.revision, actor=CURRENT_ACTOR.get(), text=event
                 )
                 state.recent = [*state.recent[-(MAX_ACTIVITY - 1) :], entry]
+                shared = (
+                    save_tab(db, state, tab, original)
+                    if tab is not None and original is not None
+                    else state
+                )
                 db.execute(
-                    "REPLACE INTO workspace VALUES(1, ?)", (state.model_dump_json(),)
+                    "REPLACE INTO workspace VALUES(1, ?)", (shared.model_dump_json(),)
                 )
             return state

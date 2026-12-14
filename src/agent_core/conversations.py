@@ -105,6 +105,7 @@ class TopicSummary(BaseModel):
 
 
 class TurnMeta(BaseModel):
+    automatic: bool = False
     index: int
     location: str
 
@@ -178,6 +179,8 @@ async def record_turn(
     result: AgentRunResult[Any],
     start_location: str,
     draft_title: str | None = None,
+    seen_revision: int | None = None,
+    automatic: bool = False,
 ) -> None:
     """Persist per-turn location, activity cursor, and a purposeful first title."""
     record = await history.read_record(result.conversation_id)
@@ -191,14 +194,20 @@ async def record_turn(
         for t in metadata.get("turns", [])
         if isinstance(t, dict) and t.get("index") != turn_index
     ]
-    turns.append({"index": turn_index, "location": start_location})
+    turns.append(
+        {"index": turn_index, "location": start_location, "automatic": automatic}
+    )
     turns.sort(key=lambda t: int(t["index"]))
     metadata["turns"] = turns
-    metadata["last_seq"] = store.read().revision
+    metadata["last_seq"] = (
+        seen_revision if seen_revision is not None else store.read().revision
+    )
     metadata["change_id"] = str(uuid4())
     title = record.title
     if title is None:
-        if draft_title is not None and draft_title.strip():
+        if automatic:
+            title = "Automatic explanation"
+        elif draft_title is not None and draft_title.strip():
             title = clean_title(draft_title)
         elif prompts:
             title = derive_title(prompts[0], start_location)
@@ -456,7 +465,13 @@ def project_messages(
             inline = [
                 t
                 for t in item.get("toolCalls", [])
-                if t["function"]["name"] == "render_inline"
+                if t["function"]["name"]
+                in {
+                    "render_inline",
+                    "find_incidents",
+                    "inspect_incident",
+                    "propose_incident",
+                }
             ]
             calls.update(t["id"] for t in inline)
             item["toolCalls"] = inline

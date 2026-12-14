@@ -12,9 +12,10 @@ STATE = workbench(
             """
             ## One question decides where state goes
 
-            **Should another tab, or the agent, see this?** If yes, it is a field
-            on the workspace and changes only through a tool. If no, it stays
-            in the browser and never crosses the wire.
+            **Who needs this information?** Records and saved views belong to
+            the shared workspace. The server remembers the page for each tab
+            so the assistant can follow you without moving another tab.
+            The practice queue sends its selection with your next question.
 
             React holds no copy of shared state beyond the latest snapshot.
             A write sends the revision from that snapshot and replaces it with

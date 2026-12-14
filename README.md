@@ -6,18 +6,28 @@ The console documents itself. Its built-in pages state each design opinion as a 
 
 How much the agent does is a dial with four positions, from no agent at all to an agent that builds its own views. Each level is a usable product and each forces a piece of engineering the next one needs. The app sets them out under **Start Here → Four Levels**.
 
-It is also meant to be cloned. Everything about what the console shows lives in `src/agent_core/domain/`. The rest is a reusable console. [AGENTS.md](AGENTS.md) maps the code and [docs/adapting.md](docs/adapting.md) walks through pointing it at another system.
+It is also meant to be cloned. The tour and practice data live in `src/agent_core/domain/`. The incident lab also demonstrates how to extend the catalog and chat with record-specific controls. [AGENTS.md](AGENTS.md) maps the code and [docs/adapting.md](docs/adapting.md) walks through pointing it at another system.
 
 ## Try it locally
 
-Use Python 3.15, uv, Node.js and pnpm. Sign in with `codex login` on the API host, or set `AGENT_CORE_MODEL=` in `.env` to run without a model. Run these from the repository root.
+Use Python 3.15, uv, Node.js and pnpm. For the local practice assistant, run these commands from the repository root. No provider login is needed.
 
 ```sh
 make sync
-make api
+make demo
 ```
 
 In a second terminal run `make web`, then open <http://localhost:8888>. Vite proxies `/mcp/` and `/ag-ui` to FastAPI on loopback port 18888. Vite updates the UI during edits and Uvicorn reloads Python changes under `src`.
+
+### Try the handover
+
+From the introduction choose **Try the incident lab**. The bank needs the payroll file by 11. Open **INC001**, ask **How urgent is this?**, then **Give this to Jo.** Check the owner before pressing **Assign**. Clear the selection, ask **Which urgent incidents have no owner?** and choose **Save this view**. The saved filter should now show just INC003. Undo the assignment in chat and both records should appear. The **How it works** tab explains each step.
+
+**Reset example** restores the four fictional records. `make reset-demo` does the same in the practice database. Both keep saved views and conversations and invalidate old proposals. To rehearse a lost reply after the database commits, start the API with `AGENT_CORE_INTERRUPT_AFTER_SAVE=true make demo`. The client checks the stored decision before offering another action.
+
+### Explore the tour
+
+Use `make api` for the full tour assistant with a configured provider. The local script supports the incident exercise, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Turn on **Builder** to see the wire log, permission level and page editor.
 
 1. **Read the thesis.** The app opens on **Start Here → The Bets**. The page shows the argument, a diagram of one action reaching the server from two callers, and the ledger of eleven bets. Each tile opens the page that argues it.
 2. **Make one tool call by hand.** Open the **The Stack** tab and click the **Web** bar. The table filters to four rows and keeps keyboard focus. Open the **Wire** strip at the bottom of the window: the click is listed as `filter_stack {"layer":"Web"}` with the revision it produced. No model was involved.
@@ -25,18 +35,18 @@ In a second terminal run `make web`, then open <http://localhost:8888>. Vite pro
 4. **Follow a bet into the code.** Open **Protocols → MCP Drives the UI**. The bet card gives the objection, the answer, the costs and the files to read. The note below it quotes the real `filter_stack` function from the repository.
 5. **Edit a row with a generated form.** Open **Interaction → Live Forms** and choose **Update demo** on a row. The dialog is built from the MCP tool's JSON Schema. Ask the agent to make the same edit and compare the activity entries.
 6. **Build a page.** Click **Duplicate to edit** on any built-in workbench, or **New workbench** in the rail. Add blocks from the gallery, reorder them, or describe what you want and let the agent build it. Every change saves through `save_group` with a revision check. **Export JSON** writes the definition; **Import** reads one back.
-7. **Keep an answer.** Ask the agent to “Show me the bet about SQLite as a preview.” The card in the chat is a live block. Use **Add to page**, **Duplicate & add** or **New workbench** to keep it.
-8. **Turn the dial.** Open **Start Here → Four Levels**. The header shows the level this console runs at. Set `AGENT_CORE_LEVEL=1` in `.env`, restart the API and ask the agent to filter the stack: it explains what to click, because the tool is not in its list. At `2` it filters but cannot build a preview.
+7. **Keep an answer.** Ask the agent to “Show me the bet about SQLite as a preview.” The card is timestamped. Refresh it to get the latest data. Use **Add to page**, **Duplicate & add** or **New workbench** to keep it.
+8. **Turn the dial.** Open **Start Here → Four Levels**. The header shows the level this console runs at. Set `AGENT_CORE_LEVEL=1` in `.env`, restart the API and ask the agent to filter the stack: it explains what to click, because the tool is not in its list. At `2` it can also filter. A read-only preview is available from level 1.
 9. **Let the clock ask.** Open **Interaction → Automations → Try It** and choose **Switch on** for *Queued scenarios*. Within a minute or two the card shows a run and **Read the report** opens the conversation it wrote. Nothing on the page changed, because an unattended run can only read. Then ask the agent to automate a check of its own: the card it creates waits for you to allow it.
 10. **See what a clone starts from.** Open **Start Here → Build on This** for the project map, the recipes and the list of what is deliberately missing.
 
 ### Behaviour worth knowing
 
-Browser Back and Forward reopen pages, workbenches and the Conversations directory without changing the active conversation. Each history entry remembers its filter and selection. A copied address shares only the destination. Opening a link changes the shared workspace, and addresses use the workbench name and page number, so a rename can break an older link.
+Browser Back and Forward reopen pages, workbenches and the Conversations directory without changing the active conversation. Each history entry remembers its stack filter and selection. A copied address shares only the destination. Addresses use the workbench name and page number, so a rename can break an older link.
 
-One SQLite workspace lives at `.agent-core/workspace.sqlite3`. All tabs share the open page, filters, selection, workbenches, the current Ongoing topic and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Visible tabs read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
+One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Visible tabs read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
 
-The Agent's default thread is **Ongoing**, which continues across navigation. **New topic** resets the model's context and keeps earlier topics readable. **Branch off** starts a named conversation that carries the context so far. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
+The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **More → Make a copy** carries the messages into another conversation. Builder also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
 
 An automation checks a table on an interval and, when rows match, runs the agent with read-only tools in a new conversation. Checks do not change the workspace revision. The built-in ones ship switched off, and an automation the agent writes stays off until a person allows it. With no model configured nothing runs.
 
@@ -44,7 +54,7 @@ A block action either stages activity for the agent's next turn or, if the block
 
 ## Choose a model
 
-Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. The default is `chatgpt:gpt-6.1-terra` with low effort. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
+Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident lab uses the local script. An explicit model applies to both. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
 
 | Value | Sign in on the API host | Integration |
 | --- | --- | --- |

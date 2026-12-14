@@ -21,6 +21,7 @@ from pydantic import (
     model_validator,
 )
 
+from agent_core.domain.incidents import Query
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import Layer
 
@@ -65,8 +66,10 @@ class Block(Definition):
         "Flow",
         "Ladder",
         "Automations",
+        "Incidents",
         "Note",
     ]
+    query: Query | None = None
     dataset: SourceName | None = None
     notify: Literal["stage", "wake"] = "stage"
     layer: Layer | None = None
@@ -74,6 +77,8 @@ class Block(Definition):
 
     @model_validator(mode="after")
     def check_dataset(self) -> Self:
+        if self.query is not None and self.component != "Incidents":
+            raise ValueError("Only Incidents accepts a queue filter")
         names = SOURCES.get(self.component)
         if names is None and self.dataset is not None:
             raise ValueError(f"{self.component} does not take a dataset")

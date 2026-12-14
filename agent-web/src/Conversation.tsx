@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { Builder } from "./LabContext";
+import { IncidentCard } from "./IncidentCard";
 import { Component, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { GitBranch } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
@@ -40,7 +43,9 @@ type Props = PreviewContext & {
   dismiss: (id: string) => void;
   lines: ChatLine[];
   running: boolean;
+  progress?: string;
   changes: Record<string, Preview>;
+  draftPrompt?: (text: string) => void;
   send: (text: string) => Promise<void>;
 };
 
@@ -48,7 +53,7 @@ type Props = PreviewContext & {
 const REACH: Record<number, string> = {
   1: "The agent sees what you do here and can explain it. It cannot change anything.",
   2: "The agent can work the controls on these pages, with the same tools you use.",
-  3: "Explore a live preview or ask the agent to build a workbench.",
+  3: "I can explain this page, show results and change demo records when you ask.",
 };
 
 function renderBranchMarkers(
@@ -127,6 +132,17 @@ function renderLines(
           </div>
         </CardBoundary>,
       );
+    } else if (line.card) {
+      nodes.push(
+        <CardBoundary key={line.id}>
+          <IncidentCard original={line.card} />
+        </CardBoundary>,
+      );
+    } else if (
+      line.role === "You" &&
+      (line.automatic || turns.some((turn) => turn.index === userIndex - 1 && turn.automatic))
+    ) {
+      nodes.push(<small key={line.id}>Automatic explanation</small>);
     } else {
       nodes.push(
         <div key={line.id} className={"bubble " + line.role}>
@@ -163,14 +179,17 @@ export function Conversation({
   openBranch,
   lines,
   running,
+  progress,
   changes,
   send,
+  draftPrompt,
   failed,
   retry,
   dismiss,
   ...context
 }: Props) {
   const { view } = context;
+  const builder = useContext(Builder);
   const threadKey = isOngoing ? "ongoing" : threadId;
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -345,29 +364,70 @@ export function Conversation({
             <span>Current topic</span>
           </div>
         )}
+        {!lines.length && !isOngoing && (
+          <small>
+            This starts a new chat. I can still see the current page and recent changes.
+          </small>
+        )}
         {!lines.length && !failed.length && (
           <>
-            {hasEarlier && revealedTopics.length > 0 ? (
+            {view.desk ? (
+              <div className="intro">
+                <h3>Try a handover</h3>
+                <p>
+                  {view.agentLabel === "Local demo"
+                    ? "This practice assistant follows a script. Try the suggestions below or ask about a sample incident."
+                    : "Select an incident and ask about its notes or next steps."}
+                </p>
+                <p>
+                  {view.level.number > 1
+                    ? "I can look things up and draft updates. You approve changes."
+                    : "I can read incidents and explain their notes."}
+                </p>
+              </div>
+            ) : hasEarlier && revealedTopics.length > 0 ? (
               <p className="topic-hint">
-                New topic started. Context was reset; earlier messages stay above for reference.
+                New topic started. I can still see the current page and recent changes.
               </p>
             ) : (
               <div className="intro">
                 <h3>{view.group ? "Ask about this view" : "How can I help?"}</h3>
                 {view.agentEnabled ? (
                   <>
-                    <p>{REACH[view.level.number] ?? REACH[3]}</p>
-                    {view.starters.map((starter) => (
-                      <button
-                        key={starter.label}
-                        type="button"
-                        disabled={running}
-                        onClick={() => void send(starter.prompt)}
-                      >
-                        {starter.label}
-                      </button>
-                    ))}
-                    {view.level.number >= 3 &&
+                    {view.agentLabel !== "Local demo" && (
+                      <p>{REACH[view.level.number] ?? REACH[3]}</p>
+                    )}
+                    {view.agentLabel === "Local demo" ? (
+                      <>
+                        <p>
+                          This local demo can show the stack and explain permission levels. Open
+                          Incident lab for the handover exercise.
+                        </p>
+                        {["Show the stack", "Show the four levels"].map((q) => (
+                          <button type="button" key={q} onClick={() => void send(q)}>
+                            {q}
+                          </button>
+                        ))}
+                      </>
+                    ) : (
+                      view.starters.map((starter) => (
+                        <button
+                          key={starter.label}
+                          type="button"
+                          disabled={running}
+                          onClick={() =>
+                            starter.prompt !== starter.label && draftPrompt
+                              ? draftPrompt(starter.prompt)
+                              : void send(starter.label)
+                          }
+                        >
+                          {starter.label}
+                        </button>
+                      ))
+                    )}
+                    {builder &&
+                      view.agentLabel !== "Local demo" &&
+                      view.level.number >= 3 &&
                       view.group &&
                       !view.locked &&
                       !view.group.pages[view.page]?.blocks.some(
@@ -376,7 +436,7 @@ export function Conversation({
                         <button
                           type="button"
                           disabled={running}
-                          onClick={() => void send("Add a summary directly to this page.")}
+                          onClick={() => void send("Add a summary to this page")}
                         >
                           Add a summary to this page
                         </button>
@@ -395,11 +455,16 @@ export function Conversation({
             key={item.id}
             item={item}
             disabled={running || !view.agentEnabled}
+            readOnly={!!view.desk}
             retry={retry}
             dismiss={dismiss}
           />
         ))}
-        {running && <small>Working…</small>}
+        {running && (
+          <small role="status">
+            {progress || (view.desk ? "Checking the incident queue…" : "Preparing a reply…")}
+          </small>
+        )}
       </div>
     </div>
   );

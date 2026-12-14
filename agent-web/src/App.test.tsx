@@ -11,7 +11,6 @@ import {
   renameConversation,
   startConversation,
 } from "./lib/history";
-
 vi.mock("./lib/console", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/console")>();
   return { ...actual, call: vi.fn() };
@@ -27,7 +26,6 @@ vi.mock("./lib/conversation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./lib/conversation")>();
   return { ...actual, runTurn: vi.fn() };
 });
-
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
@@ -83,6 +81,7 @@ beforeEach(() => {
   });
   Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true });
   localStorage.clear();
+  localStorage.setItem("fieldwork.builder", "on");
   sessionStorage.clear();
   history.replaceState(null, "", "/");
   vi.mocked(listConversations).mockResolvedValue([
@@ -161,7 +160,6 @@ beforeEach(() => {
     };
   });
 });
-
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();

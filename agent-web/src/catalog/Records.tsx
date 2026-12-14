@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { z } from "zod";
 import { formBinding, operations, type Operation } from "../lib/operations";
 import type { Action, Block } from "../lib/console";
-import { Actions, blockProps } from "./shared";
+import { Actions, blockProps, RecordFocus } from "./shared";
 
 /**
  * Records: a named table. When the table is live (it carries a revision) and a
@@ -143,8 +143,9 @@ function OperationForm({
 
 export function Report({ data, act, notify }: Actions & { data: unknown }) {
   const { title, columns, rows, dataset, revision } = reportSchema.parse(data);
+  const focus = useContext(RecordFocus);
   const caption = useId();
-  const [operation, setOperation] = useState<Operation>();
+  const [available, setAvailable] = useState<Operation[]>([]);
   const [edit, setEdit] = useState<Edit>();
   const [receipt, setReceipt] = useState("");
   const [failed, setFailed] = useState(false);
@@ -154,7 +155,7 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
     let disposed = false;
     void operations().then(
       (forms) => {
-        if (!disposed) setOperation(forms.get(dataset));
+        if (!disposed) setAvailable(forms.get(dataset) ?? []);
       },
       () => {
         if (!disposed) setFailed(true);
@@ -164,7 +165,27 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
       disposed = true;
     };
   }, [dataset, live]);
+  const operation = available[0];
   const binding = operation && formBinding(operation);
+  useEffect(() => setReceipt(""), [revision]);
+  function actionButton(op: Operation, values: Record<string, string>) {
+    const spec = formBinding(op);
+    const target = values[spec.columns[spec.key]!];
+    if (!target || revision == null) return null;
+    return (
+      <button
+        key={op.name}
+        type="button"
+        aria-label={op.title + " · " + target}
+        onClick={() => {
+          setReceipt("");
+          setEdit({ operation: op, revision, values });
+        }}
+      >
+        <Pencil /> {op.title}
+      </button>
+    );
+  }
   return (
     <>
       <section className="card grid report">
@@ -195,7 +216,23 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
                 const target = binding && values[binding.columns[binding.key]!];
                 return (
                   <tr key={target ?? JSON.stringify(row)}>
-                    <th scope="row">{row[0]}</th>
+                    <th scope="row">
+                      {live && dataset && row[0] && focus ? (
+                        <button
+                          type="button"
+                          className="row-focus"
+                          aria-pressed={
+                            focus.record?.dataset === dataset && focus.record.key === row[0]
+                          }
+                          title="Select for the assistant"
+                          onClick={() => focus.select({ dataset, key: row[0]! })}
+                        >
+                          {row[0]}
+                        </button>
+                      ) : (
+                        row[0]
+                      )}
+                    </th>
                     {row.slice(1).map((cell, i) => (
                       <td key={i} data-label={columns[i + 1]}>
                         {cell}
@@ -203,15 +240,13 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
                     ))}
                     {operation && target && live && (
                       <td className="operation-column" data-label="Action">
-                        <button
-                          aria-label={operation.title + " · " + target}
-                          onClick={() => {
-                            setReceipt("");
-                            setEdit({ operation, revision, values });
-                          }}
-                        >
-                          <Pencil /> {operation.title}
-                        </button>
+                        {actionButton(operation, values)}
+                        {available.length > 1 && (
+                          <details>
+                            <summary>More actions</summary>
+                            {available.slice(1).map((op) => actionButton(op, values))}
+                          </details>
+                        )}
                       </td>
                     )}
                   </tr>

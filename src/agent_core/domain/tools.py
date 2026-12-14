@@ -13,6 +13,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from agent_core.console import Console
+from agent_core.domain.incident_tools import register_incidents
 from agent_core.domain.stack import Layer, visible
 from agent_core.forms import FORM_META, binding, edit_row
 from agent_core.levels import OPERATE
@@ -30,8 +31,9 @@ agent involvement; use it when asked how much the agent should or can do.
 Blocks: Summary, Layers and StackTable show the technology stack and accept layer
 (Protocols, Python, Web or All). Records, Bets, Flow and Ladder need a dataset from
 read_console.sources. Note holds text. Automations lists every automation and
-takes no dataset.
-Change demo records with update_demo_status, update_eval_scenario or
+takes no dataset."""
+
+EDITS = """Change demo records with update_demo_status, update_eval_scenario or
 update_sync_demo only when asked. Read the current values first, with render_inline
 on the Records dataset if needed, and keep fields the user did not mention."""
 
@@ -50,6 +52,7 @@ SYNC = binding(
 
 def register(server: FastMCP, console: Console) -> None:
     register_stack(server, console)
+    register_incidents(server, console)
     register_forms(server, console)
 
 

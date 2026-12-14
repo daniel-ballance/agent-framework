@@ -30,7 +30,7 @@ test("a click and an agent action are logged as the same kind of call; polls are
   );
   expect(rows.map((row) => row.textContent?.replace(/^[\d:.\s]*([AP]M)?/i, ""))).toEqual([
     "youopen_page{}refused: Stale",
-    'agentfilter_stack{"layer":"Python"}in process',
+    'agentfilter_stack{"layer":"Python"}local call',
     'youfilter_stack{"layer":"Web"}revision 5 · 12 ms',
   ]);
 });

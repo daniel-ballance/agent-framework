@@ -9,6 +9,7 @@ const describe = (error: unknown) =>
 export function useWorkspace() {
   const [view, setView] = useState<View>();
   const [error, setError] = useState("");
+  const [recovered, setRecovered] = useState("");
   const [offline, setOffline] = useState(false);
   const latest = useRef<View | undefined>(undefined);
   const restoring = useRef(true);
@@ -28,7 +29,9 @@ export function useWorkspace() {
       prev.revision === next.revision &&
       prev.automationsVersion === next.automationsVersion &&
       prev.agentEnabled === next.agentEnabled &&
-      prev.agentLabel === next.agentLabel
+      prev.agentLabel === next.agentLabel &&
+      prev.level.number === next.level.number &&
+      JSON.stringify(prev.surface) === JSON.stringify(next.surface)
     )
       return;
     latest.current = next;
@@ -114,6 +117,7 @@ export function useWorkspace() {
     const current = latest.current ?? view;
     if (!current || restoring.current || writing.current) return;
     if (!onError) setError("");
+    setRecovered("");
     try {
       writing.current = call(name, { revision: current.revision, ...args });
       const next = await writing.current;
@@ -128,6 +132,24 @@ export function useWorkspace() {
       return next;
     } catch (e) {
       writing.current = undefined;
+      // The tool can commit before we lose its reply. Reconcile by operation ID.
+      if (name === "decide_incident" || name === "undo_incident") {
+        const id =
+          name === "undo_incident"
+            ? args.operation
+            : (args.proposal as { operation?: unknown })?.operation;
+        await refresh();
+        const result = typeof id === "string" ? latest.current?.desk?.receipts[id] : undefined;
+        if (
+          result &&
+          result.result ===
+            (name === "undo_incident" ? "undone" : args.confirm ? "applied" : "cancelled")
+        ) {
+          setRecovered(result.proposal.operation);
+          return latest.current;
+        }
+        return;
+      }
       const message = describe(e);
       if (onError) onError(message);
       else setError(message);
@@ -136,6 +158,7 @@ export function useWorkspace() {
   }
   return {
     view,
+    recovered,
     change,
     accept,
     refresh,

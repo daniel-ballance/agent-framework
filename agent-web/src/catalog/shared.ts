@@ -1,3 +1,4 @@
+import type { RecordRef } from "../lib/conversation";
 import { createContext } from "react";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
@@ -27,3 +28,9 @@ export const blockProps = z.object({
   text: z.string(),
   scope: z.number().int().optional(),
 });
+
+/** Only live tables offer a selection for the next turn. */
+export const RecordFocus = createContext<{
+  record?: RecordRef;
+  select: (record?: RecordRef) => void;
+} | null>(null);

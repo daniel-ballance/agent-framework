@@ -7,6 +7,34 @@ subject with yours and keeps the console.
 Read [AGENTS.md](../AGENTS.md) for the file map and the contracts. Each recipe below names
 the files to change and the test that proves the change.
 
+## Start with one real task
+
+Run `make demo` and `make web` in separate terminals. Open **Try the incident lab**.
+The exercise uses real tool calls and fictional data. Its local assistant is a
+deterministic Pydantic AI model. The tour stays on the home page.
+
+| What to change | Where the example does it |
+| --- | --- |
+| Give each record a stable key and version | `domain/incidents.py` owns the four incidents, notes and typed filters. A saved `Block.query` holds the filter and sort order. |
+| Show multiple actions on a table | `lib/operations.ts` groups every bound form by dataset. `catalog/Records.tsx` shows the first and puts the others under **More actions**. |
+| Bind “this” to a row | `RecordRef.describe` checks the dataset and key against the current page. The lab sends an incident ID and filters, then resolves them in `TurnContext`. |
+| Restrict the assistant | `levels.agent_view` applies the level and task. `api.turn_scope` selects the lab from the server's page. `agent.guidance` assembles the matching instructions. |
+| Add evidence and decisions | `domain/incident_tools.py` returns typed cards. Match calls and results in `conversations.project_messages` and `lib/conversation.ts`. Render them in `IncidentCard.tsx`. |
+| Recover after a lost reply | `Desk.decide` commits the record and operation ID together. `useWorkspace.ts` reads back that ID. The lab can undo an unchanged assignment or status. |
+| Change the local exercise | `domain/demo.py` decides when to ask, look up or propose. `tests/test_incidents.py` verifies both the calls and the persisted outcome. |
+
+Use the smallest pattern that fits. A new report and bound tools give you a table
+with actions and a selectable row. For a richer experience, follow
+`catalog/Incidents.tsx`, `lib/incidents.ts` and `LabContext.ts` for the details
+panel, typed cards and context above the composer. Change the lesson in
+`domain/pages/start.py` along with the exercise. Run `make reset-demo` between trials.
+
+The sample stores one shared workspace. A tab ID selects navigation only. On a real
+system check identity, record access and approval inside the operation. Use the
+source's record version when saving and an idempotency key at the external system.
+A local receipt alone cannot make a remote write atomic. Polls compare the surface
+even if the workspace revision is unchanged.
+
 ## What you keep and what you replace
 
 | Keep | Replace | Extend |
@@ -55,8 +83,8 @@ your tools record. Move to level 2 when the person can see and reverse everythin
 agent can do. Level 3 needs no new work for your subject beyond registering its data.
 
 The level is enforced by what the agent can reach: `levels.agent_view` hands it the same
-MCP server with the tools above its level hidden. It is one setting for the whole
-deployment. Per-person levels and approval before a consequential call belong with the
+MCP server filtered by its level and task. It is one setting for the whole
+deployment. The lab demonstrates approval before saving an incident. Per-person levels belong with the
 authorization work listed at the end of this guide.
 
 ## Start here
@@ -268,7 +296,7 @@ schedule can look.
 
 `FastMCP.mount(other_server, namespace="crm")` adds another server's tools to this one,
 and `fastmcp.server.create_proxy(url)` wraps a remote server so it can be mounted.
-Mounted tools are available to the agent immediately.
+Mounted tools need an allowed level tag before an agent can see them. Leave a tool untagged until you have reviewed its scope.
 
 They are not page actions as they stand. A page action must take `revision` and return a
 `Snapshot`, and a mounted tool does neither, so it would not record activity or refresh

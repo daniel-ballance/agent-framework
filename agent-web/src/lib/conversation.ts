@@ -1,11 +1,13 @@
+import { cardSchema, type Selection, type Card } from "./incidents";
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
 import { recordCall } from "./wire";
 
+export type RecordRef = { dataset: string; key: string };
 export type ChatLine =
-  | { id: string; role: "You" | "Agent"; text: string }
-  | { id: string; role: "Preview"; preview: Preview };
+  | { id: string; role: "You" | "Agent"; text: string; automatic?: boolean; card?: Card }
+  | { id: string; role: "Preview"; text?: never; preview: Preview };
 
 type WireMessage = {
   id: string;
@@ -20,10 +22,30 @@ export function transcript(
 ): ChatLine[] {
   const lines: ChatLine[] = [];
   const previews = new Set<string>();
+  const cards = new Set<string>();
   for (const message of messages) {
     if (message.role === "assistant") {
       for (const tool of message.toolCalls ?? []) {
+        if (["find_incidents", "inspect_incident", "propose_incident"].includes(tool.function.name))
+          cards.add(tool.id);
         if (tool.function.name === "render_inline") previews.add(tool.id);
+      }
+    }
+    if (
+      message.role === "tool" &&
+      message.toolCallId &&
+      cards.delete(message.toolCallId) &&
+      typeof message.content === "string"
+    ) {
+      try {
+        const card = cardSchema.parse(JSON.parse(message.content));
+        lines.push({ id: message.toolCallId, role: "Agent", text: "", card });
+      } catch {
+        lines.push({
+          id: message.toolCallId,
+          role: "Agent",
+          text: "I couldn’t prepare that result. Check the incident details.",
+        });
       }
     }
     if (
@@ -65,33 +87,52 @@ export async function runTurn(
   handlers: {
     accept: (view: View) => void;
     setLines: (lines: ChatLine[]) => void;
+    setProgress?: (text: string) => void;
   },
   changes: Record<string, Preview> = {},
   title?: string,
+  context?: { record?: RecordRef; incident?: Selection; explain?: boolean; builder?: boolean },
 ) {
   const previews = Object.entries(changes)
     .slice(-12)
     .map(([callId, { block, selected }]) => ({ callId, block, selected }));
   const parsed = new Map<string, Preview>();
   agent.setState({
+    ...context,
     revision,
     ...(previews.length ? { previews } : {}),
     ...(title ? { title } : {}),
   });
   agent.addMessage({ id: v4(), role: "user", content: text });
-  handlers.setLines(transcript(agent.messages, parsed));
+  function show(messages: readonly WireMessage[]) {
+    const lines = transcript(messages, parsed);
+    if (context?.explain) for (const line of lines) if (line.role === "You") line.automatic = true;
+    handlers.setLines(lines);
+  }
+  show(agent.messages);
   let finished = false;
   let failure: string | undefined;
   await agent.runAgent(
     {},
     {
       onMessagesChanged({ messages }) {
-        handlers.setLines(transcript(messages, parsed));
+        show(messages);
       },
       onStateSnapshotEvent({ event }) {
         handlers.accept(viewSchema.parse(event.snapshot));
       },
       // The agent's tool calls go in the same log as the browser's (wire.ts).
+      onToolCallStartEvent({ event }) {
+        const messages: Record<string, string> = {
+          find_incidents: "Looking for matching incidents…",
+          inspect_incident: "Reading the work notes…",
+          propose_incident: "Preparing a change for review…",
+          read_console: "Checking the current page…",
+          render_inline: "Preparing a preview…",
+          save_automation: "Preparing a check for review…",
+        };
+        handlers.setProgress?.(messages[event.toolCallName] ?? "Checking the result…");
+      },
       onToolCallEndEvent({ toolCallName, toolCallArgs }) {
         recordCall({ caller: "agent", tool: toolCallName, args: toolCallArgs });
       },

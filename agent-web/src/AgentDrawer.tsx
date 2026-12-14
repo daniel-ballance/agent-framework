@@ -1,3 +1,7 @@
+import { RecordFocus } from "./catalog/shared";
+import { useContext } from "react";
+import { Builder } from "./LabContext";
+import { ChatContext, ChatTools } from "./ChatTools";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import {
   ArrowLeft,
@@ -61,6 +65,8 @@ type AgentDrawerProps = {
 };
 
 export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: AgentDrawerProps) {
+  const builder = useContext(Builder);
+  const focus = useContext(RecordFocus);
   const composerId = useId();
   const contextId = useId();
   const branchId = useId();
@@ -133,7 +139,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
       <div className="thread-header">
         <h2 className="agent-heading">
           <Bot aria-hidden="true" />
-          <span className="thread-kind">Agent</span>
+          <span className="thread-kind">{builder ? "Agent" : "Assistant"}</span>
           {view.agentLabel && <small>{view.agentLabel}</small>}
           <button type="button" aria-label={drawer.resizeLabel} onClick={drawer.onResize}>
             {drawer.isWideOrExpanded ? <Minimize2 /> : <Maximize2 />}
@@ -142,128 +148,140 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
             <X />
           </button>
         </h2>
-        <div className="thread-controls">
-          {thread.isOngoing ? (
-            <>
-              <small className="thread-mode">Ongoing</small>
-              <button
-                type="button"
-                disabled={busy || !thread.lines.length}
-                onClick={actions.onNewTopic}
-              >
-                <RotateCcw aria-hidden="true" />
-                New topic
-              </button>
-              <button
-                ref={branchTriggerRef}
-                type="button"
-                aria-expanded={branching}
-                disabled={busy || !thread.lines.length}
-                onClick={() => {
-                  if (branching) setBranching(false);
-                  else openBranchForm();
-                }}
-              >
-                <GitBranch aria-hidden="true" />
-                Branch off
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="back-ongoing"
-                disabled={thread.running}
-                onClick={actions.onBackToOngoing}
-              >
-                <ArrowLeft aria-hidden="true" />
-                <span>Ongoing</span>
-              </button>
-              {renaming ? (
-                <form
-                  className="inline-title-form"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (renameBusy || !renameValue.trim()) return;
-                    setRenameBusy(true);
-                    const ok = await actions.onRename(renameValue.trim());
-                    setRenameBusy(false);
-                    if (ok) {
-                      setRenaming(false);
-                      renameTriggerRef.current?.focus();
-                    }
+        {!view.agentEnabled ? (
+          <p className="history-only">Chat history · Assistant off</p>
+        ) : !builder ? (
+          <ChatTools
+            thread={thread}
+            busy={busy}
+            start={actions.onNewConversation}
+            open={(id, title) => (id ? actions.onOpenBranch(id, title) : actions.onBackToOngoing())}
+            copy={openBranchForm}
+          />
+        ) : (
+          <div className="thread-controls">
+            {thread.isOngoing ? (
+              <>
+                <small className="thread-mode">Ongoing</small>
+                <button
+                  type="button"
+                  disabled={busy || !thread.lines.length}
+                  onClick={actions.onNewTopic}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  New topic
+                </button>
+                <button
+                  ref={branchTriggerRef}
+                  type="button"
+                  aria-expanded={branching}
+                  disabled={busy || !thread.lines.length}
+                  onClick={() => {
+                    if (branching) setBranching(false);
+                    else openBranchForm();
                   }}
                 >
-                  <label htmlFor={renameId} className="sr-only">
-                    Conversation title
-                  </label>
-                  <input
-                    id={renameId}
-                    ref={renameInputRef}
-                    type="text"
-                    name="title"
-                    required
-                    maxLength={100}
-                    enterKeyHint="done"
-                    placeholder="Conversation purpose…"
-                    disabled={renameBusy}
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        e.stopPropagation();
+                  <GitBranch aria-hidden="true" />
+                  Branch off
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="back-ongoing"
+                  disabled={thread.running}
+                  onClick={actions.onBackToOngoing}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  <span>Ongoing</span>
+                </button>
+                {renaming ? (
+                  <form
+                    className="inline-title-form"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (renameBusy || !renameValue.trim()) return;
+                      setRenameBusy(true);
+                      const ok = await actions.onRename(renameValue.trim());
+                      setRenameBusy(false);
+                      if (ok) {
                         setRenaming(false);
-                        requestAnimationFrame(() => renameTriggerRef.current?.focus());
+                        renameTriggerRef.current?.focus();
                       }
                     }}
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Save title"
-                    disabled={renameBusy || !renameValue.trim()}
                   >
-                    <Check aria-hidden="true" />
-                  </button>
+                    <label htmlFor={renameId} className="sr-only">
+                      Conversation title
+                    </label>
+                    <input
+                      id={renameId}
+                      ref={renameInputRef}
+                      type="text"
+                      name="title"
+                      required
+                      maxLength={100}
+                      enterKeyHint="done"
+                      placeholder="Conversation purpose…"
+                      disabled={renameBusy}
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setRenaming(false);
+                          requestAnimationFrame(() => renameTriggerRef.current?.focus());
+                        }
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Save title"
+                      disabled={renameBusy || !renameValue.trim()}
+                    >
+                      <Check aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Cancel rename"
+                      disabled={renameBusy}
+                      onClick={() => {
+                        setRenaming(false);
+                        requestAnimationFrame(() => renameTriggerRef.current?.focus());
+                      }}
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                  </form>
+                ) : (
                   <button
+                    ref={renameTriggerRef}
                     type="button"
-                    aria-label="Cancel rename"
-                    disabled={renameBusy}
-                    onClick={() => {
-                      setRenaming(false);
-                      requestAnimationFrame(() => renameTriggerRef.current?.focus());
-                    }}
+                    className="thread-title-btn"
+                    disabled={thread.running}
+                    title={`Rename “${headingTitle}”`}
+                    aria-label={`Rename ${headingTitle}`}
+                    onClick={startRename}
                   >
-                    <X aria-hidden="true" />
+                    <span className="thread-title">{headingTitle}</span>
+                    <Pencil aria-hidden="true" />
                   </button>
-                </form>
-              ) : (
+                )}
                 <button
-                  ref={renameTriggerRef}
                   type="button"
-                  className="thread-title-btn"
-                  disabled={thread.running}
-                  title={`Rename “${headingTitle}”`}
-                  aria-label={`Rename ${headingTitle}`}
-                  onClick={startRename}
+                  aria-label="New conversation"
+                  disabled={busy}
+                  onClick={actions.onNewConversation}
                 >
-                  <span className="thread-title">{headingTitle}</span>
-                  <Pencil aria-hidden="true" />
+                  <Plus aria-hidden="true" />
+                  <span>New</span>
                 </button>
-              )}
-              <button
-                type="button"
-                aria-label="New conversation"
-                disabled={busy}
-                onClick={actions.onNewConversation}
-              >
-                <Plus aria-hidden="true" />
-                <span>New</span>
-              </button>
-            </>
-          )}
-        </div>
-        {branching && thread.isOngoing && (
+              </>
+            )}
+          </div>
+        )}
+        {branching && (
           <form
             className="branch-form"
             onSubmit={async (e) => {
@@ -302,7 +320,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
               className="primary"
               disabled={branchBusy || !branchPurpose.trim()}
             >
-              Branch
+              {builder ? "Branch" : "Make copy"}
             </button>
             <button
               type="button"
@@ -334,6 +352,41 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           </div>
         )}
       </div>
+      {!view.desk &&
+        view.pendingChecks?.map(({ summary, automation }) => (
+          <details className="check-review" key={automation.title}>
+            <summary>Review check · {automation.title}</summary>
+            <p>{summary}</p>
+            <p>{automation.prompt}</p>
+            <p>Reports appear in History. Turn it off anytime in Automations.</p>
+            <div className="lab-actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void actions.act("save_automation", {
+                    automation: { ...automation, enabled: true },
+                    replace: automation.title,
+                  })
+                }
+              >
+                Turn on
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void actions.act("save_automation", {
+                    automation: { ...automation, enabled: false },
+                    replace: automation.title,
+                  })
+                }
+              >
+                Keep off
+              </button>
+            </div>
+          </details>
+        ))}
       {thread.loading ? (
         <div role="status" className="messages">
           Loading conversation…
@@ -359,7 +412,12 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           view={view}
           lines={thread.lines}
           running={thread.running}
+          progress={thread.progress}
           send={thread.send}
+          draftPrompt={(value) => {
+            draft.setText(value);
+            drawer.composerRef.current?.focus();
+          }}
           changes={thread.changes}
           updatePreview={thread.updatePreview}
           failed={thread.failed}
@@ -367,77 +425,109 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           dismiss={thread.dismiss}
         />
       )}
-      <details className="activity">
-        <summary>Recent activity {wake.enabled && " · Wake enabled"}</summary>
-        {view.recent.length ? (
-          view.recent.slice(-5).map((entry, i) => (
-            <p key={entry.seq || i} className="activity-item">
-              <span className={"actor " + entry.actor}>
-                {entry.actor === "agent" ? "Agent" : "You"}
-              </span>{" "}
-              <span className="activity-text">{entry.text}</span>{" "}
-              <time dateTime={entry.at}>{activityTime.format(new Date(entry.at))}</time>
-            </p>
-          ))
-        ) : (
-          <p>No activity yet</p>
-        )}
-        <label htmlFor="allow-wake">
-          <input
-            id="allow-wake"
-            type="checkbox"
-            checked={wake.enabled}
-            disabled={!view.agentEnabled}
-            onChange={(e) => wake.setEnabled(e.target.checked)}
-          />
-          Allow components to wake agent
-        </label>
-      </details>
-      <div id={contextId} className="context-chip" title="What the agent will see next turn">
-        <Eye aria-hidden="true" />
-        <span>{contextText}</span>
-      </div>
-      <form
-        className="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (busy || !draft.text.trim()) return;
-          void thread.send(draft.text, { onStart: () => draft.setText("") });
-        }}
-      >
-        <label htmlFor={composerId} className="sr-only">
-          Message
-        </label>
-        <div className="composer-field" data-replicated-value={draft.text}>
-          <textarea
-            id={composerId}
-            ref={drawer.composerRef}
-            rows={1}
-            disabled={!view.agentEnabled}
-            name="message"
-            enterKeyHint="send"
-            aria-describedby={contextId}
-            placeholder={view.agentEnabled ? "Ask the agent…" : "Model not configured"}
-            value={draft.text}
-            onChange={(e) => draft.setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                e.currentTarget.form?.requestSubmit();
-              }
+      {view.agentEnabled && !view.desk && (
+        <details className="activity">
+          <summary>Recent activity {wake.enabled && " · Automatic explanations on"}</summary>
+          {view.recent.length ? (
+            view.recent.slice(-5).map((entry, i) => (
+              <p key={entry.seq || i} className="activity-item">
+                <span className={"actor " + entry.actor}>
+                  {entry.actor === "agent" ? "Agent" : "You"}
+                </span>{" "}
+                <span className="activity-text">{entry.text}</span>{" "}
+                <time dateTime={entry.at}>{activityTime.format(new Date(entry.at))}</time>
+              </p>
+            ))
+          ) : (
+            <p>No activity yet</p>
+          )}
+          <label htmlFor="allow-wake">
+            <input
+              id="allow-wake"
+              type="checkbox"
+              checked={wake.enabled}
+              disabled={!view.agentEnabled}
+              onChange={(e) => wake.setEnabled(e.target.checked)}
+            />
+            Explain my changes automatically (read only)
+          </label>
+        </details>
+      )}
+      {view.agentEnabled && (
+        <>
+          {view.desk ? (
+            <div id={contextId}>
+              <ChatContext view={view} send={thread.send} busy={busy} />
+            </div>
+          ) : (
+            <div id={contextId} className="context-chip" title="What the agent will see next turn">
+              <Eye aria-hidden="true" />
+              {focus?.record ? (
+                <>
+                  <span>
+                    Asking about {focus.record.dataset} · {focus.record.key}
+                  </span>
+                  <button type="button" onClick={() => focus.select()}>
+                    Clear
+                  </button>
+                </>
+              ) : (
+                <span>{contextText}</span>
+              )}
+            </div>
+          )}
+          {!view.desk && (
+            <small className="chat-permissions">
+              {view.level.number === 1
+                ? "Read only · I can explain and show results."
+                : view.agentLabel === "Local demo"
+                  ? "Scripted practice · I can show and filter the stack."
+                  : "I can change this page and its demo records when asked."}
+            </small>
+          )}
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (busy || !draft.text.trim()) return;
+              void thread.send(draft.text, { onStart: () => draft.setText("") });
             }}
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={!view.agentEnabled || !draft.text.trim() || busy}
-          className="primary"
-          aria-label="Send"
-        >
-          <ArrowUp />
-        </button>
-      </form>
+          >
+            <label htmlFor={composerId} className="sr-only">
+              Message
+            </label>
+            <div className="composer-field" data-replicated-value={draft.text}>
+              <textarea
+                id={composerId}
+                ref={drawer.composerRef}
+                rows={1}
+                disabled={!view.agentEnabled}
+                name="message"
+                enterKeyHint="send"
+                aria-describedby={contextId}
+                placeholder={view.agentEnabled ? "Ask a question…" : "Model not configured"}
+                value={draft.text}
+                onChange={(e) => draft.setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!view.agentEnabled || !draft.text.trim() || busy}
+              className="primary"
+              aria-label="Send"
+            >
+              <ArrowUp />
+            </button>
+          </form>
+        </>
+      )}
     </aside>
   );
 }

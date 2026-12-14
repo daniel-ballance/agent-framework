@@ -30,6 +30,26 @@ vi.mock("../lib/console", () => ({
             },
           },
         },
+        {
+          name: "set_channel_mode",
+          title: "Set channel mode",
+          description: "Choose the polling mode",
+          _meta: {
+            "agent-core/form": {
+              dataset: "Sync & Polling Sandbox",
+              key: "channel",
+              columns: { channel: "Channel", mode: "Mode" },
+            },
+          },
+          inputSchema: {
+            required: ["revision", "channel", "mode"],
+            properties: {
+              revision: { type: "integer" },
+              channel: { type: "string" },
+              mode: { type: "string", enum: ["Auto", "Manual"] },
+            },
+          },
+        },
       ],
     }),
   }),
@@ -58,6 +78,7 @@ test("MCP metadata supplies labels, limits, choices and the original row revisio
   const act = vi.fn(async () => true);
   const { rerender } = render(<Report data={data} act={act} notify="wake" />);
   fireEvent.click(await screen.findByRole("button", { name: "Tune sandbox · Active thread" }));
+  expect(screen.getByText("Set channel mode")).toBeTruthy();
   const input = screen.getByLabelText(/Interval \(sec\)/);
   expect(input.getAttribute("min")).toBe("1");
   expect(input.getAttribute("max")).toBe("60");

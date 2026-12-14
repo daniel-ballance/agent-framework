@@ -28,7 +28,7 @@ function Call({ entry }: { entry: WireEntry }) {
           ? "refused: " + entry.error
           : [
               entry.revision === undefined ? null : "revision " + entry.revision,
-              entry.ms === undefined ? "in process" : entry.ms + " ms",
+              entry.ms === undefined ? "local call" : entry.ms + " ms",
             ]
               .filter(Boolean)
               .join(" · ")}

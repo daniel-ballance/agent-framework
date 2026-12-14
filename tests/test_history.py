@@ -497,3 +497,75 @@ def test_each_turn_gets_its_own_request_budget(tmp_path: Path) -> None:
                 headers={"accept": "text/event-stream"},
             )
             assert '"RUN_FINISHED"' in result.text, f"turn {turn}: {result.text}"
+
+
+def test_automatic_explanation_and_an_edit_during_the_reply(tmp_path: Path) -> None:
+    path = tmp_path / "activity.db"
+    store = Store(path)
+    store.transact(0, lambda ws: ws.navigate("Live Forms", 0))
+    offered: set[str] = set()
+
+    async def explain(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        del messages
+        offered.update(t.name for t in info.function_tools)
+        assert "automatic explanation" in str(info.instructions)
+        # A person changes pages after the model has received its context.
+        store.transact(1, lambda ws: ws.navigate("The Bets", 1))
+        yield "The form changed."
+
+    with TestClient(
+        create_app(Settings(database=path), FunctionModel(stream_function=explain))
+    ) as client:
+        result = client.post(
+            "/ag-ui",
+            json={
+                "threadId": "ongoing",
+                "runId": "explain",
+                "state": {"explain": True},
+                "messages": [
+                    {"id": "auto", "role": "user", "content": "Explain my action"}
+                ],
+                "tools": [],
+                "context": [],
+                "forwardedProps": {},
+                "protocolVersion": "1.0.0",
+            },
+            headers={"accept": "text/event-stream"},
+        )
+    assert "RUN_FINISHED" in result.text
+    saved = History.model_validate(
+        asyncio.run(tool(path, "read_conversation", thread_id="ongoing"))
+    )
+    assert saved.turns[-1].automatic
+    assert "render_inline" in offered and "update_demo_status" not in offered
+    assert "save_group" not in offered and "open_page" not in offered
+    next_turn = send_simple_turn(path, "ongoing", "What changed?", "after")
+    assert "Opened The Bets" in next_turn
+    for i in range(2, 54):
+        store.transact(i, lambda ws: ws.navigate("Live Forms", 0))
+    later = send_simple_turn(path, "ongoing", "What changed?", "later")
+    assert "activity is incomplete" in later
+
+
+def test_the_server_resolves_a_table_selection_on_the_current_page(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "selection.db"
+    store = Store(path)
+    store.transact(0, lambda ws: ws.navigate("Live Forms", 0))
+    state = {
+        "record": {"dataset": "MCP Form Demos", "key": "Layer filter"},
+        "builder": False,
+    }
+    instructions = send_simple_turn(
+        path, "ongoing", "What is this?", "row", state=state
+    )
+    assert "Selected row" in instructions and "A2UI + FastMCP" in instructions
+    assert "delete_group" not in instructions
+    store.transact(1, lambda ws: ws.navigate("The Bets", 0))
+    instructions = send_simple_turn(
+        path, "ongoing", "What is this?", "gone", state=state
+    )
+    assert "unavailable or ambiguous" in instructions

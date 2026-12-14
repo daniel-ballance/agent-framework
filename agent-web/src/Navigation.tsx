@@ -1,4 +1,13 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { Builder } from "./LabContext";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import {
   ArchiveRestore,
   Cable,
@@ -83,6 +92,7 @@ function Rail({
   const timer = useRef<number | undefined>(undefined);
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<{ title: string; preview: boolean } | null>(null);
+  const builder = useContext(Builder);
   const categories = [
     ...view.sections.map(({ title, icon, groups }) => ({
       title,
@@ -90,7 +100,12 @@ function Rail({
       groups: Object.fromEntries(groups.map((name) => [name, view.builtIns[name] ?? []])),
       builtIn: true,
     })),
-    { title: "Workbenches", icon: LayoutDashboard, groups: view.destinations, builtIn: false },
+    {
+      title: builder ? "Workbenches" : "Saved views",
+      icon: LayoutDashboard,
+      groups: view.destinations,
+      builtIn: false,
+    },
   ];
 
   function collapse() {
@@ -173,13 +188,13 @@ function Rail({
         <PageLink
           group={null}
           className="nav-entry"
-          aria-label="Conversations"
+          aria-label={builder ? "Conversations" : "Chat history"}
           aria-current={!view.group ? "page" : undefined}
           onPointerEnter={(e) => preview(e.pointerType, null)}
           navigate={() => choose(() => open(null))}
         >
           <MessagesSquare />
-          <span>Conversations</span>
+          <span>{builder ? "Conversations" : "Chat history"}</span>
         </PageLink>
         <div className="nav-separator" />
         {categories.map(({ title, icon: Icon, groups, builtIn }, i) => {

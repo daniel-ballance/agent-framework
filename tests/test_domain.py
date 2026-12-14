@@ -19,6 +19,7 @@ from agent_core.domain.pages import BUILT_INS, HOME, SECTIONS
 from agent_core.domain.prose import ROOT, excerpt, prose
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import TECHNOLOGIES
+from agent_core.levels import NEEDS
 from agent_core.surface import Snapshot, preview
 from agent_core.tools import create_server
 from agent_core.workspace import Store, Workspace
@@ -204,3 +205,19 @@ def test_a_source_can_fetch_when_read(monkeypatch: pytest.MonkeyPatch) -> None:
         assert data["data0"]["rows"] == [[expected, "Open"]]
     with pytest.raises(ValueError, match="Choose a dataset"):
         Block(component="Records", dataset="MCP Form Demos")
+
+
+def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) -> None:
+    server = create_server(Store(tmp_path / "w.db"), True)
+    tools = asyncio.run(server.list_tools())
+    table = {row[0]: row for row in REPORTS["Tools by Level"].rows}
+    assert (
+        set(table)
+        == {tool.name for tool in tools}
+        == {name for rung in RUNGS for name in rung.unlocks}
+    )
+    for tool in tools:
+        (tag,) = tool.tags & set(NEEDS)
+        needed = NEEDS[tag]
+        assert table[tool.name][1:3] == [f"Level {int(needed)}", tag.capitalize()]
+        assert tool.name in RUNGS[needed].unlocks

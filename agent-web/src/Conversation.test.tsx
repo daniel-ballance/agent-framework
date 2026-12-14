@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { execFileSync } from "node:child_process";
 import { HttpAgent } from "@ag-ui/client";
+import { Builder } from "./LabContext";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Conversation } from "./Conversation";
@@ -105,7 +106,9 @@ test("only a matched inline MCP result becomes an interactive card across both c
     updatePreview: vi.fn(),
   };
   const block = JSON.parse(payload).block;
-  const { rerender } = render(<Conversation {...props} />);
+  const { rerender } = render(<Conversation {...props} />, {
+    wrapper: ({ children }) => <Builder value={true}>{children}</Builder>,
+  });
   expect(await screen.findByText("React 19")).toBeTruthy();
   expect(screen.queryByText("FastMCP")).toBeNull();
   expect(screen.getByText(/couldn’t be displayed/)).toBeTruthy();

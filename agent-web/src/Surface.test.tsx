@@ -4,6 +4,10 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { afterEach, expect, test, vi } from "vitest";
 import axe from "axe-core";
 import { AgentLevel, OpenThread } from "./catalog/shared";
+import { LabContext, useIncidentSelection } from "./LabContext";
+import { ChatContext } from "./ChatTools";
+import { IncidentCard } from "./IncidentCard";
+import { transcript } from "./lib/conversation";
 import { Surface } from "./Surface";
 import { viewSchema } from "./lib/console";
 
@@ -200,4 +204,95 @@ test("automations show their state and call the tools the agent has", async () =
   expect(openThread).toHaveBeenCalledWith("chat-report", "Automation · " + on);
   const report = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(report.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("incident selection, evidence and review keep the original target and save only filters", async () => {
+  const [view] = snapshots("Workspace(active='Incident lab'), Level.AGENT");
+  if (!view?.surface || !view.desk) throw new Error("No incident lab");
+  const act = vi.fn(async () => true);
+  const ask = vi.fn();
+  const send = vi.fn(async () => {});
+  const proposal = {
+    operation: "d75baba5-8a37-484c-853d-b8f76c1e4aaf",
+    field: "owner" as const,
+    version: 1,
+    record: "INC001",
+    title: "Payroll export failed",
+    before: "Unassigned",
+    after: "Jo",
+  };
+  const result = {
+    role: "tool",
+    toolCallId: "review",
+    id: "tool",
+    content: JSON.stringify({ kind: "proposal", proposal }),
+  };
+  expect(transcript([result], new Map())).toEqual([]);
+  const [card] = transcript(
+    [
+      {
+        role: "assistant",
+        id: "call",
+        toolCalls: [{ id: "review", function: { name: "propose_incident" } }],
+      },
+      result,
+    ],
+    new Map(),
+  );
+  if (card?.role !== "Agent" || !card.card) throw new Error("Missing proposal");
+  const review = card.card;
+  function Example() {
+    const state = useIncidentSelection(view);
+    return (
+      <LabContext
+        value={{ ...state, view: view!, ask, act, reveal: vi.fn(), refresh: async () => {} }}
+      >
+        <Surface message={view!.surface!} act={act} />
+        <ChatContext view={view!} send={send} busy={false} />
+        <IncidentCard original={review} />
+      </LabContext>
+    );
+  }
+  const { container } = render(<Example />);
+  fireEvent.click(await screen.findByRole("button", { name: /Payroll export failed.*INC001/ }));
+  expect(screen.getByText(/Asking about INC001/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ask about this incident" }));
+  expect(ask).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Draft a handover" }));
+  expect(send).toHaveBeenCalledWith("Draft a handover");
+  fireEvent.click(screen.getByRole("button", { name: /Invoices missing.*INC003/ }));
+  expect(screen.getByText(/Asking about INC003/)).toBeTruthy();
+  expect(act).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Assign" }));
+  expect(act).toHaveBeenCalledWith("decide_incident", { proposal, confirm: true });
+  fireEvent.change(screen.getByRole("combobox", { name: "Priority" }), { target: { value: "P1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Owner" }), {
+    target: { value: "Unassigned" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save this view" }));
+  expect(act).toHaveBeenLastCalledWith("save_group", {
+    group: {
+      version: 1,
+      title: "Unassigned urgent incidents",
+      pages: [
+        {
+          title: "Queue",
+          blocks: [
+            {
+              component: "Incidents",
+              query: {
+                owner: "Unassigned",
+                priority: "P1",
+                status: null,
+                search: "",
+                sort: "priority",
+              },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
 });

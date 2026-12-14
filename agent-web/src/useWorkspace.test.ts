@@ -110,3 +110,61 @@ test("a missing page falls back to the shared page without a write", async () =>
   expect(location.search).toBe(pageUrl("Cases"));
   expect(vi.mocked(call).mock.calls.every((args) => args.length === 0)).toBe(true);
 });
+
+test("same revision reads refresh external data and a lost save reply uses the receipt", async () => {
+  const initial = page(10, "Cases");
+  function data(status: string): View {
+    return {
+      ...initial,
+      surface: {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "page-1",
+          catalogId: "urn:agent-core:console:v1",
+          components: [],
+          dataModel: { status },
+        },
+      },
+    };
+  }
+  const mcp = vi.mocked(call);
+  mcp.mockResolvedValueOnce(data("Open"));
+  const { result } = renderHook(useWorkspace);
+  await waitFor(() => expect(result.current.view?.revision).toBe(10));
+  mcp.mockResolvedValueOnce(data("Resolved"));
+  await act(async () => {
+    await result.current.refresh();
+  });
+  expect(result.current.view?.surface?.createSurface.dataModel).toEqual({ status: "Resolved" });
+  const proposal = {
+    record: "INC001",
+    version: 1,
+    title: "Payroll export failed",
+    operation: "30aeefd9-a375-4420-9b8e-c820dba48a80",
+    field: "owner" as const,
+    before: "Unassigned",
+    after: "Jo",
+  };
+  mcp.mockRejectedValueOnce(new Error("interrupted")).mockResolvedValueOnce({
+    ...initial,
+    revision: 11,
+    desk: {
+      rows: [],
+      receipts: {
+        [proposal.operation]: {
+          proposal,
+          result: "applied",
+          at: new Date().toISOString(),
+          version: 2,
+          revision: 11,
+        },
+      },
+    },
+  });
+  await act(async () => {
+    await result.current.change("decide_incident", { proposal, confirm: true });
+  });
+  expect(result.current.recovered).toBe(proposal.operation);
+  expect(result.current.error).toBe("");
+  expect(mcp.mock.calls.filter(([name]) => name === "decide_incident")).toHaveLength(1);
+});

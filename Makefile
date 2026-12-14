@@ -7,7 +7,7 @@ HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hyprage
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
-.PHONY: help sync api web hooks fmt test check gate-full check-commits
+.PHONY: help sync api demo reset-demo web hooks fmt test check gate-full check-commits
 
 ##@ General
 help: ## Show available targets
@@ -23,6 +23,12 @@ sync: ## Sync dependencies
 
 api: ## Run the loopback API with reload
 	$(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888 --reload --reload-dir src
+
+demo: ## Run the local scripted assistant on an isolated practice database
+	AGENT_CORE_DATABASE=.agent-core/practice.sqlite3 AGENT_CORE_MODEL=demo $(MAKE) api
+
+reset-demo: ## Restore the four practice records, preserving history and saved views
+	AGENT_CORE_DATABASE=.agent-core/practice.sqlite3 $(UV) run --locked python -m agent_core.domain.reset_demo
 
 web: ## Run the local development UI
 	$(PNPM) --dir agent-web run dev --port 8888 --strictPort

@@ -1,0 +1,331 @@
+import { useContext, useState } from "react";
+import { createComponentImplementation } from "@a2ui/react";
+import { z } from "zod";
+import { MessageCircle, RotateCcw, X } from "lucide-react";
+import { LabContext, filterSummary } from "../LabContext";
+import { Decision, Notes, SaveQueue } from "../IncidentCard";
+import { request } from "../lib/console";
+import {
+  querySchema,
+  reviewSchema,
+  matches,
+  incident,
+  owners,
+  statuses,
+  priorities,
+  type Incident,
+  type Proposal,
+  type Query,
+} from "../lib/incidents";
+import { blockProps } from "./shared";
+import "../styles/incidents.css";
+
+const dataSchema = z.object({ rows: z.array(incident), query: querySchema, live: z.boolean() });
+
+function Update({ row }: { row: Incident }) {
+  const [field, setField] = useState<Proposal["field"]>("owner");
+  const [proposal, setProposal] = useState<Proposal>();
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState("");
+  const values = field === "owner" ? owners : statuses;
+  if (proposal) return <Decision proposal={proposal} onDone={() => setProposal(undefined)} />;
+  return (
+    <form
+      className="lab-update"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const value = String(new FormData(e.currentTarget).get("value")).trim();
+        if (!value) {
+          setIssue("Enter a work note.");
+          return;
+        }
+        setBusy(true);
+        setIssue("");
+        try {
+          const draft = reviewSchema.parse(
+            await request("propose_incident", { record: row.id, field, value }),
+          );
+          setProposal(draft.proposal);
+        } catch {
+          setIssue("Couldn’t prepare the change. Check the current value and try again.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label>
+        Update
+        <select
+          disabled={busy}
+          value={field}
+          onChange={(e) => {
+            setIssue("");
+            setField(e.target.value as Proposal["field"]);
+          }}
+        >
+          <option value="owner">Owner</option>
+          <option value="status">Status</option>
+          <option value="note">Work note</option>
+        </select>
+      </label>
+      {field === "note" ? (
+        <label>
+          Work note
+          <textarea required name="value" rows={2} maxLength={500} />
+        </label>
+      ) : (
+        <label>
+          {field === "owner" ? "New owner" : "New status"}
+          <select key={field + row.version} name="value">
+            {values
+              .filter((v) => v !== row[field])
+              .map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+          </select>
+        </label>
+      )}
+      <button type="submit" disabled={busy}>
+        Review change
+      </button>
+      {issue && <p role="alert">{issue}</p>}
+    </form>
+  );
+}
+
+function Filters({ query, update }: { query: Query; update: (q: Query) => void }) {
+  function pick(label: string, key: "priority" | "status" | "owner", values: readonly string[]) {
+    return (
+      <label>
+        {label}
+        <select
+          value={query[key] ?? ""}
+          onChange={(e) => update({ ...query, [key]: e.target.value || null })}
+        >
+          <option value="">All</option>
+          {values.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <div className="lab-filters">
+      <label>
+        Find incident
+        <input
+          type="search"
+          maxLength={80}
+          placeholder="ID or title"
+          value={query.search}
+          onChange={(e) => update({ ...query, search: e.target.value })}
+        />
+      </label>
+      {pick("Priority", "priority", priorities)}
+      {pick("Owner", "owner", owners)}
+      {pick("Status", "status", statuses)}
+      <label>
+        Sort by
+        <select
+          value={query.sort}
+          onChange={(e) => update({ ...query, sort: e.target.value as Query["sort"] })}
+        >
+          <option value="priority">Priority</option>
+          <option value="due">Due time</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function Queue({ data }: { data: unknown }) {
+  const model = dataSchema.parse(data);
+  const lab = useContext(LabContext);
+  const live = model.live && lab?.view.desk ? lab : null;
+  const [reset, setReset] = useState(false);
+  const query = live?.selection.query ?? model.query;
+  const rows = matches(model.rows, query);
+  const row = model.rows.find((r) => r.id === live?.selection.selected);
+  const latest =
+    live &&
+    Object.values(live.view.desk?.receipts ?? {}).find(
+      (r) => (r.undone_revision ?? r.revision) === live.view.revision,
+    );
+  const isExample = live?.view.group?.title === "Incident lab";
+  return (
+    <div className="lab">
+      {live && isExample && (
+        <div className="lab-intro">
+          <div>
+            <h2>Get payroll back on track</h2>
+            <p>
+              The bank needs a file by 11:00. Find out what happened, choose an owner and save the
+              remaining urgent work for the next shift.
+            </p>
+          </div>
+          <small>Practice data · 10:00</small>
+        </div>
+      )}
+      <div className="lab-layout">
+        <section className="lab-queue">
+          <div className="lab-actions">
+            <h2>Incident queue</h2>
+            <small aria-live="polite">
+              {rows.length} of {model.rows.length}
+            </small>
+            {live && <SaveQueue key={JSON.stringify(query)} query={query} />}
+          </div>
+          {live ? (
+            <Filters query={query} update={(q) => live.update({ query: q })} />
+          ) : (
+            <p>{filterSummary(query)}</p>
+          )}
+          <div className="ticket-list">
+            {rows.map((r) => (
+              <button
+                type="button"
+                key={r.id}
+                className="ticket"
+                disabled={!live}
+                aria-pressed={row?.id === r.id}
+                onClick={(e) => {
+                  live?.update({ selected: r.id });
+                  const root = e.currentTarget.closest(".lab");
+                  if (root && root.clientWidth > 0 && root.clientWidth < 780) {
+                    requestAnimationFrame(() => {
+                      const detail = root.querySelector<HTMLElement>(".lab-detail");
+                      detail?.focus({ preventScroll: true });
+                      detail?.scrollIntoView({ block: "start" });
+                    });
+                  }
+                }}
+              >
+                <span className={"priority " + r.priority}>{r.priority}</span>
+                <span>
+                  <b>{r.title}</b>
+                  <small>
+                    {r.id} · {r.status}
+                  </small>
+                </span>
+                <span>
+                  {r.owner}
+                  <small>Due {r.due}</small>
+                </span>
+              </button>
+            ))}
+            {!rows.length && <p>No incidents match these filters.</p>}
+          </div>
+          {live && (
+            <div className="lab-actions">
+              <button type="button" onClick={() => live.update({ query: querySchema.parse({}) })}>
+                Clear filters
+              </button>
+              {isExample && !reset && (
+                <button type="button" onClick={() => setReset(true)}>
+                  <RotateCcw />
+                  Reset example
+                </button>
+              )}
+              {reset && (
+                <>
+                  <p>
+                    Restore all four sample incidents? Changes and added notes will be cleared for
+                    everyone. Saved views and history will stay.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await live.act("reset_incidents", {})) {
+                        live.update({ selected: null, query: live.preset });
+                        setReset(false);
+                      }
+                    }}
+                  >
+                    Restore samples
+                  </button>
+                  <button type="button" onClick={() => setReset(false)}>
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+        {live && (
+          <section
+            className="lab-detail"
+            id="incident-details"
+            tabIndex={-1}
+            aria-label="Incident details"
+          >
+            {row ? (
+              <>
+                <div className="lab-actions">
+                  <b>{row.id}</b>
+                  <span className={"priority " + row.priority}>{row.priority}</span>
+                  <small>Due {row.due}</small>
+                  <button
+                    type="button"
+                    aria-label="Clear selection"
+                    onClick={() => live.update({ selected: null })}
+                  >
+                    <X />
+                  </button>
+                </div>
+                <h2>{row.title}</h2>
+                <p aria-live="polite">
+                  {row.status} · {row.owner === "Unassigned" ? "No owner" : "Owner · " + row.owner}
+                </p>
+                {!rows.some((r) => r.id === row.id) && <small>Outside the current filter</small>}
+                {latest?.proposal.record === row.id && (
+                  <p role="status" className="outcome">
+                    {live.view.recent.at(-1)?.text}
+                  </p>
+                )}
+                {live.view.agentEnabled && (
+                  <button className="primary" type="button" onClick={live.ask}>
+                    <MessageCircle />
+                    Ask about this incident
+                  </button>
+                )}
+                <h3>Work notes</h3>
+                <Notes row={row} />
+                <Update key={row.id} row={row} />
+              </>
+            ) : (
+              <>
+                <h2>Select an incident</h2>
+                <p>
+                  Open a row to read its notes{live.view.agentEnabled ? ", ask a question" : ""} or
+                  review an update.
+                </p>
+                {isExample && (
+                  <>
+                    <h3>What to watch for</h3>
+                    <p>
+                      {live.view.agentEnabled
+                        ? "Your selection tells the assistant what “this” means. "
+                        : "You can finish this exercise with the assistant off. "}
+                      Check the owner before and after confirming a change.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void live.act("open_page", { title: "Incident lab", page: 1 })}
+                    >
+                      How it works
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+export const incidents = createComponentImplementation(
+  { name: "Incidents", schema: blockProps },
+  ({ props }) => <Queue data={props.data} />,
+);

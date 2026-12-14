@@ -1,0 +1,205 @@
+"""A deterministic local exercise. All data and actions come from actual tools."""
+
+import json
+import re
+from collections.abc import AsyncIterator
+from typing import Any
+
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+
+from agent_core.domain.incidents import Detail, Query, Selection
+
+
+def call(name: str, **args: Any) -> dict[int, DeltaToolCall]:
+    return {0: DeltaToolCall(name=name, json_args=json.dumps(args))}
+
+
+def answer(detail: Detail, question: str) -> str:
+    row = detail.row
+    owner = (
+        "It has no owner yet." if row.owner == "Unassigned" else f"{row.owner} owns it."
+    )
+    summary = (
+        f"**{row.id} · {row.title}** is {row.status.lower()} "
+        f"({row.priority}), due at {row.due}. {owner}"
+    )
+    evidence = " ".join(
+        f"At {n.time}, {n.author.split(' · ')[0]} reported “{n.text}”"
+        for n in row.notes[-2:]
+    )
+    if "who" in question:
+        summary += (
+            " Jo looks like a good choice based on Sam's note."
+            if row.id == "INC001"
+            else "Check with Jo or Sam about availability."
+        )
+    if "handover" in question or "hand off" in question:
+        summary = "**Handover draft**\n\n" + summary
+    return f"{summary}\n\n{evidence}"
+
+
+def requested_change(text: str, question: str) -> tuple[str, str] | None:
+    change = None
+    owner = re.search(r"\b(jo|sam)\b", question)
+    note = re.match(r"(?:add|leave) (?:a )?(?:work )?note[ :]+(.+)", text, re.I | re.S)
+    if note:
+        change = ("note", str(note[1]))
+    elif not question.startswith(
+        ("who", "should", "what", "why", "how", "would", "is ", "can i")
+    ):
+        if owner and re.search(r"\b(give|assign|reassign|hand)\b", question):
+            change = ("owner", str(owner[1]).title())
+        elif "in progress" in question:
+            change = ("status", "In progress")
+        elif "resolve" in question:
+            change = ("status", "Resolved")
+        elif "reopen" in question:
+            change = ("status", "Open")
+    return change
+
+
+def tour(
+    question: str, tools: set[str], info: AgentInfo
+) -> str | dict[int, DeltaToolCall]:
+    if "This is an automatic explanation." in str(info.instructions):
+        return "Your action is in Recent activity. Open Builder to see the call."
+    if "render_inline" not in tools:
+        return "Practice report. Review the matching rows in Automations."
+    layer = next(
+        (
+            item
+            for item in ["Python", "Protocols", "Web", "All"]
+            if item.lower() in question
+        ),
+        None,
+    )
+    rev = re.search(
+        r"Current workspace view \(revision (\d+)\)", str(info.instructions)
+    )
+    if layer and "filter" in question and "filter_stack" in tools and rev:
+        return call("filter_stack", layer=layer, revision=int(rev[1]))
+    else:
+        return call(
+            "render_inline",
+            block={"component": "Ladder", "dataset": "Four levels"}
+            if "level" in question
+            else {"component": "StackTable", "layer": layer or "All"},
+        )
+
+
+async def respond(
+    messages: list[ModelMessage], info: AgentInfo
+) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+    parts = [part for message in messages for part in message.parts]
+    index = max(i for i, p in enumerate(parts) if isinstance(p, UserPromptPart))
+    prompt = parts[index]
+    assert isinstance(prompt, UserPromptPart)
+    text = str(prompt.content).strip()
+    question = text.lower()
+    tools = {t.name for t in info.function_tools}
+    if any(
+        isinstance(p, ToolReturnPart) and p.outcome != "success"
+        for p in parts[index + 1 :]
+    ):
+        yield "Check the current values. I couldn't prepare that update."
+        return
+    results = [p for p in parts[index + 1 :] if isinstance(p, ToolReturnPart)]
+    if results:
+        result = results[-1]
+        content = result.content
+        if result.tool_name == "inspect_incident":
+            detail = (
+                Detail.model_validate_json(content)
+                if isinstance(content, str)
+                else Detail.model_validate(content)
+            )
+            yield answer(detail, question)
+        elif result.tool_name == "propose_incident":
+            yield "Only you can approve an update."
+        elif result.tool_name == "find_incidents":
+            yield "Saved views follow changes to the queue."
+        elif result.tool_name == "filter_stack":
+            yield "Filter updated. Turn on Builder to compare the calls."
+        else:
+            yield "This is a local demo. Refresh the card to check for changes."
+        return
+    if "find_incidents" not in tools:
+        yield tour(question, tools, info)
+        return
+    yield incident_request(text, question, tools, info)
+
+
+def incident_request(
+    text: str, question: str, tools: set[str], info: AgentInfo
+) -> str | dict[int, DeltaToolCall]:
+    match = re.search(
+        r"^Incident selection: (.+)$", str(info.instructions), re.MULTILINE
+    )
+    selection = (
+        Selection.model_validate_json(match[1]) if match else Selection(query=Query())
+    )
+    explicit = re.findall(r"\binc[0-9]+\b", question)
+    if any(c not in {"inc001", "inc002", "inc003", "inc004"} for c in explicit):
+        return "I couldn't find that ID. Choose one of the four sample incidents."
+    record = explicit[0].upper() if len(explicit) == 1 else selection.selected
+    if len(explicit) > 1:
+        return "Which one should I use? Choose a single incident."
+    if (
+        any(
+            word in question
+            for word in (
+                "unassigned",
+                "no owner",
+                "without an owner",
+                "queue",
+                "incidents",
+                "tickets",
+                "show all",
+                "p1",
+            )
+        )
+        and not explicit
+    ):
+        query = Query(
+            priority="P1" if "urgent" in question or "p1" in question else None,
+            owner="Unassigned"
+            if any(
+                word in question
+                for word in ("unassigned", "no owner", "without an owner")
+            )
+            else None,
+        )
+        return call("find_incidents", query=query.model_dump())
+    if record is None:
+        return "Which incident do you mean? Select a row or include its ID."
+    change = requested_change(text, question)
+    if change:
+        if "propose_incident" in tools:
+            return call(
+                "propose_incident", record=record, field=change[0], value=change[1]
+            )
+        else:
+            return "I can only read. Use the update form on the incident."
+    else:
+        return call("inspect_incident", record=record)
+
+
+async def complete(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    result = await anext(respond(messages, info))
+    if isinstance(result, str):
+        return ModelResponse(parts=[TextPart(result)])
+    tool = result[0]
+    assert tool.name is not None
+    return ModelResponse(parts=[ToolCallPart(tool.name, tool.json_args)])
+
+
+def demo_model() -> FunctionModel:
+    return FunctionModel(function=complete, stream_function=respond)

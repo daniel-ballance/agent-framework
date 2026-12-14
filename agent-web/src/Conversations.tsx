@@ -32,6 +32,9 @@ function originText(entry: Entry) {
 
 export function Conversations({
   activeThreadId,
+  ongoing,
+  readOnly = false,
+  current,
   draftEntry = null,
   openConversation,
   startConversation,
@@ -40,6 +43,9 @@ export function Conversations({
   hidden = false,
 }: {
   activeThreadId: string | null;
+  ongoing?: string;
+  readOnly?: boolean;
+  current?: string;
   draftEntry?: DraftEntry | null;
   openConversation: (entry: Pick<Entry, "id" | "title">) => void;
   startConversation: () => void | Promise<void>;
@@ -83,7 +89,8 @@ export function Conversations({
     };
   }, []);
 
-  const hasItems = Boolean(draftEntry) || (entries !== undefined && entries.length > 0);
+  const hasItems =
+    Boolean(ongoing) || Boolean(draftEntry) || (entries !== undefined && entries.length > 0);
 
   return (
     <main className="history" hidden={hidden}>
@@ -91,15 +98,17 @@ export function Conversations({
         <h1 id="content" tabIndex={-1}>
           Conversations
         </h1>
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => void startConversation()}
-        >
-          <Plus aria-hidden="true" />
-          New conversation
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void startConversation()}
+          >
+            <Plus aria-hidden="true" />
+            New conversation
+          </button>
+        )}
       </div>
       {failed ? (
         <p role="status">Couldn’t load conversations. Retrying…</p>
@@ -113,6 +122,23 @@ export function Conversations({
         </section>
       ) : (
         <ul aria-label="Conversations">
+          {ongoing && (
+            <li>
+              <button
+                type="button"
+                className="entry-open"
+                disabled={busy}
+                aria-current={activeThreadId === null ? "true" : undefined}
+                onClick={() => openConversation({ id: ongoing, title: "Main chat" })}
+              >
+                <MessageSquare />
+                <span>
+                  {current?.slice(0, 80) || "Main chat"}
+                  <small>{activeThreadId ? "Main chat" : "Current chat"}</small>
+                </span>
+              </button>
+            </li>
+          )}
           {draftEntry && (
             <li key={draftEntry.id} className="draft-entry">
               <button
