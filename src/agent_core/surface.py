@@ -1,4 +1,16 @@
-"""Project the active page into a self-contained A2UI 1.0 surface."""
+"""Turn the open page into an A2UI 1.0 surface, and wrap it in a snapshot.
+
+``project`` is the only place a block definition meets data. It gives each
+block a component id and binds it to a path in the surface's data model:
+
+``/stack``    the collection under the page filter (unpinned collection blocks)
+``/scopeN``   the collection under block N's own filter (pinned blocks)
+``/dataN``    the named dataset block N asked for
+
+The client renders the message with components it registered itself under
+``CATALOG``. ``Snapshot`` is the one response shape: every tool returns it as
+MCP structured content and every agent run ends with it as AG-UI state.
+"""
 
 from typing import Any, Literal
 
@@ -6,80 +18,52 @@ from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
 from pydantic import BaseModel, ConfigDict, field_serializer
 from pydantic.alias_generators import to_camel
 
-from agent_core.catalog import REPORTS, SECTIONS
-from agent_core.workbench import (
-    BUILT_INS,
-    Activity,
-    Block,
-    Group,
-    Layer,
-    PageContext,
-    Workspace,
-)
+from agent_core.definitions import Block, Group, PageContext
+from agent_core.domain.pages import BUILT_INS, SECTIONS, Section
+from agent_core.domain.sources import SOURCES
+from agent_core.domain.stack import LAYERS, stack_model, visible
+from agent_core.domain.starters import STARTERS
+from agent_core.levels import Autonomy, Level, Starter, autonomy
+from agent_core.workspace import Activity, Workspace
 
 CATALOG = "urn:agent-core:console:v1"
-# Technologies actually used in this repository, grouped by architectural layer.
-TECHNOLOGIES = [
-    {"name": name, "layer": layer, "role": role, "stage": stage}
-    for name, layer, role, stage in [
-        ("FastMCP", "Protocols", "Shared MCP tool server", "Runtime"),
-        ("A2UI 1.0", "Protocols", "Declarative UI surfaces", "Runtime"),
-        ("AG-UI", "Protocols", "SSE chat & state stream", "Runtime"),
-        ("Pydantic AI", "Python", "Agent & capabilities", "Runtime"),
-        ("FastAPI", "Python", "ASGI HTTP & lifespan", "Runtime"),
-        ("SQLite", "Python", "Revisioned state store", "Runtime"),
-        ("Pydantic Evals", "Python", "Tool parity & pytest", "Tooling"),
-        ("React 19", "Web", "Custom catalog & editor", "Runtime"),
-        ("Web Platform", "Web", "Dialog, @container, ARIA", "Runtime"),
-        ("Vite & Oxc", "Web", "Proxy, Vitest & checks", "Tooling"),
-    ]
-]
 
 
-def visible(layer: Layer) -> list[dict[str, str]]:
-    return [row for row in TECHNOLOGIES if layer in ("All", row["layer"])]
-
-
-def stack_model(layer: Layer, selected: str | None) -> dict[str, Any]:
-    rows = visible(layer)
-    return {
-        "rows": rows,
-        "runtime": sum(row["stage"] == "Runtime" for row in rows),
-        "selected": selected,
-        "layer": layer,
-        "counts": {
-            name: sum(row["layer"] == name for row in TECHNOLOGIES)
-            for name in ("Protocols", "Python", "Web")
-        },
-    }
+def bound(block: Block, state: Workspace) -> dict[str, Any]:
+    """The data a data-bound block shows."""
+    dataset = block.dataset or ""
+    if block.component != "Records":
+        return SOURCES[block.component][dataset].model_dump()
+    # An edited copy on the workspace wins. Otherwise the source is read now,
+    # which is where a mapping backed by another system gets asked for rows.
+    report = state.reports.get(dataset) or SOURCES["Records"][dataset]
+    # A revision marks the table as live, which lets the client offer row
+    # actions. Preview cards have no page, so they stay read-only.
+    revision = state.revision if state.group else None
+    return {**report.model_dump(), "dataset": dataset, "revision": revision}
 
 
 def project(
     surface_id: str, blocks: list[Block], state: Workspace
 ) -> CreateSurfaceMessage:
-    data = {"stack": stack_model(state.layer, state.selected)}
+    data: dict[str, Any] = {"stack": stack_model(state.layer, state.selected)}
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
-        key = "stack"
+        path = "stack"
         if block.dataset is not None:
-            key = f"records{index}"
-            report = state.reports.get(block.dataset, REPORTS[block.dataset])
-            data[key] = {
-                **report.model_dump(),
-                "dataset": block.dataset,
-                "revision": state.revision if state.group else None,
-            }
+            path = f"data{index}"
+            data[path] = bound(block, state)
         elif block.layer is not None and state.group is not None:
-            key = f"scope{index}"
-            data[key] = stack_model(state.scope(index), state.selected)
+            path = f"scope{index}"
+            data[path] = stack_model(state.scope(index), state.selected)
         components.append(
             {
                 "id": f"b{index}",
                 "component": block.component,
                 "notify": block.notify,
                 "text": block.text,
-                "data": {"@path": f"/{key}"},
-                **({"scope": index} if key.startswith("scope") else {}),
+                "data": {"@path": f"/{path}"},
+                **({"scope": index} if path.startswith("scope") else {}),
             }
         )
     root = {
@@ -98,6 +82,8 @@ def project(
 
 
 class SurfacePayload(BaseModel):
+    """camelCase on the wire; the A2UI message serialized by its own aliases."""
+
     model_config = ConfigDict(
         alias_generator=to_camel, validate_by_name=True, serialize_by_alias=True
     )
@@ -108,6 +94,8 @@ class SurfacePayload(BaseModel):
 
 
 class Preview(SurfacePayload):
+    """One block rendered for a conversation. It never touches the workspace."""
+
     kind: Literal["inline"] = "inline"
     block: Block
     selected: str | None
@@ -131,53 +119,71 @@ def preview(
 
 
 class Snapshot(SurfacePayload):
-    """The result shared by MCP structured content and AG-UI state events."""
+    """Everything the client needs to draw the console at one revision."""
 
     revision: int
+    # How much the agent may do here. agent_enabled is level > 0.
+    level: Autonomy
     agent_enabled: bool
     agent_label: str | None
+    # Requests to suggest in an empty conversation: the ones this level can honour.
+    starters: list[Starter]
+    # Navigation: every workbench title, the built-in ones with their pages,
+    # how the rail groups them, and the editable ones a block can be sent to.
     groups: list[str]
     built_ins: dict[str, list[str]]
-    sections: dict[str, list[str]]
-    datasets: list[str]
-    ongoing_id: str
-    archived: list[str]
-    page_context: PageContext | None
+    sections: list[Section]
     destinations: dict[str, list[str]]
-    locked: bool
+    archived: list[str]
+    # Vocabulary the client offers in edit mode instead of hard-coding it.
+    sources: dict[str, list[str]]
+    layers: list[str]
+    # The open page.
     group: Group | None
     page: int
-    recent: list[Activity]
+    locked: bool
+    page_context: PageContext | None
     surface: CreateSurfaceMessage | None
+    ongoing_id: str
+    recent: list[Activity]
 
 
-def snapshot(state: Workspace, enabled: bool, label: str | None = None) -> Snapshot:
+def snapshot(
+    state: Workspace, level: Level | bool, label: str | None = None
+) -> Snapshot:
+    """Describe the console at this revision. A bare bool means "all or nothing"."""
+    if isinstance(level, bool):
+        level = Level.AGENT if level else Level.HUMAN
     group = state.group
     return Snapshot(
         revision=state.revision,
-        agent_enabled=enabled,
+        level=autonomy(level),
+        agent_enabled=level > Level.HUMAN,
         agent_label=label,
+        starters=[starter for starter in STARTERS if starter.needs <= level],
         groups=[*BUILT_INS, *state.saved],
         built_ins={
             name: [page.title for page in definition.pages]
             for name, definition in BUILT_INS.items()
         },
         sections=SECTIONS,
-        datasets=list(REPORTS),
-        ongoing_id=state.ongoing_id,
-        archived=list(state.archived),
-        page_context=state.page_context,
         destinations={
             name: [page.title for page in saved.pages]
             for name, saved in state.saved.items()
         },
-        locked=state.active in BUILT_INS,
+        archived=list(state.archived),
+        sources={component: list(names) for component, names in SOURCES.items()},
+        layers=list(LAYERS),
         group=group,
         page=state.page,
-        recent=state.recent,
+        locked=state.active in BUILT_INS,
+        page_context=state.page_context,
+        # The id changes only with the layout, so data-only updates reuse it.
         surface=project(
             f"page-{state.surface_revision}", group.pages[state.page].blocks, state
         )
         if group is not None
         else None,
+        ongoing_id=state.ongoing_id,
+        recent=state.recent,
     )

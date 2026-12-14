@@ -1,6 +1,7 @@
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
+import { recordCall } from "./wire";
 
 export type ChatLine =
   | { id: string; role: "You" | "Agent"; text: string }
@@ -89,6 +90,10 @@ export async function runTurn(
       },
       onStateSnapshotEvent({ event }) {
         handlers.accept(viewSchema.parse(event.snapshot));
+      },
+      // The agent's tool calls go in the same log as the browser's (wire.ts).
+      onToolCallEndEvent({ toolCallName, toolCallArgs }) {
+        recordCall({ caller: "agent", tool: toolCallName, args: toolCallArgs });
       },
       onRunErrorEvent({ event }) {
         failure = event.message;

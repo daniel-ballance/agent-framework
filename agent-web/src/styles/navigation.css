@@ -1,7 +1,8 @@
 .shell {
   --rail: 52px;
   --menu: 265px;
-  grid-template: 56px minmax(0, 1fr) / var(--rail) minmax(0, 1fr);
+  /* Header, then rail beside content, then the wire log (wire.css). */
+  grid-template: 56px minmax(0, 1fr) auto / var(--rail) minmax(0, 1fr);
 }
 .nav-toggle {
   display: none;
@@ -150,7 +151,7 @@
 }
 @media (max-width: 700px) {
   .shell {
-    grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
   }
   .shell > header {
     gap: 4px;

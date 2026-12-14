@@ -7,9 +7,9 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from agent_core.catalog import OVERVIEW
+from agent_core.domain.pages import HOME
 from agent_core.tools import create_server
-from agent_core.workbench import Store
+from agent_core.workspace import Store
 
 
 def test_recovery(tmp_path: Path) -> None:
@@ -41,7 +41,7 @@ async def exercise(store: Store) -> None:
         )
         assert selected.structured_content
         context = selected.structured_content["pageContext"]
-        await client.call_tool("open_page", {"revision": 4, "title": OVERVIEW})
+        await client.call_tool("open_page", {"revision": 4, "title": HOME})
         await client.call_tool(
             "open_page", {"revision": 5, "title": "Review", "context": context}
         )
@@ -49,11 +49,11 @@ async def exercise(store: Store) -> None:
         assert state.layer == "Web"
         assert state.selected == "React 19" and state.scope(1) == "Protocols"
         with pytest.raises(ToolError):
-            await client.call_tool("archive_group", {"revision": 6, "title": OVERVIEW})
+            await client.call_tool("archive_group", {"revision": 6, "title": HOME})
         with pytest.raises(ToolError, match="changed"):
             await client.call_tool("archive_group", {"revision": 5, "title": "Review"})
         await client.call_tool("archive_group", {"revision": 6, "title": "Review"})
-        assert store.read().active == OVERVIEW
+        assert store.read().active == HOME
         assert not store.read().saved
     async with Client(create_server(store, False)) as client:
         read = await client.call_tool("read_console")

@@ -263,12 +263,12 @@
   .preview h2 {
     font-size: 14px;
   }
-  .preview .platforms {
+  .preview .layer-bars {
     margin: 8px 0 0;
     gap: 3px;
     font-size: 12px;
   }
-  .preview .platforms button {
+  .preview .layer-bars button {
     padding: 6px 3px;
   }
   .preview .grid h2 {

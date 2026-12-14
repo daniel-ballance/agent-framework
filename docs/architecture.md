@@ -1,57 +1,97 @@
-# The console as a shared workspace
+# How the console fits together
 
-A good test of the design is whether a person can start exploring a workspace, ask an agent to add a useful view, close chat, and keep working with that view tomorrow. The durable artifact is the workbench definition. Chat is one way to change it.
+A good test of the design is whether a person can start exploring a workspace, ask an agent to add a useful view, close the chat, and keep working with that view tomorrow. The durable artifact is the workbench. Chat is one way to change it.
 
-## Self-documenting tech showcase
+This page describes the structure. The app argues the choices: each one is a bet under **Start Here → The Bets**, with its costs and the evidence that would reverse it. [AGENTS.md](../AGENTS.md) maps the files and [adapting.md](adapting.md) covers replacing the subject.
 
-Instead of simulating an unrelated product domain, Fieldwork's twelve built-in workbenches explain the opinions, trade-offs, and live demos behind the technologies used in this repository across four sections (**Protocols & Streaming**, **UI & Web Platform**, **Agent & Backend**, and **Demos & Tooling**). Every built-in page pairs structured `Note` prose (headings, lists, inline code, callouts) with live A2UI components—the interactive project stack catalog on **Stack Overview** (`Summary`, `Layers`, `StackTable`) and `Records` tables across the remaining topics, including comparison matrices and three live schema-driven MCP row-edit dialogs.
+## Two halves
 
-Keep the console shell predictable. A block can follow the page layer filter or save its own starting layer (`Protocols`, `Python`, `Web`, or `All`). Opening a new page clears temporary filters and selection. The browser keeps page context in each history entry, outside the URL. Back, Forward and reload restore it through one revision-checked `open_page` call. A changed layout invalidates the saved context so a filter cannot attach to a different block.
+| Half | Where | What it knows |
+| --- | --- | --- |
+| The console | `src/agent_core/*.py`, most of `agent-web/src/` | Workbenches, pages and blocks. Revisions and activity. Surfaces, tools, conversations, the agent. Nothing about any subject. |
+| The subject | `src/agent_core/domain/`, `agent-web/src/catalog/` | The technology stack, the bets, the flows, the tables, the built-in pages, and what each block looks like. |
+
+The console reaches the subject at five points: `domain.stack` (the main collection), `domain.sources` (named data), `domain.pages` (built-in workbenches and navigation), `domain.tools` (subject tools and prompt) and `domain.starters` (requests an empty chat suggests). It also borrows one type, `domain.datasets.Report`, as the shape of a table. The web shell reads its navigation, dataset names, filter values and suggested requests from the snapshot, so it follows the Python subject without changes.
 
 ## One operation, two callers
 
-The [MCP tools specification](https://modelcontextprotocol.io/specification/latest/server/tools) permits a user interface to invoke tools directly. This lets the manual path work with the provider completely absent.
+The [MCP tools specification](https://modelcontextprotocol.io/specification/latest/server/tools) permits a user interface to invoke tools directly. This project takes that literally.
 
-| Layer | Responsibility in this project |
+| Layer | Responsibility here |
 | --- | --- |
-| [FastMCP](https://gofastmcp.com/) | One registry for reads, navigation, saving, filtering and selection. The browser connects over Streamable HTTP. The agent connects in process. |
-| [Pydantic AI](https://pydantic.dev/docs/ai/mcp/client/) | A reusable agent with the local MCP capability and per-run dependencies. Tool schemas come from the same server. |
-| [AG-UI](https://pydantic.dev/docs/ai/integrations/ui/ag-ui/) | A chat run, streamed text and tool progress, and a final state snapshot after rereading the workspace. The client's revision is advisory. |
-| [A2UI](https://a2ui.org/concepts/messages/) | A v1.0 surface for the active page, a flat component tree and a bound stack/report model. Data changes use `updateDataModel` on the existing surface to keep keyboard focus. |
-| [React renderer](https://a2ui.org/reference/renderers/) | Implements the approved catalog. React owns shell controls, in-place edit mode, local panel size, focus and the file picker. |
+| [FastMCP](https://gofastmcp.com/) | One registry for every read and every change. The browser connects over Streamable HTTP at `/mcp/`. The agent connects in process. |
+| [Pydantic AI](https://pydantic.dev/docs/ai/mcp/client/) | The agent loop, with the local MCP server as a capability and a second capability that supplies per-turn context. Tool schemas come from the same server. |
+| [AG-UI](https://pydantic.dev/docs/ai/integrations/ui/ag-ui/) | One chat run at `/ag-ui`: streamed text, tool progress, and a final state snapshot read back through `read_console`. |
+| [A2UI](https://a2ui.org/concepts/messages/) | A v1.0 surface for the open page: a flat component list and a bound data model. Data changes reuse the surface so focus and scroll survive. |
+| [React renderer](https://a2ui.org/reference/renderers/) | Implements this app's catalog. React also owns the shell, edit mode, panel sizes, focus and the file picker. |
 
-A filter click calls `filter_stack` with a revision. The server checks the revision inside a SQLite transaction, updates the selection and activity, then returns a typed snapshot. An agent call uses the same code. AG-UI carries the resulting A2UI surface in a state snapshot. This envelope is a project convention. Manual actions receive that same snapshot as MCP structured content without starting an AG-UI model run.
+A click on a layer bar calls `filter_stack` with the revision the tab last saw. `Store.transact` opens a SQLite write transaction, refuses a stale revision, applies the change, appends an activity entry with the actor, and commits. The tool returns a `Snapshot`. An agent call runs the same function. The only difference is the actor recorded, which a Pydantic AI capability sets around each agent tool call.
 
-The application owns workbenches, page order, persistence, locking, and the wake policy. These are outside the [A2UI catalog](https://a2ui.org/guides/defining-a-catalog/). Both callers can declare ordered pages (including empty pages while building a workbench) containing `Summary`, `Layers`, `StackTable`, `Records` and `Note`. `Records` references a named dataset in `src/agent_core/catalog.py`. The server compiles them into a `Column`. It accepts no executable UI code, server addresses or arbitrary action names in an imported workbench. Get the active definition through `read_console`, use `save_group` to create or replace a workbench definition in place, `archive_group` / `restore_group` to archive or restore it, and `delete_group` to permanently delete an archived workbench. Browser file encoding and edit-mode chrome stay local.
+`Snapshot` is the one response shape. Every tool returns it as MCP structured content and every agent run ends with it as AG-UI state. Carrying the A2UI surface inside it is this project's convention. The browser validates it with Zod (`agent-web/src/lib/console.ts`) before anything renders.
 
-## A2UI catalog and record actions
+The **Wire** strip at the bottom of the app lists these calls as they happen, from both callers.
 
-The app registers its own `Column`, `Summary`, `Layers`, `StackTable`, `Records` and `Note` implementations with the official A2UI React renderer. It does not register A2UI’s [Basic Catalog](https://a2ui.org/specification/v1.0-basic-catalog-implementation-guide/). The `Records` component uses native `<dialog>` and form controls for editing live rows.
+## Four levels
 
-A live `Records` table binds a dataset and workspace revision to its A2UI data model. The browser discovers approved tools through MCP `tools/list`. A tool’s `_meta["agent-core/form"]` identifies its dataset, immutable row key and column mappings. Its title, description and input schema supply the form text, required fields, enum options, types and numeric bounds. The renderer supports string choices and integers. It passes the row key and the revision at dialog open without asking the operator to type either. An old form cannot overwrite a newer change. Imported workbenches can select datasets but cannot choose arbitrary tools.
+How much the agent does is a setting, `AGENT_CORE_LEVEL`, and each value is a complete way to run the console (`src/agent_core/levels.py`).
 
-Both the client and the agent invoke `update_demo_status`, `update_eval_scenario` and `update_sync_demo` through FastMCP. The server validates the values, updates the shared SQLite report and records the changed columns in one transaction. A lock protects page structure. The underlying records stay editable. Chat report cards preserve the values from the time of rendering. Promote a card to a page to get live rows and actions.
+| Level | Name | The agent can | What has to exist first |
+| --- | --- | --- | --- |
+| 0 | Human driven | Nothing. No model runs. | Every capability as a typed tool a person can call |
+| 1 | Human driven, agent assisted | Read: the page, the data, the activity, conversations | The current view as data, an activity log with actors, a cursor per thread |
+| 2 | Agent driven, human supervised | Use the controls on existing pages | One tool surface for both callers, a revision on every write, visible actors |
+| 3 | Agent driven | Compose previews, blocks and workbenches | A closed catalog, pages as data, structural limits |
 
-## Activity context
+Each tool carries one tag, `observe`, `operate` or `compose`. The person's connection always lists every tool. The agent is given `agent_view(server, level)`: a FastMCP server that mounts the real one and disables the tags above the level. A lower level therefore holds whatever the model decides to try, because the tool is absent and not merely discouraged. The agent's instructions also state its level, so at level 1 it tells the person what to click and does not claim to have clicked it.
 
-The workspace keeps a structured log of up to 50 recent successful mutations, each recording a monotonic sequence number (matching the workspace revision), actor (`person` for browser/direct MCP calls, `agent` for agent tool calls via a Pydantic AI capability hook), UTC timestamp, and action summary. The **Recent activity** panel shows the actor (`You` or `Agent`) and time for the latest entries, and a live context chip above the composer shows the workbench, page, active layer filter and selected technology the agent will see next turn.
+The snapshot reports the level, and the server sends only the suggested requests that level can honour. The header shows the level and **Start Here → Four Levels** marks it on the ladder.
 
-Each completed turn records its starting location and the workspace sequence cursor (`last_seq`) in the conversation's server-side metadata. On the next turn in that thread, the server injects the current view summary and all activity entries with `seq > last_seq` (or recent activity on a thread's first turn) as untrusted data into the agent's per-run instructions, while `read_console` supplies full live page data, definitions and the latest revision. Durable per-turn location metadata drives `On <location>` transcript markers whenever the person changes pages between turns in a thread. Draft typing and local shell interactions do not appear. Staging waits for the next turn. A wake-enabled page action can start a turn when this tab has opted in, the model is enabled and idle, and a conversation is ready.
+The dial is one value for a deployment. It does not vary by person, workbench or tool, there is no approval step before a call, and every turn still begins with a person's message or click. Those are the next pieces of work, not properties of the design.
 
-## From a conversation to a page
+## Pages are data
 
-Location (which workbench page or the Conversations directory is open) is independent of which thread the Agent drawer displays. The SQLite workspace stores the shared location and the active **Ongoing** topic ID (`ongoing_id`). **New topic** rotates `ongoing_id` to reset the model's context while keeping earlier topics (including migrated legacy `console*` sessions) readable above a divider via lazy loading. The Conversations directory lists purpose-driven conversations only, showing each conversation's purpose and origin. **Branch off** uses `fork_conversation` with a stated purpose (prefilled from the latest user message in the UI), copies preview settings, turn locations and activity cursor, records origin metadata (`source_label`, `origin_location`), appends a clickable `Branched off: <title>` marker to the source conversation's metadata, and opens the branch in place without changing the page. **Rename** (`rename_conversation`) updates a conversation's title in both the drawer header and directory while keeping any origin branch marker in sync; new conversations without an explicit draft title derive a concise purposeful title from their first prompt. Which conversation is shown in the drawer is per-tab client state (in `sessionStorage`), while drawer open/closed state and width persist locally (`localStorage`). In any thread, the agent reads the active page through `read_console` and can act on it.
+A workbench is a list of pages and a page is a list of blocks (`src/agent_core/definitions.py`). A block names one of eight components, `Summary`, `Layers`, `StackTable`, `Records`, `Bets`, `Flow`, `Ladder` or `Note`, and for data-bound components a dataset from `domain.sources.SOURCES`. That is the whole saved and exported format. It carries no markup, URLs or tool names, so an imported or agent-written workbench cannot execute anything.
 
-The browser sends only the new user turn and records the pending prompt in tab-local session storage before the request starts. The [AG-UI adapter](https://pydantic.dev/docs/ai/integrations/ui/overview/#saving-to-a-conversation-store) loads and saves the authoritative message history with `SqliteConversationStore`. The conversation directory and transcript are MCP reads. The client receives user and agent text and only those tool exchanges that render inline cards. The server also runs [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) against SQLite for step snapshots and the tool-effect ledger. Interrupted runs leave checkpoints for investigation. On reload, the UI reconciles any pending prompt against completed history and surfaces recovery controls for interrupted turns without automatically replaying actions. Manual retries use the current workspace revision.
+`surface.project` compiles a page into a `createSurface` message. The app registers its own components with the official A2UI React renderer and does not register A2UI's [Basic Catalog](https://a2ui.org/specification/v1.0-basic-catalog-implementation-guide/). A component name the client has not registered does not render.
 
-The `render_inline` MCP tool returns a tagged preview with a validated block and its A2UI surface. The transcript accepts a card only for a matching tool call ID. Other tool results remain available to the model. A preview uses its own renderer and its controls call `update_preview` to persist the filter and selection as conversation metadata. Preview interactions stay local to the conversation and never wake the agent. Reset removes the override and preserves the original tool result, including whether a promoted table follows the page filter. The next turn includes the latest changes for up to twelve previews in AG-UI state.
+Built-in workbenches come from code and are locked. Custom ones are stored in the workspace. Both callers author them with `save_group`, `add_component`, `archive_group`, `restore_group` and `delete_group`. A block can follow the page filter or pin its own. Opening a page clears temporary filters and selection; the browser keeps them in each history entry and restores them through one revision-checked `open_page` call.
 
-Promotion copies the block definition by value. The operator and agent call `add_component` with the current revision. It appends to the active editable page or opens a named destination and appends in one transaction. The server rejects stale revisions, exact duplicates, full pages and locked destinations. Failed operations leave navigation unchanged. Creating a new workbench (`New workbench`), duplicating a built-in workbench (`Duplicate to edit` / `Duplicate & add`), or importing a JSON file calls `save_group` directly without a modal form. Neither promotion nor export freezes rows or the selected technology.
+## Row actions from tool schemas
+
+A live `Records` table carries its dataset name and the workspace revision. The browser reads `tools/list` and looks for tools whose `_meta["agent-core/form"]` names that dataset (`src/agent_core/forms.py`). The binding gives the row key and the column mapping; the tool's title, description and input schema give the form's labels, required fields, choices and numeric bounds. The dialog passes the row key and the revision from when it opened, so an old form cannot overwrite a newer change.
+
+The agent calls the same tools. A lock protects page structure, not rows, so rows on built-in pages stay editable. Chat cards keep the values from when they were rendered; promote a card to a page to get live rows and actions.
+
+## What the agent is told
+
+The workspace keeps the fifty most recent changes, each with a sequence number equal to the revision, an actor (`person` or `agent`), a time and a one-line description.
+
+Each completed turn records where the person was and the sequence it had seen. On the next turn in that thread the server adds two things to the agent's instructions: the current view, and the activity since that thread's previous turn, marked as untrusted data. Full page data is not pushed; the agent calls `read_console` when it needs it. The context chip above the composer shows the person the same view line.
+
+A block set to **Stage** only records activity. A block set to **Wake** can also start a turn, when the tab has opted in, a model is enabled and no turn is running. Wake works from level 1: the agent reacts by explaining, and can act only as far as its level allows.
+
+## Conversations
+
+Which page is open is shared; which thread the drawer shows belongs to the tab. The workspace stores the current **Ongoing** topic id. **New topic** rotates it, which resets the model's context and keeps earlier topics readable. **Branch off** forks a thread into a named conversation with its preview settings, turn locations and activity cursor, and leaves a marker in the source.
+
+The browser sends only the new user message. The [AG-UI adapter](https://pydantic.dev/docs/ai/integrations/ui/overview/#saving-to-a-conversation-store) loads and saves the authoritative history with `SqliteConversationStore`, and [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) records step snapshots and a tool-effect ledger. The transcript and the directory are MCP reads. If a run is interrupted, the tab keeps the pending prompt and offers retry or edit; nothing is replayed automatically.
+
+`render_inline` returns a validated block and its surface. The chat shows it as a card only when the tool call id matches. Card controls call `update_preview`, which stores the filter and selection on the conversation and never wakes the agent. Promotion copies the block definition by value through `add_component`, which rejects stale revisions, exact duplicates, full pages and locked destinations.
+
+## State ownership
+
+| State | Lives in | Why |
+| --- | --- | --- |
+| Open page, filters, selection, workbenches, table edits, activity, Ongoing topic | The SQLite workspace document | Two tabs and the agent must agree |
+| Conversation history, titles, branches, preview settings | SQLite, through the conversation store | The server owns the transcript |
+| Which thread is shown, unsent text, pending prompt, wake consent | `sessionStorage` | It is about this tab |
+| Drawer open state and width | `localStorage` | It is about this browser |
+| Per-visit filter and selection | `history.state` | Back and Forward should restore it; a shared link should not carry it |
 
 ## What to build next
 
 1. **Prove one investigation end to end.** Add a typed query definition, a results snapshot with freshness, and a drill-down from selected rows. Make “save query” and “save these results” explicit operations. Start with local fixtures.
-2. **Separate navigation from durable edits.** A single revision prevents lost updates but even changing a filter can invalidate an unrelated change. Use per-workbench revisions, stable page and component IDs, and explicit permissions for locked regions, extension slots and editable copies. Add an undoable change history before expanding agent autonomy.
-3. **Make collaboration observable.** Record actor, source component, operation ID, causation ID and revision. Give each agent run a cursor over unconsumed user activity, deduplicate wakes and coalesce rapid changes. Replace polling with resumable change notifications. The current short activity list is context, not an audit log.
+2. **Separate navigation from durable edits.** A single revision prevents lost updates, but changing a filter can invalidate an unrelated change. Use per-workbench revisions, stable page and component ids, and explicit permissions for locked regions and editable copies. Add server-side change history before expanding agent autonomy.
+3. **Make collaboration observable.** Record actor, source component, operation id, causation id and revision. Give each agent run a cursor over unconsumed activity, deduplicate wakes and coalesce rapid changes. Replace polling with resumable change notifications. The current activity list is context, not an audit log.
 4. **Authorize effects at the tool boundary.** Keep one vocabulary of actions for people and agents. Apply the caller's identity and delegated scope on each call, with previews, approval and idempotency for consequential operations. Rendered controls, tool descriptions, imported text and client state convey no authority.
-5. **Keep the protocol contract testable.** Extend the existing Python-to-React rendering test as the catalog grows. Run the same outcome cases with direct tools, deterministic models, and separately authorized live providers. A scripted model verifies orchestration but cannot establish whether a real model chooses the right action.
+5. **Keep the protocol contract testable.** Extend the Python-to-React rendering test as the catalog grows. Run the same outcome cases with direct tools, scripted models, and separately authorized live providers. A scripted model verifies orchestration but cannot establish whether a real model chooses the right action.

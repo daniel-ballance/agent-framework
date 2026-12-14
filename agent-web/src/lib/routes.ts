@@ -16,6 +16,11 @@ export function urlThread(search: string): string | null {
   return id && id.startsWith("chat-") ? id : null;
 }
 
+/** Mirrors agent_core.conversations.is_ongoing, including the older id prefix. */
+export function isOngoing(id: string) {
+  return id === "ongoing" || id.startsWith("ongoing-") || id.startsWith("console");
+}
+
 // A history entry is a destination, never a command or a saved workspace snapshot.
 export async function restoreDestination(
   search: string,

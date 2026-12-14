@@ -1,4 +1,11 @@
-/** Pure, XSS-safe structured prose parser for Note blocks. */
+/**
+ * The text format of Note blocks, parsed into plain data.
+ *
+ * A deliberately small subset of Markdown: `##` and `###` headings, `- ` lists,
+ * `> ` callouts, fenced code with an optional caption after the opening fence,
+ * and inline `code` and **bold**. The parser returns nodes, never HTML, so a
+ * note written by a person, an import or the agent cannot inject markup.
+ */
 
 export type NoteInline =
   | { kind: "text"; value: string }
@@ -9,9 +16,11 @@ export type NoteNode =
   | { kind: "heading"; level: 2 | 3; inlines: NoteInline[] }
   | { kind: "list"; items: NoteInline[][] }
   | { kind: "callout"; inlines: NoteInline[] }
+  | { kind: "code"; caption: string; text: string }
   | { kind: "paragraph"; inlines: NoteInline[] };
 
 const INLINE_PATTERN = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+const FENCE = "```";
 
 function parseInlines(input: string): NoteInline[] {
   const result: NoteInline[] = [];
@@ -35,62 +44,59 @@ function parseInlines(input: string): NoteInline[] {
   return result;
 }
 
+const startsBlock = (line: string) =>
+  line.startsWith("## ") ||
+  line.startsWith("### ") ||
+  line.startsWith("- ") ||
+  line.startsWith("> ") ||
+  line.startsWith(FENCE);
+
 export function parseNote(text: string): NoteNode[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const nodes: NoteNode[] = [];
   let i = 0;
+  // Collect consecutive lines with the same prefix, without the prefix.
+  const run = (prefix: string) => {
+    const parts: string[] = [];
+    while (i < lines.length && lines[i]!.trim().startsWith(prefix)) {
+      parts.push(lines[i]!.trim().slice(prefix.length).trim());
+      i++;
+    }
+    return parts;
+  };
 
   while (i < lines.length) {
     const trimmed = lines[i]!.trim();
     if (!trimmed) {
       i++;
-      continue;
-    }
-    if (trimmed.startsWith("## ")) {
+    } else if (trimmed.startsWith(FENCE)) {
+      const body: string[] = [];
+      for (i++; i < lines.length && lines[i]!.trim() !== FENCE; i++) body.push(lines[i]!);
+      i++;
+      nodes.push({
+        kind: "code",
+        caption: trimmed.slice(FENCE.length).trim(),
+        text: body.join("\n"),
+      });
+    } else if (trimmed.startsWith("## ")) {
       nodes.push({ kind: "heading", level: 2, inlines: parseInlines(trimmed.slice(3).trim()) });
       i++;
-      continue;
-    }
-    if (trimmed.startsWith("### ")) {
+    } else if (trimmed.startsWith("### ")) {
       nodes.push({ kind: "heading", level: 3, inlines: parseInlines(trimmed.slice(4).trim()) });
       i++;
-      continue;
-    }
-    if (trimmed.startsWith("- ")) {
-      const items: NoteInline[][] = [];
-      while (i < lines.length && lines[i]!.trim().startsWith("- ")) {
-        items.push(parseInlines(lines[i]!.trim().slice(2).trim()));
-        i++;
-      }
-      nodes.push({ kind: "list", items });
-      continue;
-    }
-    if (trimmed.startsWith("> ")) {
+    } else if (trimmed.startsWith("- ")) {
+      nodes.push({ kind: "list", items: run("- ").map(parseInlines) });
+    } else if (trimmed.startsWith("> ")) {
+      nodes.push({ kind: "callout", inlines: parseInlines(run("> ").join(" ")) });
+    } else {
       const parts: string[] = [];
-      while (i < lines.length && lines[i]!.trim().startsWith("> ")) {
-        parts.push(lines[i]!.trim().slice(2).trim());
-        i++;
+      for (; i < lines.length; i++) {
+        const line = lines[i]!.trim();
+        if (!line || startsBlock(line)) break;
+        parts.push(line);
       }
-      nodes.push({ kind: "callout", inlines: parseInlines(parts.join(" ")) });
-      continue;
+      nodes.push({ kind: "paragraph", inlines: parseInlines(parts.join(" ")) });
     }
-    const parts: string[] = [];
-    while (i < lines.length) {
-      const line = lines[i]!.trim();
-      if (
-        !line ||
-        line.startsWith("## ") ||
-        line.startsWith("### ") ||
-        line.startsWith("- ") ||
-        line.startsWith("> ")
-      ) {
-        break;
-      }
-      parts.push(line);
-      i++;
-    }
-    nodes.push({ kind: "paragraph", inlines: parseInlines(parts.join(" ")) });
   }
-
   return nodes;
 }

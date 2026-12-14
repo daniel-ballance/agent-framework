@@ -1,3 +1,10 @@
+/**
+ * Renders one A2UI surface: the page layout, plus the edit chrome around blocks.
+ *
+ * The server sends a complete `createSurface` message (agent_core.surface). The
+ * block renderers live in catalog/; this file owns the column that holds them,
+ * the per-block edit bar, and the rule for when to rebuild versus update.
+ */
 import {
   createContext,
   type ReactNode,
@@ -11,39 +18,17 @@ import {
 import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
 import { Catalog, CommonSchemas, MessageProcessor } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
-import {
-  ArrowDown,
-  ArrowUp,
-  CircleCheck,
-  Layers as LayersIcon,
-  SlidersHorizontal,
-  Trash2,
-  Wrench,
-} from "lucide-react";
-import { Report } from "./Report";
-import { blockLabel, type Action, type Block, type View } from "./lib/console";
-import { parseNote, type NoteInline } from "./lib/note";
+import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
+import { CATALOG_ID, components } from "./catalog";
+import { blockLabel } from "./catalog/gallery";
+import { Actions } from "./catalog/shared";
+import type { Action, Block, View } from "./lib/console";
 
-const Actions = createContext<Action>(async () => false);
-const stack = z.object({
-  rows: z.array(
-    z.object({ name: z.string(), layer: z.string(), role: z.string(), stage: z.string() }),
-  ),
-  selected: z.string().nullable(),
-  runtime: z.number(),
-  layer: z.string(),
-  counts: z.record(z.number()),
-});
-const schema = z.object({
-  data: CommonSchemas.DynamicValue,
-  notify: z.enum(["wake", "stage"]),
-  text: z.string(),
-  scope: z.number().int().optional(),
-});
 export type Placement = { surfaceId: string; index: number; message: string };
 export type SurfaceEditMode = {
   blocks: Block[];
-  datasets: string[];
+  sources: View["sources"];
+  layers: View["layers"];
   busy: boolean;
   openSettings: number | null;
   advancedOpen: Record<number, boolean>;
@@ -71,6 +56,8 @@ function BlockSettings({
 }) {
   const fieldId = useId();
   const notifyId = useId();
+  // A block type with named sources picks one; the rest read the shared stack.
+  const datasets = editMode.sources[block.component];
   const [noteText, setNoteText] = useState(block.text);
   useEffect(() => {
     setNoteText(block.text);
@@ -129,7 +116,7 @@ function BlockSettings({
           </div>
         </div>
       )}
-      {block.component === "Records" && (
+      {datasets && (
         <div className="block-config-field">
           <label htmlFor={fieldId}>Dataset</label>
           <select
@@ -141,7 +128,7 @@ function BlockSettings({
               editMode.onUpdate(index, { dataset: e.target.value }, `block-${index}-dataset`)
             }
           >
-            {editMode.datasets.map((dataset) => (
+            {datasets.map((dataset) => (
               <option key={dataset} value={dataset}>
                 {dataset}
               </option>
@@ -149,7 +136,7 @@ function BlockSettings({
           </select>
         </div>
       )}
-      {block.component !== "Note" && block.component !== "Records" && (
+      {block.component !== "Note" && !datasets && (
         <div className="block-config-field">
           <label htmlFor={fieldId}>Starting filter</label>
           <select
@@ -159,18 +146,16 @@ function BlockSettings({
             disabled={editMode.busy}
             value={block.layer ?? ""}
             onChange={(e) =>
-              editMode.onUpdate(
-                index,
-                { layer: (e.target.value || null) as Block["layer"] },
-                `block-${index}-layer`,
-              )
+              editMode.onUpdate(index, { layer: e.target.value || null }, `block-${index}-layer`)
             }
           >
             <option value="">Follow page</option>
             <option value="All">All layers</option>
-            <option value="Protocols">Protocols</option>
-            <option value="Python">Python</option>
-            <option value="Web">Web</option>
+            {editMode.layers.map((layer) => (
+              <option key={layer} value={layer}>
+                {layer}
+              </option>
+            ))}
           </select>
         </div>
       )}
@@ -324,181 +309,7 @@ const column = createComponentImplementation(
   ),
 );
 
-const summary = createComponentImplementation({ name: "Summary", schema }, ({ props }) => {
-  const { rows, runtime, layer } = stack.parse(props.data);
-  return (
-    <>
-      {layer !== "All" && <small className="scope-label">{layer} stack</small>}
-      <section className="metrics">
-        <div>
-          <LayersIcon aria-hidden="true" />
-          Technologies<strong>{rows.length}</strong>
-        </div>
-        <div>
-          <CircleCheck color="#00876b" aria-hidden="true" />
-          Runtime<strong>{runtime}</strong>
-        </div>
-        <div>
-          <Wrench color="#c87918" aria-hidden="true" />
-          Tooling<strong>{rows.length - runtime}</strong>
-        </div>
-      </section>
-    </>
-  );
-});
-const layers = createComponentImplementation({ name: "Layers", schema }, ({ props }) => {
-  const scope = props.scope === undefined ? {} : { scope: props.scope };
-  const { counts, layer } = stack.parse(props.data);
-  const act = useContext(Actions);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  return (
-    <section className="card">
-      <h2>
-        Stack layers <small>{layer === "All" ? "All technologies" : layer + " selected"}</small>
-      </h2>
-      <div className="platforms">
-        {Object.entries(counts).map(([name, count]) => (
-          <button
-            key={name}
-            aria-pressed={name === layer}
-            onClick={() =>
-              void act(
-                "filter_stack",
-                { ...scope, layer: layer === name ? "All" : name },
-                props.notify,
-              )
-            }
-          >
-            {name}
-            <b>{count}</b>
-            <span>
-              <i style={{ width: (count / total) * 100 + "%" }} />
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-});
-const table = createComponentImplementation({ name: "StackTable", schema }, ({ props }) => {
-  const captionId = useId();
-  const scope = props.scope === undefined ? {} : { scope: props.scope };
-  const { rows, selected, layer } = stack.parse(props.data);
-  const act = useContext(Actions);
-  return (
-    <section className="card grid">
-      <h2>
-        Technology catalog <small role="status">{rows.length} results</small>
-        <select
-          aria-label="Stack layer"
-          value={layer}
-          onChange={(e) =>
-            void act("filter_stack", { ...scope, layer: e.target.value }, props.notify)
-          }
-        >
-          {["All", "Protocols", "Python", "Web"].map((item) => (
-            <option key={item} value={item}>
-              {item === "All" ? "All layers" : item}
-            </option>
-          ))}
-        </select>
-      </h2>
-      <div className="table-scroll" role="region" tabIndex={0} aria-labelledby={captionId}>
-        <table>
-          <caption className="sr-only" id={captionId}>
-            {layer} stack technologies
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Technology</th>
-              <th scope="col">Layer</th>
-              <th scope="col">Role</th>
-              <th scope="col">Stage</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.name} className={row.name === selected ? "selected" : ""}>
-                <th scope="row">
-                  <button
-                    aria-pressed={row.name === selected}
-                    onClick={() =>
-                      void act(
-                        "select_technology",
-                        { ...scope, name: row.name === selected ? null : row.name },
-                        props.notify,
-                      )
-                    }
-                  >
-                    {row.name}
-                  </button>
-                </th>
-                <td data-label="Layer">{row.layer}</td>
-                <td data-label="Role">{row.role}</td>
-                <td data-label="Stage">
-                  <span className={row.stage}>{row.stage}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-});
-const records = createComponentImplementation({ name: "Records", schema }, ({ props }) => (
-  <Report data={props.data} act={useContext(Actions)} notify={props.notify} />
-));
-function renderInlines(inlines: NoteInline[]) {
-  return inlines.map((part, i) => {
-    if (part.kind === "code") return <code key={i}>{part.value}</code>;
-    if (part.kind === "strong") return <strong key={i}>{part.value}</strong>;
-    return part.value;
-  });
-}
-
-const note = createComponentImplementation({ name: "Note", schema }, ({ props }) => {
-  if (!props.text.trim()) {
-    return <section className="card note empty-note">Empty note</section>;
-  }
-  const nodes = parseNote(props.text);
-  return (
-    <section className="card note">
-      {nodes.map((node, i) => {
-        if (node.kind === "heading") {
-          return node.level === 2 ? (
-            <h2 key={i}>{renderInlines(node.inlines)}</h2>
-          ) : (
-            <h3 key={i}>{renderInlines(node.inlines)}</h3>
-          );
-        }
-        if (node.kind === "list") {
-          return (
-            <ul key={i}>
-              {node.items.map((item, j) => (
-                <li key={j}>{renderInlines(item)}</li>
-              ))}
-            </ul>
-          );
-        }
-        if (node.kind === "callout") {
-          return (
-            <div key={i} className="note-callout">
-              {renderInlines(node.inlines)}
-            </div>
-          );
-        }
-        return <p key={i}>{renderInlines(node.inlines)}</p>;
-      })}
-    </section>
-  );
-});
-const catalog = new Catalog(
-  "urn:agent-core:console:v1",
-  "1.0",
-  [column, summary, layers, table, note, records],
-  [],
-);
+const catalog = new Catalog(CATALOG_ID, "1.0", [column, ...components], []);
 
 type SurfaceMessage = NonNullable<View["surface"]>;
 function process(message: SurfaceMessage) {
@@ -533,7 +344,8 @@ export function Surface({
   useLayoutEffect(() => {
     const { surfaceId, dataModel } = message.createSurface;
     if (active.current?.surface.id === surfaceId) {
-      // Preserve focus and scroll while the bound data changes.
+      // Same page, new data: update in place so focus and scroll survive.
+      // The server changes the surface id only when the layout changes.
       active.current.processor.processMessages({
         version: "1.0",
         updateDataModel: { surfaceId, path: "/", value: dataModel },

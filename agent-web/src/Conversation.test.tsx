@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Conversation } from "./Conversation";
 import { viewSchema } from "./lib/console";
 import { runTurn, type ChatLine } from "./lib/conversation";
+import { readWire } from "./lib/wire";
 
 afterEach(() => {
   cleanup();
@@ -31,7 +32,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
       "-c",
       [
         "from agent_core.surface import preview, snapshot",
-        "from agent_core.workbench import Block, Workspace",
+        "from agent_core.workspace import Block, Workspace",
         "print(preview(Block(component='StackTable', layer='Web'),None).model_dump_json())",
         "print(snapshot(Workspace(), True).model_dump_json())",
       ].join("\n"),
@@ -77,6 +78,12 @@ test("only a matched inline MCP result becomes an interactive card across both c
     accept: vi.fn(),
   });
   expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Agent"]);
+  // The agent's tool calls reach the wire log; its read is counted as a poll.
+  expect(readWire().entries.map((entry) => entry.caller + " " + entry.tool)).toEqual([
+    "agent render_inline",
+    "agent render_inline",
+  ]);
+  expect(readWire().polls).toBe(1);
   const act = vi.fn(async () => true);
   const promoteNew = vi.fn(async () => true);
   const duplicateAndAdd = vi.fn(async () => true);
@@ -140,7 +147,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
 
   // On an editable page: primary action is "Add to <current page>", menu offers "New workbench".
   rerender(<Conversation {...props} view={{ ...view, locked: false }} />);
-  fireEvent.click(screen.getByRole("button", { name: /Add to Overview/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Add to Thesis/ }));
   expect(act).toHaveBeenLastCalledWith("add_component", { block });
   await waitFor(() =>
     expect(

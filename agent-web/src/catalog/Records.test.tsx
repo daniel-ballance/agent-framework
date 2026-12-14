@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { GroupActions } from "./GroupActions";
-import { Report } from "./Report";
-import type { Group } from "./lib/console";
+import { GroupActions } from "../GroupActions";
+import { Report } from "./Records";
+import type { Group } from "../lib/console";
 
-vi.mock("./lib/console", () => ({
-  operationNames: ["update_sync_demo"],
+vi.mock("../lib/console", () => ({
   getClient: async () => ({
     listTools: async () => ({
       tools: [

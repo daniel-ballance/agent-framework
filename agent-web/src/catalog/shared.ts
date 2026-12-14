@@ -1,0 +1,21 @@
+import { createContext } from "react";
+import { CommonSchemas } from "@a2ui/web_core/v1_0";
+import { z } from "zod";
+import type { Action } from "../lib/console";
+
+/**
+ * How a block calls a tool. A page provides the workspace action; a preview
+ * card in the chat provides one that only changes the card (PreviewCard.tsx).
+ */
+export const Actions = createContext<Action>(async () => false);
+
+/** The level the console runs at (View.level.number). App provides it once. */
+export const AgentLevel = createContext(0);
+
+/** Props the server sets on every block (agent_core.surface.project). */
+export const blockProps = z.object({
+  data: CommonSchemas.DynamicValue,
+  notify: z.enum(["wake", "stage"]),
+  text: z.string(),
+  scope: z.number().int().optional(),
+});

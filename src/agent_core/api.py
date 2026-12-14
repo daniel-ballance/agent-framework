@@ -1,4 +1,12 @@
-"""HTTP transports for the local console and optional agent."""
+"""HTTP transports. The only module that imports FastAPI.
+
+``/mcp``     the FastMCP server over stateless Streamable HTTP, for the browser
+``/ag-ui``   one agent turn as an AG-UI event stream; 503 when no model is set
+``/health``  readiness probe
+
+Everything the console does happens in MCP tools. This file only connects
+them to HTTP and runs the agent.
+"""
 
 from collections.abc import AsyncIterator
 from typing import Any
@@ -17,10 +25,11 @@ from pydantic_ai_harness.step_persistence import SqliteStepStore, StepPersistenc
 
 from agent_core.agent import Cursor, create_agent
 from agent_core.conversations import record_turn
-from agent_core.providers import resolve_model
+from agent_core.levels import Level
+from agent_core.providers import LOW_EFFORT_LABEL, LOW_EFFORT_MODEL, resolve_model
 from agent_core.settings import Settings, load_settings
 from agent_core.tools import create_server
-from agent_core.workbench import Store
+from agent_core.workspace import Store
 
 TURN_REQUESTS = 10
 
@@ -30,16 +39,18 @@ class HealthResponse(BaseModel):
 
 
 def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
-    provider = model or (
-        resolve_model(settings.model) if settings.model is not None else None
-    )
-    label = "GPT-6.1 Terra · Low" if provider == "openai-codex:gpt-6.1-terra" else None
+    # Level 0 is the console with no agent, whatever model is configured.
+    wanted = settings.model if settings.level > Level.HUMAN else None
+    provider = model or (resolve_model(wanted) if wanted is not None else None)
+    label = LOW_EFFORT_LABEL if provider == LOW_EFFORT_MODEL else None
     store = Store(settings.database)
-    server = create_server(store, provider is not None, label)
+    server = create_server(store, provider is not None, label, settings.level)
     history = SqliteConversationStore(database=settings.database)
     steps = SqliteStepStore(database=settings.database)
     agent = (
-        create_agent(server, provider, store=store, history=history)
+        create_agent(
+            server, provider, store=store, history=history, level=settings.level
+        )
         if provider is not None
         else None
     )
@@ -57,8 +68,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             raise HTTPException(503, "Configure AGENT_CORE_MODEL to enable chat.")
         start_location = store.read().location_label
         deps = StateDeps(Cursor())
-        # The store limits usage for a whole conversation. Budget each turn instead,
-        # so Ongoing and its branches never run out.
+        # The harness counts usage per conversation. Budget each turn instead, so a
+        # long-lived thread such as Ongoing never runs out.
         try:
             thread = (await request.json()).get("threadId")
         except ValueError, AttributeError:
@@ -69,6 +80,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         async def publish(
             result: AgentRunResult[Any],
         ) -> AsyncIterator[StateSnapshotEvent]:
+            # End the run with the workspace as it now is, read through the same
+            # tool the browser polls, so the page and the chat cannot disagree.
             await record_turn(history, store, result, start_location, deps.state.title)
             async with Client(server) as client:
                 snap = await client.call_tool("read_console")

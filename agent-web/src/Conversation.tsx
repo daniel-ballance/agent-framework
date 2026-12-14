@@ -43,6 +43,13 @@ type Props = PreviewContext & {
   send: (text: string) => Promise<void>;
 };
 
+// What the agent can do at each level (agent_core.levels), in one line.
+const REACH: Record<number, string> = {
+  1: "The agent sees what you do here and can explain it. It cannot change anything.",
+  2: "The agent can work the controls on these pages, with the same tools you use.",
+  3: "Explore a live preview or ask the agent to build a workbench.",
+};
+
 function renderBranchMarkers(
   items: BranchMarker[],
   running: boolean,
@@ -341,29 +348,19 @@ export function Conversation({
                 <h3>{view.group ? "Ask about this view" : "How can I help?"}</h3>
                 {view.agentEnabled ? (
                   <>
-                    <p>Explore a live preview or ask the agent to build a workbench.</p>
-                    <button
-                      type="button"
-                      disabled={running}
-                      onClick={() => void send("Explain why this app uses MCP to drive the UI.")}
-                    >
-                      Why MCP for the UI?
-                    </button>
-                    <button
-                      type="button"
-                      disabled={running}
-                      onClick={() => void send("Show the Python stack technologies in a preview.")}
-                    >
-                      Preview Python stack
-                    </button>
-                    <button
-                      type="button"
-                      disabled={running}
-                      onClick={() => void send("Show the stack layer breakdown in a preview.")}
-                    >
-                      Compare stack layers
-                    </button>
-                    {view.group &&
+                    <p>{REACH[view.level.number] ?? REACH[3]}</p>
+                    {view.starters.map((starter) => (
+                      <button
+                        key={starter.label}
+                        type="button"
+                        disabled={running}
+                        onClick={() => void send(starter.prompt)}
+                      >
+                        {starter.label}
+                      </button>
+                    ))}
+                    {view.level.number >= 3 &&
+                      view.group &&
                       !view.locked &&
                       !view.group.pages[view.page]?.blocks.some(
                         (b) => b.component === "Summary",
@@ -378,10 +375,7 @@ export function Conversation({
                       )}
                   </>
                 ) : (
-                  <p>
-                    Agent is off. You can explore the tech demos and build workbenches without a
-                    model.
-                  </p>
+                  <p>The agent is off. Every page and control works without a model.</p>
                 )}
               </div>
             )}

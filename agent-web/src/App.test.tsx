@@ -36,14 +36,17 @@ function makeView(overrides: Partial<View> = {}): View {
       "Stack Overview": ["Overview", "Catalog"],
       "MCP Form Demos": ["Live Schema-Driven Form"],
     },
-    sections: {
-      "Protocols & Streaming": ["Stack Overview"],
-      "Demos & Tooling": ["MCP Form Demos"],
-    },
+    sections: [
+      { title: "Protocols & Streaming", icon: "cable", groups: ["Stack Overview"] },
+      { title: "Demos & Tooling", icon: "wrench", groups: ["MCP Form Demos"] },
+    ],
     destinations: {},
-    datasets: ["MCP Form Demos"],
+    sources: { Records: ["MCP Form Demos"], Bets: ["All bets"], Flow: ["One turn"] },
+    layers: ["Protocols", "Python", "Web"],
     locked: true,
+    level: { number: 3, name: "Agent driven" },
     agentEnabled: true,
+    starters: [],
     agentLabel: "GPT-6.1 Terra · Low",
     ongoingId: "ongoing",
     group: {
@@ -174,7 +177,6 @@ test("drawer persists open/width across reload, preserves draft across navigatio
     if (name === "open_page" && args?.title === null) return directory;
     return page1;
   });
-
   const first = render(<App />);
   const aside = await screen.findByRole("complementary", { name: "Agent" });
   expect(aside.className).toContain("show");
@@ -327,10 +329,10 @@ test("thread switching focuses composer, preserves return focus, and Escape clos
   vi.mocked(call).mockResolvedValue(page1);
   // Start with drawer closed.
   localStorage.setItem(
-    "fieldwork.assistant.drawer",
+    "fieldwork.agent.drawer",
     JSON.stringify({ open: false, wide: false, expanded: false }),
   );
-  sessionStorage.setItem("fieldwork.assistant.thread", "chat-1");
+  sessionStorage.setItem("fieldwork.agent.thread", "chat-1");
 
   render(<App />);
   const refreshBtn = await screen.findByRole("button", { name: "Refresh" });
@@ -425,7 +427,7 @@ test("New topic reveals divider, focuses composer, and fork passes expectedVersi
 test("mobile auto-dismiss does not overwrite saved drawer preference in localStorage", async () => {
   Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
   localStorage.setItem(
-    "fieldwork.assistant.drawer",
+    "fieldwork.agent.drawer",
     JSON.stringify({ open: true, wide: false, expanded: false }),
   );
   const page1 = makeView({ revision: 1 });
@@ -441,7 +443,7 @@ test("mobile auto-dismiss does not overwrite saved drawer preference in localSto
   // Navigating on a phone hides the drawer temporarily without writing open: false.
   fireEvent.click(screen.getByRole("link", { name: "Catalog" }));
   await waitFor(() => expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull());
-  const saved = JSON.parse(localStorage.getItem("fieldwork.assistant.drawer") ?? "{}");
+  const saved = JSON.parse(localStorage.getItem("fieldwork.agent.drawer") ?? "{}");
   expect(saved.open).toBe(true);
 });
 

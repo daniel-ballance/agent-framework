@@ -30,14 +30,17 @@ function makeView(overrides: Partial<View> = {}): View {
       "Stack Overview": ["Overview", "Catalog"],
       "MCP Form Demos": ["Live Schema-Driven Form"],
     },
-    sections: {
-      "Protocols & Streaming": ["Stack Overview"],
-      "Demos & Tooling": ["MCP Form Demos"],
-    },
+    sections: [
+      { title: "Protocols & Streaming", icon: "cable", groups: ["Stack Overview"] },
+      { title: "Demos & Tooling", icon: "wrench", groups: ["MCP Form Demos"] },
+    ],
     destinations: {},
-    datasets: ["MCP Form Demos"],
+    sources: { Records: ["MCP Form Demos"], Bets: ["All bets"], Flow: ["One turn"] },
+    layers: ["Protocols", "Python", "Web"],
     locked: true,
+    level: { number: 3, name: "Agent driven" },
     agentEnabled: true,
+    starters: [],
     agentLabel: "GPT-6.1 Terra · Low",
     ongoingId: "ongoing",
     group: {
@@ -139,7 +142,7 @@ afterEach(() => {
 
 test("New workbench creates empty workbench in place, edits inline with Undo, and hands Describe prompt to Agent", async () => {
   localStorage.setItem(
-    "fieldwork.assistant.drawer",
+    "fieldwork.agent.drawer",
     JSON.stringify({ open: false, wide: false, expanded: false }),
   );
   let state: View = makeView({ revision: 1 });
@@ -349,4 +352,36 @@ test("Duplicate to edit works in one click with Undo, and archived workbenches d
   const dialog = await screen.findByRole("dialog", { name: "Delete workbench permanently?" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete permanently" }));
   await waitFor(() => expect(state.archived).toEqual([]));
+});
+
+test("the header names the level, and the chat and the empty page offer only what that level allows", async () => {
+  const empty: Partial<View> = {
+    locked: false,
+    group: { title: "Scratch", version: 1, pages: [{ title: "Notes", blocks: [] }] },
+  };
+  vi.mocked(call).mockResolvedValue(
+    makeView({
+      ...empty,
+      level: { number: 1, name: "Human driven, agent assisted" },
+      starters: [{ label: "What have I been doing?", prompt: "What have I been doing?" }],
+    }),
+  );
+  const assisted = render(<App />);
+  expect((await screen.findByText("Level 1")).parentElement?.textContent).toBe(
+    "Level 1Human driven, agent assisted",
+  );
+  expect(await screen.findByRole("button", { name: "What have I been doing?" })).toBeTruthy();
+  expect(screen.getByText(/It cannot change anything/)).toBeTruthy();
+  // Building a page takes compose tools, which a level 1 agent does not have.
+  expect(screen.queryByRole("button", { name: "Add a summary to this page" })).toBeNull();
+  const describe = screen.getByLabelText<HTMLInputElement>("Describe what you want");
+  expect(describe.disabled).toBe(true);
+  expect(describe.placeholder).toMatch(/does not build pages here/);
+  assisted.unmount();
+
+  vi.mocked(call).mockResolvedValue(makeView(empty));
+  render(<App />);
+  expect(await screen.findByText("Level 3")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Add a summary to this page" })).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Describe what you want").disabled).toBe(false);
 });

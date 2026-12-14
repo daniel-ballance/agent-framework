@@ -1,0 +1,323 @@
+"""The shared state document and the single way to change it.
+
+``Workspace`` is everything two tabs, or a person and the agent, must agree on:
+which page is open, the filter and selection, saved workbenches and recent
+activity. It is one Pydantic model stored as one JSON row.
+
+``Store.transact`` is the only writer. It checks the caller's revision inside
+SQLite's write lock, applies the change, appends an attributed activity entry
+and bumps the revision, all in one transaction.
+"""
+
+import hashlib
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from contextvars import ContextVar
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal, Self, get_args
+
+from pydantic import BaseModel, Field, ValidationError, model_validator
+
+from agent_core.definitions import MAX_BLOCKS, Block, Group, PageContext
+from agent_core.domain.datasets import Report
+from agent_core.domain.pages import BUILT_INS, HOME
+from agent_core.domain.sources import SOURCES
+from agent_core.domain.stack import Layer, visible
+
+Actor = Literal["person", "agent"]
+# Tools run as the person unless the agent's capability says otherwise (agent.py).
+CURRENT_ACTOR: ContextVar[Actor] = ContextVar("actor", default="person")
+MAX_ACTIVITY = 50
+
+
+class Activity(BaseModel):
+    """One successful change: its revision, who made it, when, and a sentence."""
+
+    seq: int
+    actor: Actor = "person"
+    at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    text: str
+
+
+def _retire_blocks(group: Any) -> Any:
+    """Swap blocks that no longer validate for a Note that says so."""
+    if not isinstance(group, dict):
+        return group
+    pages = []
+    for page in group.get("pages", []):
+        blocks = []
+        for block in page.get("blocks", []) if isinstance(page, dict) else []:
+            try:
+                Block.model_validate(block)
+            except ValidationError:
+                name = block.get("component") if isinstance(block, dict) else None
+                block = {
+                    "component": "Note",
+                    "text": f"A {name or 'block'} here is no longer available.",
+                }
+            blocks.append(block)
+        pages.append({**page, "blocks": blocks} if isinstance(page, dict) else page)
+    return {**group, "pages": pages}
+
+
+def _still_fits(dataset: str, edited: Any) -> bool:
+    """Whether an edited copy of a table still matches the table's columns."""
+    tables = SOURCES["Records"]
+    if dataset not in tables:
+        return False
+    columns: object = (
+        edited.get("columns") if isinstance(edited, dict) else edited.columns
+    )
+    return bool(columns == tables[dataset].model_dump()["columns"])
+
+
+class Workspace(BaseModel):
+    revision: int = 0
+    # Changes only when the page or its layout changes. The client rebuilds the
+    # surface when this moves and updates data in place when it does not.
+    surface_revision: int = 0
+    # Edited copies of datasets. Unedited ones are read from the domain.
+    reports: dict[str, Report] = Field(default_factory=dict)
+    saved: dict[str, Group] = Field(default_factory=dict)
+    archived: dict[str, Group] = Field(default_factory=dict)
+    # The open workbench title, or None while the Conversations directory shows.
+    active: str | None = HOME
+    page: int = 0
+    layer: Layer = "All"
+    selected: str | None = None
+    # Per-block layer overrides for pinned blocks, keyed by block index.
+    filters: dict[int, Layer] = Field(default_factory=dict)
+    ongoing_id: str = "ongoing"
+    recent: list[Activity] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def survive_domain_changes(cls, data: Any) -> Any:
+        """Load a document written before the domain package last changed.
+
+        Built-in pages, datasets and layers come from code and get renamed
+        while a project evolves. Stale references are dropped here so an
+        existing database keeps opening.
+        """
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        layers = get_args(Layer)
+        if isinstance(reports := data.get("reports"), dict):
+            data["reports"] = {k: v for k, v in reports.items() if _still_fits(k, v)}
+        for shelf in ("saved", "archived"):
+            if isinstance(groups := data.get(shelf), dict):
+                data[shelf] = {k: _retire_blocks(v) for k, v in groups.items()}
+        if isinstance(filters := data.get("filters"), dict):
+            data["filters"] = {k: v for k, v in filters.items() if v in layers}
+        active = data.get("active", HOME)
+        known = active in BUILT_INS or active in (data.get("saved") or {})
+        if (active is not None and not known) or data.get("layer", "All") not in layers:
+            data.update(page=0, layer="All", selected=None, filters={})
+            data["active"] = active if known or active is None else HOME
+        return data
+
+    @model_validator(mode="after")
+    def clamp_page(self) -> Self:
+        group = self.group
+        if group is not None and self.page >= len(group.pages):
+            self.page = 0
+        return self
+
+    @property
+    def group(self) -> Group | None:
+        if self.active is None:
+            return None
+        return BUILT_INS.get(self.active) or self.saved[self.active]
+
+    @property
+    def location_label(self) -> str:
+        group = self.group
+        if group is None:
+            return "Conversations"
+        if len(group.pages) == 1:
+            return group.title
+        return f"{group.title} \u203a {group.pages[self.page].title}"
+
+    @property
+    def location_summary(self) -> str:
+        """Where the person is and what they are looking at, for the agent."""
+        parts = [self.location_label]
+        if self.group is not None:
+            if self.layer != "All":
+                parts.append(self.layer)
+            else:
+                scoped = list(
+                    dict.fromkeys(
+                        layer for layer in self.filters.values() if layer != "All"
+                    )
+                )
+                if scoped:
+                    parts.append(", ".join(scoped))
+            if self.selected is not None:
+                parts.append(f"{self.selected} selected")
+        return " · ".join(parts)
+
+    @property
+    def page_context(self) -> PageContext | None:
+        group = self.group
+        if not group:
+            return None
+        layout = group.pages[self.page].model_dump_json().encode()
+        return PageContext(
+            layout=hashlib.sha256(layout).hexdigest(),
+            layer=self.layer,
+            selected=self.selected,
+            filters=self.filters,
+        )
+
+    def navigate(self, title: str | None, page: int) -> str:
+        if title is not None and title not in BUILT_INS and title not in self.saved:
+            raise ValueError("Unknown workbench")
+        self.active = title
+        group = self.group
+        if page < 0 or page >= (len(group.pages) if group else 1):
+            raise ValueError("Unknown page")
+        self.surface_revision = self.revision + 1
+        self.filters.clear()
+        self.page, self.layer, self.selected = page, "All", None
+        return f"Opened {self.location_label}"
+
+    def revisit(self, context: PageContext) -> None:
+        """Reapply a visit's filter and selection, unless the layout has changed."""
+        current = self.page_context
+        if current is None or current.layout != context.layout:
+            return
+        for index in context.filters:
+            self.scope(index)
+        self.layer = context.layer
+        self.filters = context.filters
+        group = self.group
+        pinned = [
+            self.scope(i)
+            for i, block in enumerate(group.pages[self.page].blocks if group else [])
+            if block.layer is not None
+        ]
+        if context.selected is not None and any(
+            row["name"] == context.selected
+            for layer in (self.layer, *pinned)
+            for row in visible(layer)
+        ):
+            self.selected = context.selected
+
+    def save(self, group: Group, replace: str | None) -> str:
+        if any(name in BUILT_INS for name in (group.title, replace)):
+            raise ValueError(
+                "This built-in workbench is locked. "
+                "Duplicate it to Workbenches under another name."
+            )
+        if group.title in self.archived:
+            raise ValueError(
+                "This name is archived. Restore it or choose another name."
+            )
+        if group.title in self.saved and replace != group.title:
+            raise ValueError("Name already in use. Choose another name.")
+        if replace is not None:
+            if replace not in self.saved:
+                raise ValueError("Unknown workbench")
+            del self.saved[replace]
+        self.saved[group.title] = group
+        if replace is not None and replace == self.active:
+            # Editing the open workbench keeps the person on their page.
+            self.active = group.title
+            self.page = min(self.page, len(group.pages) - 1)
+            self.surface_revision = self.revision + 1
+            self.filters.clear()
+        else:
+            self.navigate(group.title, 0)
+        return f"Saved {group.title}"
+
+    def append(self, block: Block) -> str:
+        if self.active is None or self.active not in self.saved:
+            raise ValueError("Open an editable page first")
+        page = self.saved[self.active].pages[self.page]
+        if block in page.blocks:
+            raise ValueError("This component is already on the page")
+        if len(page.blocks) >= MAX_BLOCKS:
+            raise ValueError(f"This page already has {MAX_BLOCKS} components")
+        page.blocks.append(block)
+        self.surface_revision = self.revision + 1
+        return f"Added {block.component} to {self.active} / {page.title}"
+
+    def archive(self, title: str) -> str:
+        if title not in self.saved:
+            raise ValueError("Only saved workbenches can be archived")
+        self.archived[title] = self.saved.pop(title)
+        if self.active == title:
+            self.navigate(HOME, 0)
+        return f"Archived {title}"
+
+    def restore(self, title: str) -> str:
+        if title not in self.archived:
+            raise ValueError("Unknown archived workbench")
+        self.saved[title] = self.archived.pop(title)
+        self.navigate(title, 0)
+        return f"Restored {title}"
+
+    def delete_archived(self, title: str) -> str:
+        if title not in self.archived:
+            raise ValueError("Only archived workbenches can be deleted permanently")
+        del self.archived[title]
+        return f"Deleted {title}"
+
+    def scope(self, index: int) -> Layer:
+        """The effective layer of a pinned block on the open page."""
+        group = self.group
+        if group is None or not 0 <= index < len(group.pages[self.page].blocks):
+            raise ValueError("Unknown component")
+        block = group.pages[self.page].blocks[index]
+        if block.layer is None:
+            raise ValueError("Component follows the page filter")
+        return self.filters.get(index, block.layer)
+
+
+class Store:
+    """One workspace in one SQLite file."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def read(self) -> Workspace:
+        return self.transact()
+
+    def transact(
+        self,
+        revision: int | None = None,
+        change: Callable[[Workspace], str] | None = None,
+    ) -> Workspace:
+        """Read the workspace, or apply ``change`` if ``revision`` is still current.
+
+        ``change`` mutates the workspace and returns a sentence for the activity
+        log. Raising inside it rolls the transaction back.
+        """
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS workspace "
+                "(id INTEGER PRIMARY KEY, body TEXT)"
+            )
+            db.execute("BEGIN IMMEDIATE" if change else "BEGIN")
+            row = db.execute("SELECT body FROM workspace WHERE id=1").fetchone()
+            state = Workspace.model_validate_json(row[0]) if row else Workspace()
+            if change:
+                if state.revision != revision:
+                    raise ValueError(
+                        "Workspace changed. Read the latest view and retry."
+                    )
+                event = change(state)
+                state.revision += 1
+                entry = Activity(
+                    seq=state.revision, actor=CURRENT_ACTOR.get(), text=event
+                )
+                state.recent = [*state.recent[-(MAX_ACTIVITY - 1) :], entry]
+                db.execute(
+                    "REPLACE INTO workspace VALUES(1, ?)", (state.model_dump_json(),)
+                )
+            return state

@@ -22,7 +22,7 @@ const activityTime = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-type AssistantProps = {
+type AgentDrawerProps = {
   view: View;
   thread: ThreadState & { displayTitle?: string };
   draft: {
@@ -60,7 +60,7 @@ type AssistantProps = {
   };
 };
 
-export function Assistant({ view, thread, draft, wake, drawer, actions }: AssistantProps) {
+export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: AgentDrawerProps) {
   const composerId = useId();
   const contextId = useId();
   const branchId = useId();

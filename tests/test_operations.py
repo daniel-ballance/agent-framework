@@ -7,9 +7,9 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from agent_core.catalog import REPORTS
+from agent_core.domain.datasets import REPORTS
 from agent_core.tools import create_server
-from agent_core.workbench import Store
+from agent_core.workspace import Store
 
 
 def test_environment(tmp_path: Path) -> None:
@@ -60,7 +60,7 @@ async def exercise(store: Store) -> None:
             },
         )
         await client.call_tool(
-            "open_page", {"revision": 2, "title": "Sync & Polling Sandbox"}
+            "open_page", {"revision": 2, "title": "Live Forms", "page": 1}
         )
         args = {
             "revision": 3,
@@ -76,7 +76,7 @@ async def exercise(store: Store) -> None:
             await client.call_tool(tool.name, {**args, "revision": 2})
         result = (await client.call_tool(tool.name, args)).structured_content
         assert result and result["locked"]
-        model = result["surface"]["createSurface"]["dataModel"]["records1"]
+        model = result["surface"]["createSurface"]["dataModel"]["data1"]
         assert model["revision"] == 4 and model["rows"][1][-1] == "15"
         card = await client.call_tool(
             "render_inline",
@@ -84,5 +84,5 @@ async def exercise(store: Store) -> None:
         )
         assert card.structured_content
         data = card.structured_content["surface"]["createSurface"]["dataModel"]
-        assert data["records0"]["rows"] == model["rows"]
-        assert data["records0"].get("revision") is None
+        assert data["data0"]["rows"] == model["rows"]
+        assert data["data0"].get("revision") is None

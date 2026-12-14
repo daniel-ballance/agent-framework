@@ -1,6 +1,14 @@
+/**
+ * Row forms discovered from the server.
+ *
+ * Any MCP tool whose metadata carries an `agent-core/form` binding becomes a
+ * row action on the Records block showing that dataset. Nothing here names a
+ * tool: add one in Python (agent_core/forms.py) and it appears.
+ */
 import { z } from "zod";
-import { getClient, operationNames } from "./console";
+import { getClient } from "./console";
 
+const FORM_META = "agent-core/form";
 const field = z.object({
   type: z.enum(["string", "integer"]),
   enum: z.array(z.string()).optional(),
@@ -9,7 +17,7 @@ const field = z.object({
   maximum: z.number().optional(),
 });
 const operation = z.object({
-  name: z.enum(operationNames),
+  name: z.string(),
   title: z.string(),
   description: z.string(),
   inputSchema: z.object({
@@ -17,7 +25,7 @@ const operation = z.object({
     required: z.array(z.string()),
   }),
   _meta: z.object({
-    "agent-core/form": z.object({
+    [FORM_META]: z.object({
       dataset: z.string(),
       key: z.string(),
       columns: z.record(z.string()),
@@ -25,6 +33,7 @@ const operation = z.object({
   }),
 });
 export type Operation = z.infer<typeof operation>;
+export const formBinding = (form: Operation) => form._meta[FORM_META];
 
 async function discover() {
   const client = await getClient();
@@ -33,9 +42,9 @@ async function discover() {
   do {
     const page = await client.listTools({ cursor });
     for (const tool of page.tools) {
-      if (!operationNames.some((name) => name === tool.name)) continue;
+      if (!tool._meta || !(FORM_META in tool._meta)) continue;
       const form = operation.parse(tool);
-      forms.set(form._meta["agent-core/form"].dataset, form);
+      forms.set(formBinding(form).dataset, form);
     }
     cursor = page.nextCursor;
   } while (cursor);
@@ -43,6 +52,7 @@ async function discover() {
 }
 
 let pending: ReturnType<typeof discover> | undefined;
+/** Form tools by dataset name, fetched once per page load. */
 export function operations() {
   pending ??= discover().catch((error) => {
     pending = undefined;

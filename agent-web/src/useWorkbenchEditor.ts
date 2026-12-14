@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { importGroup } from "./lib/files";
+import { blockLabel } from "./catalog/gallery";
 import {
-  blockLabel,
   uniqueWorkbenchTitle,
   type Action,
   type Block,
@@ -518,8 +518,9 @@ export function useWorkbenchEditor({
     const { workbench, fromTitle, fromPage } = undo;
     const archivedView = await change("archive_group", { title: workbench });
     if (archivedView) {
-      await change("delete_group", { title: workbench });
-      if (fromTitle !== "Stack Overview" || fromPage !== 0) {
+      // Deleting lands wherever the server chooses. Go back to where the copy was made.
+      const landed = await change("delete_group", { title: workbench });
+      if (landed?.group?.title !== fromTitle || landed.page !== fromPage) {
         await change("open_page", { title: fromTitle, page: fromPage });
       }
       setEditing(false);
@@ -576,7 +577,8 @@ export function useWorkbenchEditor({
     view && isEditing && currentPage
       ? {
           blocks: currentPage.blocks,
-          datasets: view.datasets,
+          sources: view.sources,
+          layers: view.layers,
           busy: editBusy,
           openSettings,
           advancedOpen,

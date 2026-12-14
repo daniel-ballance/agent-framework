@@ -52,3 +52,20 @@ test("parseNote parses headings, lists, callouts, and inline code/bold safely", 
     },
   ]);
 });
+
+test("a fenced block keeps its lines and takes the opening line as its caption", () => {
+  expect(
+    parseNote("Before.\n\n```src/app.py\ndef f():\n\n    return `x`\n```\nAfter **it**."),
+  ).toEqual([
+    { kind: "paragraph", inlines: [{ kind: "text", value: "Before." }] },
+    { kind: "code", caption: "src/app.py", text: "def f():\n\n    return `x`" },
+    {
+      kind: "paragraph",
+      inlines: [
+        { kind: "text", value: "After " },
+        { kind: "strong", value: "it" },
+        { kind: "text", value: "." },
+      ],
+    },
+  ]);
+});

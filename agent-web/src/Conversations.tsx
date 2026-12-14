@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { listConversations, type Entry } from "./lib/history";
+import { isOngoing } from "./lib/routes";
 import type { DraftEntry } from "./useConsole";
 import "./styles/history.css";
 
@@ -24,13 +25,7 @@ const stamp = new Intl.DateTimeFormat(undefined, {
 
 function originText(entry: Entry) {
   if (!entry.source) return null;
-  const from =
-    entry.source_label ||
-    (entry.source === "ongoing" ||
-    entry.source.startsWith("ongoing-") ||
-    entry.source.startsWith("console")
-      ? "Ongoing"
-      : "Conversation");
+  const from = entry.source_label || (isOngoing(entry.source) ? "Ongoing" : "Conversation");
   const base = `Branched from ${from}`;
   return entry.origin_location ? `${base} · ${entry.origin_location}` : base;
 }

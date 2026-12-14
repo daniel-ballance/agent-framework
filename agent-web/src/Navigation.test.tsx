@@ -20,9 +20,10 @@ function setup(mobile = false) {
   const view: View = {
     revision: 1,
     groups: ["Stack Overview", "Custom Lab"],
-    datasets: [],
+    sources: {},
+    layers: [],
     ongoingId: "ongoing",
-    sections: { "Protocols & Streaming": ["Stack Overview"] },
+    sections: [{ title: "Protocols & Streaming", icon: "cable", groups: ["Stack Overview"] }],
     builtIns: { "Stack Overview": ["Overview", "Catalog"] },
     destinations: { "Custom Lab": ["Overview", "Summary"] },
     group: {
@@ -32,7 +33,9 @@ function setup(mobile = false) {
     },
     archived: ["Old bench"],
     locked: false,
+    level: { number: 0, name: "Human driven" },
     agentEnabled: false,
+    starters: [],
     recent: [],
     page: 0,
     surface: null,

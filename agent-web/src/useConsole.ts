@@ -7,10 +7,10 @@ import { useThread } from "./useThread";
 import { useWorkspace } from "./useWorkspace";
 import type { Action } from "./lib/console";
 
-const threadStorageKey = "fieldwork.assistant.thread";
-const draftIdStorageKey = "fieldwork.assistant.draft-id";
-const draftTitleStorageKey = "fieldwork.assistant.draft-title";
-const draftsStorageKey = "fieldwork.assistant.drafts";
+const threadStorageKey = "fieldwork.agent.thread";
+const draftIdStorageKey = "fieldwork.agent.draft-id";
+const draftTitleStorageKey = "fieldwork.agent.draft-title";
+const draftsStorageKey = "fieldwork.agent.drafts";
 
 function readStorage(key: string): string | null {
   try {

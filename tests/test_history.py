@@ -1,4 +1,4 @@
-"""Round-trip server-held AG-UI history, Ongoing continuity, and legacy migration."""
+"""Round-trip server-held AG-UI history, Ongoing continuity, and older topic ids."""
 
 import asyncio
 import json
@@ -18,10 +18,11 @@ from pydantic_ai_harness.step_persistence import SqliteStepStore
 
 from agent_core.api import create_app
 from agent_core.conversations import Directory, History, Thread
+from agent_core.definitions import Block, Group, Page
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
-from agent_core.workbench import Block, Group, Page, Store
+from agent_core.workspace import Store
 
 
 def run_turn(path: Path, thread: str, prompt: str, expected: int) -> None:
@@ -209,39 +210,26 @@ def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
     assert chats == {fork.id: "ongoing", chat.id: None}
 
 
-def test_legacy_database_upgrades_end_to_end(tmp_path: Path) -> None:
-    path = tmp_path / "legacy.db"
+def test_older_console_ids_remain_ongoing_topics(tmp_path: Path) -> None:
+    path = tmp_path / "older.db"
 
     def call(tool_name: str, /, **kwargs: Any) -> dict[str, Any]:
         return asyncio.run(tool(path, tool_name, **kwargs))
 
-    # Seed an old-shape SQLite DB with console*, a saved chat, and legacy workspace.
+    # Ongoing topics minted before the "ongoing-" prefix used "console" ids.
     run_turn(path, "console", "Old console session", 1)
     run_turn(path, "console-2", "Second console session", 1)
-    run_turn(path, "chat-legacy", "Legacy purpose chat", 1)
-    legacy_workspace = json.dumps(
-        {
-            "revision": 3,
-            "active": "Inventory",
-            "console_id": "console-2",
-            "chat_id": "chat-legacy",
-            "page": 0,
-            "platform": "All",
-            "selected": None,
-            "filters": {},
-            "recent": ["Opened Inventory / Overview"],
-        }
-    )
+    run_turn(path, "chat-older", "Older purpose chat", 1)
+    workspace = json.dumps({"revision": 3, "ongoing_id": "console-2"})
     with closing(sqlite3.connect(path)) as db, db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY, body TEXT)"
         )
-        db.execute("REPLACE INTO workspace VALUES(1, ?)", (legacy_workspace,))
+        db.execute("REPLACE INTO workspace VALUES(1, ?)", (workspace,))
 
-    # Reading the upgraded database via MCP maps active & ongoing_id seamlessly.
     snap = Snapshot.model_validate(call("read_console"))
     assert snap.ongoing_id == "console-2"
-    assert snap.group is not None and snap.group.title == "Stack Overview"
+    assert snap.group is not None and snap.group.title == "The Bets"
 
     active_history = History.model_validate(
         call("read_conversation", thread_id=snap.ongoing_id)
@@ -253,9 +241,9 @@ def test_legacy_database_upgrades_end_to_end(tmp_path: Path) -> None:
 
     # Directory lists only the saved purpose-driven conversation (no console*).
     directory = Directory.model_validate(call("list_conversations"))
-    assert [c.id for c in directory.conversations] == ["chat-legacy"]
+    assert [c.id for c in directory.conversations] == ["chat-older"]
 
-    # New topic after upgrade keeps both legacy console* topics readable above.
+    # A new topic keeps both older topics readable above the divider.
     fresh = Snapshot.model_validate(call("new_topic", revision=3))
     assert fresh.ongoing_id.startswith("ongoing-")
     after_reset = History.model_validate(
@@ -373,13 +361,13 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
 
-    # Turn 0 on Stack Overview > Overview.
+    # Turn 0 on The Bets > Thesis.
     send_simple_turn(path, "ongoing", "Can you explain how FastMCP works here?", "t0")
     # Run > 8 actions so a short log would evict the navigation trail.
     rev = 0
-    call("open_page", revision=rev, title="MCP Form Demos")
+    call("open_page", revision=rev, title="Web Platform")
     rev += 1
-    call("open_page", revision=rev, title="Stack Overview", page=0)
+    call("open_page", revision=rev, title="The Bets", page=0)
     rev += 1
     for layer in (
         "Web",
@@ -395,13 +383,13 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
         rev += 1
     call("select_technology", revision=rev, name="React 19")
     rev += 1
-    call("open_page", revision=rev, title="MCP Form Demos")
+    call("open_page", revision=rev, title="Web Platform")
 
-    # Turn 1 on MCP Form Demos gets the full trail since Turn 0 with actor + time.
+    # Turn 1 on Web Platform gets the full trail since Turn 0 with actor + time.
     inst = send_simple_turn(
         path, "ongoing", "What have I been doing since we last spoke?", "t1"
     )
-    assert "Opened MCP Form Demos" in inst
+    assert "Opened Web Platform" in inst
     assert "Filtered to Web" in inst
     assert "Selected React 19" in inst
     assert "'person'" in inst
@@ -409,8 +397,8 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
 
     ongoing = load("ongoing")
     assert [(t.index, t.location) for t in ongoing.turns] == [
-        (0, "Stack Overview \u203a Overview"),
-        (1, "MCP Form Demos"),
+        (0, "The Bets \u203a Thesis"),
+        (1, "Web Platform"),
     ]
 
 
@@ -424,7 +412,7 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
         return History.model_validate(call("read_conversation", thread_id=thread))
 
     send_simple_turn(path, "ongoing", "Check FastMCP setup", "b0")
-    call("open_page", revision=0, title="MCP Form Demos")
+    call("open_page", revision=0, title="Web Platform")
     send_simple_turn(path, "ongoing", "Review the open demos", "b1")
     ongoing = load("ongoing")
 
@@ -439,8 +427,8 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
     assert branched.title == "Explore FastMCP form demos"
     assert branched.source == "ongoing"
     assert branched.source_label == "Ongoing"
-    assert branched.origin_location == "MCP Form Demos"
-    assert Store(path).read().active == "MCP Form Demos"
+    assert branched.origin_location == "Web Platform"
+    assert Store(path).read().active == "Web Platform"
 
     ongoing_after = load("ongoing")
     assert len(ongoing_after.branches) == 1
@@ -450,7 +438,7 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
 
     branch_history = load(branched.id)
     assert branch_history.source_label == "Ongoing"
-    assert branch_history.origin_location == "MCP Form Demos"
+    assert branch_history.origin_location == "Web Platform"
     assert len(branch_history.turns) == 2
 
     # Rename updates both the branch and Ongoing's marker; Ongoing cannot rename.

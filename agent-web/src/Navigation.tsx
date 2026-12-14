@@ -4,10 +4,13 @@ import {
   Cable,
   Check,
   ChevronRight,
+  Compass,
   Cpu,
+  FlaskConical,
   LayoutDashboard,
   MessagesSquare,
   Monitor,
+  MousePointerClick,
   Plus,
   Trash2,
   Upload,
@@ -17,6 +20,17 @@ import {
 import { PageLink } from "./PageLink";
 import type { View } from "./lib/console";
 import "./styles/navigation.css";
+
+/** Icons the server may name for a section (agent_core.domain.pages.Icon). */
+const ICONS: Record<string, typeof Monitor> = {
+  compass: Compass,
+  pointer: MousePointerClick,
+  cable: Cable,
+  cpu: Cpu,
+  monitor: Monitor,
+  flask: FlaskConical,
+  wrench: Wrench,
+};
 
 type NavigationProps = {
   view: View;
@@ -69,17 +83,11 @@ function Rail({
   const timer = useRef<number | undefined>(undefined);
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<{ title: string; preview: boolean } | null>(null);
-  const icons: Record<string, typeof Monitor> = {
-    "Protocols & Streaming": Cable,
-    "UI & Web Platform": Monitor,
-    "Agent & Backend": Cpu,
-    "Demos & Tooling": Wrench,
-  };
   const categories = [
-    ...Object.entries(view.sections).map(([title, names]) => ({
+    ...view.sections.map(({ title, icon, groups }) => ({
       title,
-      icon: icons[title] ?? Monitor,
-      groups: Object.fromEntries(names.map((name) => [name, view.builtIns[name] ?? []])),
+      icon: ICONS[icon] ?? Monitor,
+      groups: Object.fromEntries(groups.map((name) => [name, view.builtIns[name] ?? []])),
       builtIn: true,
     })),
     { title: "Workbenches", icon: LayoutDashboard, groups: view.destinations, builtIn: false },

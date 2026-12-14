@@ -474,37 +474,57 @@
   border-radius: 3px;
   background: #bfd1e5;
 }
-.thumb-summary {
+.thumb-tiles {
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
 }
-.thumb-summary i {
+.thumb-tiles i {
   height: 24px;
   background: #d5e3f3;
 }
-.thumb-platforms i {
+.thumb-bars i {
   height: 6px;
   background: #5b93db;
 }
-.thumb-platforms i:nth-child(2) {
+.thumb-bars i:nth-child(2) {
   background: #35a894;
 }
-.thumb-platforms i:nth-child(3) {
+.thumb-bars i:nth-child(3) {
   background: #8f77cf;
 }
-.thumb-table i,
-.thumb-records i {
+.thumb-table i {
   height: 6px;
 }
-.thumb-table i.thumb-head,
-.thumb-records i.thumb-head {
+.thumb-table i:first-child {
   height: 8px;
   background: #8aa9cb;
 }
-.thumb-records i:not(.thumb-head) {
-  background: #a5d5c9;
+.thumb-cards {
+  grid-template-columns: repeat(2, 1fr);
 }
-.thumb-note i {
+.thumb-cards i {
+  height: 11px;
+  background: #d5e3f3;
+  border-inline-start: 3px solid #5b93db;
+}
+.thumb-steps {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+.thumb-steps i {
+  height: 16px;
+  background: #cfe9e3;
+  box-shadow: 6px 0 0 -4px #35a894;
+}
+.thumb-stairs {
+  align-content: end;
+  gap: 3px;
+}
+.thumb-stairs i {
+  height: 5px;
+  background: #8f77cf;
+}
+.thumb-lines i {
   height: 5px;
   background: #c5d2df;
 }

@@ -15,7 +15,7 @@ from pydantic_evals.evaluators import EqualsExpected
 from agent_core.agent import Cursor, create_agent
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
-from agent_core.workbench import Store
+from agent_core.workspace import Store
 
 
 class Command(BaseModel):

@@ -1,15 +1,23 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { createComponentImplementation } from "@a2ui/react";
 import { Pencil } from "lucide-react";
 import { z } from "zod";
-import { operations, type Operation } from "./lib/operations";
-import type { Action, Block } from "./lib/console";
+import { formBinding, operations, type Operation } from "../lib/operations";
+import type { Action, Block } from "../lib/console";
+import { Actions, blockProps } from "./shared";
+
+/**
+ * Records: a named table. When the table is live (it carries a revision) and a
+ * tool on the server is bound to its dataset, each row gains an action whose
+ * dialog is built from that tool's JSON Schema. See lib/operations.ts.
+ */
 
 const reportSchema = z.object({
   title: z.string(),
   columns: z.array(z.string()),
   rows: z.array(z.array(z.string())),
-  // Earlier inline cards predate the editable reports.
   dataset: z.string().optional(),
+  // Present only on a page. Preview cards are snapshots and offer no actions.
   revision: z.number().nullish(),
 });
 type Edit = {
@@ -33,7 +41,7 @@ function OperationForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const { operation, revision, values } = edit;
-  const { key, columns } = operation._meta["agent-core/form"];
+  const { key, columns } = formBinding(operation);
   const { properties, required } = operation.inputSchema;
   const target = values[columns[key]!]!;
   useEffect(() => {
@@ -56,6 +64,7 @@ function OperationForm({
           e.preventDefault();
           if (saving) return;
           const data = new FormData(e.currentTarget);
+          // The revision from when the dialog opened: a newer change wins.
           const args: Record<string, unknown> = { revision, [key]: target };
           const changed = [];
           for (const [name, value] of data) {
@@ -155,7 +164,7 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
       disposed = true;
     };
   }, [dataset, live]);
-  const binding = operation?._meta["agent-core/form"];
+  const binding = operation && formBinding(operation);
   return (
     <>
       <section className="card grid report">
@@ -226,3 +235,8 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
     </>
   );
 }
+
+export const records = createComponentImplementation(
+  { name: "Records", schema: blockProps },
+  ({ props }) => <Report data={props.data} act={useContext(Actions)} notify={props.notify} />,
+);

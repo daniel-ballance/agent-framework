@@ -3,12 +3,20 @@ import { execFileSync } from "node:child_process";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import axe from "axe-core";
+import { AgentLevel } from "./catalog/shared";
 import { Surface } from "./Surface";
 import { viewSchema } from "./lib/console";
 
 afterEach(cleanup);
 
-test("the React catalog renders Python's surface and routes a staged filter", async () => {
+// Real server output, so the Python projection and the React catalog are tested
+// against each other and not against a hand-written fixture.
+function serverViews(...workspaces: string[]) {
+  return snapshots(...workspaces.map((ws) => `${ws}, False`));
+}
+
+/** One view per argument list for `agent_core.surface.snapshot`. */
+function snapshots(...calls: string[]) {
   const wire = execFileSync(
     "uv",
     [
@@ -19,31 +27,38 @@ test("the React catalog renders Python's surface and routes a staged filter", as
       "python",
       "-c",
       [
+        "from agent_core.levels import Level",
         "from agent_core.surface import snapshot",
-        "from agent_core.workbench import Workspace",
-        "print(snapshot(Workspace(), False).model_dump_json())",
-        "print(snapshot(Workspace(layer='Web', revision=1), False).model_dump_json())",
+        "from agent_core.workspace import Workspace",
+        ...calls.map((call) => `print(snapshot(${call}).model_dump_json())`),
       ].join("\n"),
     ],
     { encoding: "utf8" },
   );
-  const [first, filtered] = wire
+  return wire
     .trim()
     .split("\n")
     .map((line) => viewSchema.parse(JSON.parse(line)));
+}
+
+test("the React catalog renders Python's surface and routes a staged filter", async () => {
+  const [first, filtered] = serverViews(
+    "Workspace(page=1)",
+    "Workspace(page=1, layer='Web', revision=1)",
+  );
   const surface = first?.surface;
   if (!surface) throw new Error("Missing stack overview");
   const act = vi.fn(async () => true);
   const { rerender, container } = render(<Surface message={surface} act={act} />);
   expect(await screen.findByText("FastMCP")).toBeTruthy();
-  expect(screen.getByRole("heading", { level: 2, name: "What Fieldwork is testing" })).toBeTruthy();
-  const button = screen.getByRole("button", { name: /^Web\s*3$/ });
+  expect(screen.getByRole("heading", { level: 2, name: "What it is built from" })).toBeTruthy();
+  const button = screen.getByRole("button", { name: /^Web\s*4$/ });
   button.focus();
   fireEvent.click(button);
   expect(act).toHaveBeenCalledWith("filter_stack", { layer: "Web" }, "stage");
   if (!filtered?.surface) throw new Error("Missing filtered stack");
   rerender(<Surface message={filtered.surface} act={act} />);
-  expect(await screen.findByText("3 results")).toBeTruthy();
+  expect(await screen.findByText("4 results")).toBeTruthy();
   expect(screen.queryByText("FastMCP")).toBeNull();
   expect(document.activeElement).toBe(button);
   expect(screen.getByRole("table", { name: "Web stack technologies" })).toBeTruthy();
@@ -58,7 +73,7 @@ test("the React catalog renders Python's surface and routes a staged filter", as
   const placement = {
     surfaceId: filtered.surface.createSurface.surfaceId,
     index: 3,
-    message: "Technology catalog added to Overview",
+    message: "Technology catalog added to The Stack",
   };
   rerender(<Surface message={filtered.surface} act={act} placement={placement} />);
   expect(screen.getByText(placement.message).parentElement).toBe(slot);
@@ -67,4 +82,62 @@ test("the React catalog renders Python's surface and routes a staged filter", as
   rerender(<Surface message={filtered.surface} act={act} />);
   expect(screen.queryByText(placement.message)).toBeNull();
   expect(document.activeElement).toBe(slot);
+});
+
+test("bets and flows render from the server and a ledger tile opens its page", async () => {
+  const [ledger, single] = serverViews("Workspace()", "Workspace(active='MCP Drives the UI')");
+  if (!ledger?.surface || !single?.surface) throw new Error("Missing bet pages");
+  const act = vi.fn(async () => true);
+  const { container, unmount } = render(<Surface message={ledger.surface} act={act} />);
+  expect(await screen.findByRole("heading", { name: "One action, two callers" })).toBeTruthy();
+  expect(screen.getByText("agent-web/src/catalog/Stack.tsx")).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: /^Read the argument for / })).toHaveLength(10);
+  fireEvent.click(screen.getByRole("link", { name: "Read the argument for One tool surface" }));
+  expect(act).toHaveBeenCalledWith("open_page", { title: "MCP Drives the UI", page: 0 });
+  const report = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(report.violations.map((v) => v.id)).toEqual([]);
+  unmount();
+
+  render(<Surface message={single.surface} act={act} />);
+  expect(await screen.findByRole("heading", { level: 2, name: "One tool surface" })).toBeTruthy();
+  for (const part of ["The objection", "What it buys", "What it costs", "Read it in the code"])
+    expect(screen.getByRole("heading", { level: 3, name: part })).toBeTruthy();
+  expect(screen.getByText("tests/test_parity.py")).toBeTruthy();
+  // A code excerpt in a note keeps its file path as the caption.
+  expect(document.querySelector(".note-code figcaption")?.textContent).toMatch(/^src\//);
+});
+
+test("the ladder shows all four levels and marks the one this console runs at", async () => {
+  const [view] = snapshots("Workspace(active='Four Levels'), Level.SUPERVISED");
+  if (!view?.surface) throw new Error("Missing the ladder page");
+  expect(view.level).toEqual({ number: 2, name: "Agent driven, human supervised" });
+  // The server only suggests what this level can honour.
+  const offered = view.starters.map((starter) => starter.label);
+  expect(offered).toContain("Filter to Python");
+  expect(offered).not.toContain("Show the SQLite bet");
+
+  const { container } = render(
+    <AgentLevel value={view.level.number}>
+      <Surface message={view.surface} act={vi.fn(async () => true)} />
+    </AgentLevel>,
+  );
+  const stairs = await screen.findByRole("list", { name: "Levels of agent involvement" });
+  expect(stairs.children).toHaveLength(4);
+  expect(stairs.querySelector('[aria-current="step"]')?.textContent).toContain("Level 2");
+  expect(screen.getAllByText("This console")).toHaveLength(2);
+  for (const name of [
+    "Human driven",
+    "Human driven, agent assisted",
+    "Agent driven, human supervised",
+    "Agent driven",
+  ])
+    expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+  expect(
+    screen.getAllByRole("heading", { level: 3, name: "What it forces you to build" }),
+  ).toHaveLength(4);
+  // Each level lists the tools it hands the agent; level 0 hands it none.
+  expect(screen.getByText("Nothing. There is no agent at this level.")).toBeTruthy();
+  expect(screen.getAllByText("render_inline").length).toBeGreaterThan(0);
+  const report = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(report.violations.map((v) => v.id)).toEqual([]);
 });

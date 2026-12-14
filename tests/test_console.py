@@ -11,10 +11,11 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from agent_core.api import create_app
+from agent_core.definitions import Block, Group, Page
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
-from agent_core.workbench import Block, Group, Page, Store
+from agent_core.workspace import Store
 
 
 def test_workspace(tmp_path: Path) -> None:
@@ -34,11 +35,10 @@ async def exercise_tools(store: Store) -> None:
         initial = result.structured_content
         view = Snapshot.model_validate(initial)
         assert view.locked and not view.agent_enabled
-        assert len(view.groups) == 12
-        assert view.built_ins["Stack Overview"] == [
-            "Overview",
-            "Catalog",
-        ]
+        assert len(view.groups) == 14
+        assert view.built_ins["The Bets"] == ["Thesis", "The Stack"]
+        assert view.sources["Bets"][0] == "All bets"
+        assert view.layers == ["Protocols", "Python", "Web"]
         assert initial is not None
         group = initial["group"]
         with pytest.raises(ToolError, match="locked"):
@@ -117,7 +117,7 @@ def test_agent_changes_shared_view(tmp_path: Path) -> None:
     assert any(e["type"] == "TOOL_CALL_RESULT" for e in events)
     view = next(e["snapshot"] for e in events if e["type"] == "STATE_SNAPSHOT")
     rows = view["surface"]["createSurface"]["dataModel"]["stack"]["rows"]
-    assert len(rows) == 3
+    assert len(rows) == 4
     assert {row["layer"] for row in rows} == {"Web"}
     assert Store(settings.database).read().layer == "Web"
 

@@ -10,11 +10,12 @@ from fastmcp.exceptions import ToolError
 
 from agent_core.agent import create_agent
 from agent_core.api import create_app
+from agent_core.definitions import Block
 from agent_core.providers import resolve_model
 from agent_core.settings import Settings
 from agent_core.surface import Preview, Snapshot
 from agent_core.tools import create_server
-from agent_core.workbench import Block, Store
+from agent_core.workspace import Store
 
 
 def test_terra_and_manual_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -45,7 +46,7 @@ async def promotion(store: Store) -> None:
             card.surface.model_dump(by_alias=True)["createSurface"]["dataModel"][
                 "stack"
             ]["runtime"]
-            == 2
+            == 3
         )
         assert store.read().revision == 0
         with pytest.raises(ToolError, match="visible"):

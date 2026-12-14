@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,143 +11,24 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { BlockGallery } from "./catalog/BlockGallery";
 import { GroupActions } from "./GroupActions";
 import { PageLink } from "./PageLink";
 import { Surface, type Placement } from "./Surface";
 import type { useWorkbenchEditor } from "./useWorkbenchEditor";
 import type { Action, Block, Group, View } from "./lib/console";
 
-type GalleryItem = {
-  component: Block["component"];
-  title: string;
-  description: string;
-  thumb: string;
-};
-
-const GALLERY_ITEMS: GalleryItem[] = [
-  {
-    component: "Summary",
-    title: "Summary",
-    description: "Total, Runtime, and Tooling technology counts.",
-    thumb: "summary",
-  },
-  {
-    component: "Layers",
-    title: "Stack layers",
-    description: "Layer breakdown bars that filter the page.",
-    thumb: "platforms",
-  },
-  {
-    component: "StackTable",
-    title: "Technology catalog",
-    description: "Filterable project tech stack with selectable rows.",
-    thumb: "table",
-  },
-  {
-    component: "Records",
-    title: "Records",
-    description: "Live dataset table with optional MCP row actions.",
-    thumb: "records",
-  },
-  {
-    component: "Note",
-    title: "Note",
-    description: "Explanatory prose or demo walkthrough note.",
-    thumb: "note",
-  },
-];
-
-function BlockThumbnail({ kind }: { kind: string }) {
-  if (kind === "summary") {
-    return (
-      <span className="gallery-thumb thumb-summary" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-    );
-  }
-  if (kind === "platforms") {
-    return (
-      <span className="gallery-thumb thumb-platforms" aria-hidden="true">
-        <i style={{ width: "86%" }} />
-        <i style={{ width: "54%" }} />
-        <i style={{ width: "38%" }} />
-      </span>
-    );
-  }
-  if (kind === "table" || kind === "records") {
-    return (
-      <span className={"gallery-thumb thumb-" + kind} aria-hidden="true">
-        <i className="thumb-head" />
-        <i />
-        <i />
-      </span>
-    );
-  }
-  return (
-    <span className="gallery-thumb thumb-note" aria-hidden="true">
-      <i style={{ width: "92%" }} />
-      <i style={{ width: "78%" }} />
-      <i style={{ width: "56%" }} />
-    </span>
-  );
-}
-
-function BlockGallery({
-  datasets,
-  existingBlocks,
-  busy,
-  full,
-  onAdd,
-}: {
-  datasets: string[];
-  existingBlocks: Block[];
-  busy: boolean;
-  full: boolean;
-  onAdd: (block: Block) => void;
-}) {
-  function defaultBlock(component: Block["component"]): Block {
-    if (component === "Records") {
-      const used = new Set(existingBlocks.map((b) => b.dataset).filter(Boolean));
-      const dataset = datasets.find((d) => !used.has(d)) ?? datasets[0] ?? "MCP Form Demos";
-      return { component: "Records", dataset, notify: "stage", layer: null, text: "" };
-    }
-    return { component, dataset: null, notify: "stage", layer: null, text: "" };
-  }
-
-  return (
-    <div className="block-gallery">
-      {GALLERY_ITEMS.map((item) => (
-        <button
-          key={item.component}
-          type="button"
-          className="gallery-card"
-          disabled={busy || full}
-          onClick={() => onAdd(defaultBlock(item.component))}
-        >
-          <BlockThumbnail kind={item.thumb} />
-          <span className="gallery-meta">
-            <strong>{item.title}</strong>
-            <span>{item.description}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function EmptyWorkbench({
-  datasets,
+  sources,
   busy,
-  agentEnabled,
+  agentBuilds,
   agentRunning,
   onAdd,
   onDescribe,
 }: {
-  datasets: string[];
+  sources: View["sources"];
   busy: boolean;
-  agentEnabled: boolean;
+  agentBuilds: boolean;
   agentRunning: boolean;
   onAdd: (block: Block) => void;
   onDescribe: (prompt: string) => void;
@@ -161,7 +42,7 @@ function EmptyWorkbench({
         onSubmit={(e) => {
           e.preventDefault();
           const trimmed = prompt.trim();
-          if (!trimmed || !agentEnabled || agentRunning) return;
+          if (!trimmed || !agentBuilds || agentRunning) return;
           setPrompt("");
           onDescribe(trimmed);
         }}
@@ -176,18 +57,18 @@ function EmptyWorkbench({
             id={promptId}
             type="text"
             placeholder={
-              agentEnabled
+              agentBuilds
                 ? "e.g. Show a summary and a Python stack table…"
-                : "Agent is off — pick blocks below"
+                : "The agent does not build pages here. Pick blocks below."
             }
-            disabled={!agentEnabled || agentRunning}
+            disabled={!agentBuilds || agentRunning}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
           <button
             type="submit"
             className="primary"
-            disabled={!agentEnabled || agentRunning || !prompt.trim()}
+            disabled={!agentBuilds || agentRunning || !prompt.trim()}
           >
             <Sparkles aria-hidden="true" />
             Ask Agent
@@ -197,7 +78,7 @@ function EmptyWorkbench({
       <div className="empty-gallery">
         <h2>Or start with a block</h2>
         <BlockGallery
-          datasets={datasets}
+          sources={sources}
           existingBlocks={[]}
           busy={busy}
           full={false}
@@ -428,8 +309,16 @@ export function WorkbenchView({
   useEffect(() => {
     if (wb.galleryOpen) galleryRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [wb.galleryOpen]);
+  // A new destination starts at the top. Editing and reveals keep their place.
+  const mainRef = useRef<HTMLElement>(null);
+  const destination = group.title + "\0" + view.page;
+  const keepPlace = wb.isEditing || !!placement;
+  useLayoutEffect(() => {
+    if (!keepPlace && mainRef.current) mainRef.current.scrollTop = 0;
+    // Only a change of destination resets the scroll position.
+  }, [destination]);
   return (
-    <main>
+    <main ref={mainRef}>
       {wb.visibleUndo && (
         <div className="archive-receipt" role="status">
           <span>{wb.visibleUndo.message}</span>
@@ -442,9 +331,8 @@ export function WorkbenchView({
         </div>
       )}
       <span className="section-name">
-        {Object.keys(view.sections).find((section) =>
-          view.sections[section]?.includes(group.title),
-        ) ?? "Workbenches"}
+        {view.sections.find((section) => section.groups.includes(group.title))?.title ??
+          "Workbenches"}
       </span>
       <div className={wb.isEditing ? "toolbar editing-toolbar" : "toolbar"}>
         {wb.isEditing ? (
@@ -554,9 +442,10 @@ export function WorkbenchView({
       )}
       {!locked && currentPage && currentPage.blocks.length === 0 ? (
         <EmptyWorkbench
-          datasets={view.datasets}
+          sources={view.sources}
           busy={wb.editBusy}
-          agentEnabled={view.agentEnabled}
+          // Building a page takes the compose tools, which the agent has at level 3.
+          agentBuilds={view.level.number >= 3}
           agentRunning={agentRunning}
           onAdd={(block) => void wb.addBlock(block)}
           onDescribe={onDescribe}
@@ -604,7 +493,7 @@ export function WorkbenchView({
                   }}
                 >
                   <BlockGallery
-                    datasets={view.datasets}
+                    sources={view.sources}
                     existingBlocks={currentPage.blocks}
                     busy={wb.editBusy}
                     full={currentPage.blocks.length >= 12}

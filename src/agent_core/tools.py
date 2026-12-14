@@ -1,75 +1,56 @@
-"""Both the web client and Pydantic AI discover this same MCP server."""
+"""The MCP server. The browser and the agent both discover exactly these tools.
+
+The browser connects over Streamable HTTP (``api.py`` mounts it at ``/mcp``);
+the agent connects in process (``agent.py``). A tool that changes anything
+takes the caller's ``revision`` and returns the new ``Snapshot``, so neither
+caller has to ask what happened.
+
+Core tools are defined here and work for any subject. Subject tools are
+registered by ``agent_core.domain.tools``.
+"""
 
 from fastmcp import FastMCP
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from agent_core.console import Console
 from agent_core.conversations import register_conversations
-from agent_core.operations import register_operations
-from agent_core.surface import Preview, Snapshot, preview, snapshot, visible
-from agent_core.workbench import Block, Group, Layer, PageContext, Store, Workspace
+from agent_core.definitions import Block, Group, PageContext
+from agent_core.domain import tools as domain_tools
+from agent_core.levels import COMPOSE, OBSERVE, OPERATE, Level
+from agent_core.surface import Preview, Snapshot, preview
+from agent_core.workspace import Store, Workspace
 
 
-def restore_context(ws: Workspace, context: PageContext) -> None:
-    """Ignore an obsolete layout instead of applying overrides to unrelated blocks."""
-    current = ws.page_context
-    if current is None or current.layout != context.layout:
-        return
-    for index in context.filters:
-        ws.scope(index)
-    ws.layer = context.layer
-    ws.filters = context.filters
-    if context.selected is not None and any(
-        row["name"] == context.selected
-        for layer in (ws.layer, *pinned_layers(ws))
-        for row in visible(layer)
-    ):
-        ws.selected = context.selected
-
-
-def pinned_layers(ws: Workspace) -> list[Layer]:
-    group = ws.group
-    if not group:
-        return []
-    return [
-        ws.scope(i)
-        for i, block in enumerate(group.pages[ws.page].blocks)
-        if block.layer is not None
-    ]
-
-
-def create_server(store: Store, enabled: bool, label: str | None = None) -> FastMCP:
+def create_server(
+    store: Store,
+    enabled: bool,
+    label: str | None = None,
+    level: Level = Level.AGENT,
+) -> FastMCP:
+    """Build the server. ``enabled`` says whether a model is configured at all."""
     server = FastMCP("agent-core")
     store.path.parent.mkdir(parents=True, exist_ok=True)
-    register_operations(server, store, enabled, label)
+    console = Console(store, level if enabled else Level.HUMAN, label)
+    register_core(server, console)
     register_conversations(
-        server, store, SqliteConversationStore(database=store.path), enabled, label
+        server, console, SqliteConversationStore(database=store.path)
     )
+    domain_tools.register(server, console)
+    return server
 
-    @server.tool(annotations={"readOnlyHint": True})
+
+def register_core(server: FastMCP, console: Console) -> None:
+    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
     def read_console() -> Snapshot:
         """Read the current page, workbench definition, data and recent activity."""
-        return snapshot(store.read(), enabled, label)
+        return console.read()
 
-    @server.tool(annotations={"readOnlyHint": True})
+    @server.tool(tags={COMPOSE}, annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
         """Show an interactive component in the Agent without changing the page."""
-        return preview(block, selected, store.read())
+        return preview(block, selected, console.store.read())
 
-    @server.tool
-    def add_component(
-        revision: int, block: Block, title: str | None = None, page: int = 0
-    ) -> Snapshot:
-        """Add or promote a block to this editable page or open a named destination."""
-
-        def apply(ws: Workspace) -> str:
-            if title is not None and (title != ws.active or page != ws.page):
-                ws.navigate(title, page)
-            return ws.append(block)
-
-        state = store.transact(revision, apply)
-        return snapshot(state, enabled, label)
-
-    @server.tool
+    @server.tool(tags={OPERATE})
     def open_page(
         revision: int,
         title: str | None,
@@ -81,35 +62,12 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
         def apply(ws: Workspace) -> str:
             event = ws.navigate(title, page)
             if context is not None:
-                restore_context(ws, context)
+                ws.revisit(context)
             return event
 
-        return snapshot(store.transact(revision, apply), enabled, label)
+        return console.change(revision, apply)
 
-    @server.tool
-    def archive_group(revision: int, title: str) -> Snapshot:
-        """Move a custom workbench to the recoverable archive."""
-        return snapshot(
-            store.transact(revision, lambda ws: ws.archive(title)), enabled, label
-        )
-
-    @server.tool
-    def restore_group(revision: int, title: str) -> Snapshot:
-        """Restore and open a previously archived workbench."""
-        return snapshot(
-            store.transact(revision, lambda ws: ws.restore(title)), enabled, label
-        )
-
-    @server.tool
-    def delete_group(revision: int, title: str) -> Snapshot:
-        """Permanently delete a previously archived workbench."""
-        return snapshot(
-            store.transact(revision, lambda ws: ws.delete_archived(title)),
-            enabled,
-            label,
-        )
-
-    @server.tool
+    @server.tool(tags={COMPOSE})
     def save_group(
         revision: int, group: Group, replace: str | None = None, page: int | None = None
     ) -> Snapshot:
@@ -121,47 +79,32 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
                 ws.navigate(group.title, page)
             return event
 
-        state = store.transact(revision, apply)
-        return snapshot(state, enabled, label)
+        return console.change(revision, apply)
 
-    register_stack(server, store, enabled, label)
-    return server
-
-
-def register_stack(
-    server: FastMCP, store: Store, enabled: bool, label: str | None
-) -> None:
-    @server.tool
-    def filter_stack(revision: int, layer: Layer, scope: int | None = None) -> Snapshot:
-        """Filter the stack catalog by layer, or target a pinned block scope."""
-
-        def apply(ws: Workspace) -> str:
-            if ws.group is None:
-                raise ValueError("Open a page first")
-            if scope is None:
-                ws.layer = layer
-            else:
-                ws.scope(scope)
-                ws.filters[scope] = layer
-            ws.selected = None
-            return f"Filtered to {layer} ({len(visible(layer))} technologies)"
-
-        return snapshot(store.transact(revision, apply), enabled, label)
-
-    @server.tool
-    def select_technology(
-        revision: int, name: str | None, scope: int | None = None
+    @server.tool(tags={COMPOSE})
+    def add_component(
+        revision: int, block: Block, title: str | None = None, page: int = 0
     ) -> Snapshot:
-        """Select a visible technology by name, or null to clear the selection."""
+        """Add or promote a block to this editable page or open a named destination."""
 
         def apply(ws: Workspace) -> str:
-            layer = ws.layer if scope is None else ws.scope(scope)
-            if ws.group is None or (
-                name is not None
-                and not any(row["name"] == name for row in visible(layer))
-            ):
-                raise ValueError("Technology is not visible")
-            ws.selected = name
-            return f"Selected {name}" if name is not None else "Cleared selection"
+            if title is not None and (title != ws.active or page != ws.page):
+                ws.navigate(title, page)
+            return ws.append(block)
 
-        return snapshot(store.transact(revision, apply), enabled, label)
+        return console.change(revision, apply)
+
+    @server.tool(tags={COMPOSE})
+    def archive_group(revision: int, title: str) -> Snapshot:
+        """Move a custom workbench to the recoverable archive."""
+        return console.change(revision, lambda ws: ws.archive(title))
+
+    @server.tool(tags={COMPOSE})
+    def restore_group(revision: int, title: str) -> Snapshot:
+        """Restore and open a previously archived workbench."""
+        return console.change(revision, lambda ws: ws.restore(title))
+
+    @server.tool(tags={COMPOSE})
+    def delete_group(revision: int, title: str) -> Snapshot:
+        """Permanently delete a previously archived workbench."""
+        return console.change(revision, lambda ws: ws.delete_archived(title))

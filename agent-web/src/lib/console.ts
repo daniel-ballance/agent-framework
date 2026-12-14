@@ -1,15 +1,35 @@
+/**
+ * The client's whole contract with the server.
+ *
+ * Schemas: Zod mirrors of the Pydantic models in `src/agent_core`. Every MCP
+ * result and AG-UI state event is parsed here before React sees it, so a
+ * change on the Python side that the client has not followed fails in tests.
+ *
+ * Transport: one MCP client and one `request` function for every tool.
+ */
 import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
+import { recordCall } from "./wire";
 
-const components = ["Summary", "Layers", "StackTable", "Note", "Records"] as const;
+// Mirrors agent_core.definitions. `layer` and `dataset` are open strings: the
+// legal values arrive in the snapshot (`layers`, `sources`), not in this file.
 const block = z
   .object({
-    component: z.enum(components),
+    component: z.enum([
+      "Summary",
+      "Layers",
+      "StackTable",
+      "Records",
+      "Bets",
+      "Flow",
+      "Ladder",
+      "Note",
+    ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
     dataset: z.string().nullish(),
-    layer: z.enum(["All", "Protocols", "Python", "Web"]).nullish(),
+    layer: z.string().nullish(),
   })
   .strict();
 const page = z.object({ title: z.string(), blocks: z.array(block) }).strict();
@@ -22,6 +42,8 @@ export const groupSchema = z
   .strict();
 export type Group = z.infer<typeof groupSchema>;
 export type Block = z.infer<typeof block>;
+
+// Mirrors agent_core.surface.Preview.
 export const previewSchema = z.object({
   kind: z.literal("inline"),
   block,
@@ -29,17 +51,26 @@ export const previewSchema = z.object({
   surface: CreateSurfaceMessageSchema,
 });
 export type Preview = z.infer<typeof previewSchema>;
-const activitySchema = z.object({
-  seq: z.number().int(),
-  actor: z.enum(["person", "agent"]),
-  at: z.string(),
-  text: z.string(),
-});
+
+// Mirrors agent_core.surface.Snapshot.
 export const viewSchema = z.object({
   revision: z.number().int(),
-  group: groupSchema.nullable(),
+  // How much the agent may do here, 0 to 3 (agent_core.levels).
+  level: z.object({ number: z.number().int(), name: z.string() }),
+  agentEnabled: z.boolean(),
+  agentLabel: z.string().nullish(),
+  // Requests an empty conversation suggests; the server sends the ones this level can honour.
+  starters: z.array(z.object({ label: z.string(), prompt: z.string() })),
   groups: z.array(z.string()),
+  builtIns: z.record(z.array(z.string())),
+  sections: z.array(z.object({ title: z.string(), icon: z.string(), groups: z.array(z.string()) })),
+  destinations: z.record(z.array(z.string())).default({}),
   archived: z.array(z.string()).optional(),
+  sources: z.record(z.array(z.string())),
+  layers: z.array(z.string()),
+  group: groupSchema.nullable(),
+  page: z.number().int(),
+  locked: z.boolean(),
   pageContext: z
     .object({
       layout: z.string(),
@@ -48,17 +79,16 @@ export const viewSchema = z.object({
       filters: z.record(z.string()),
     })
     .nullish(),
-  ongoingId: z.string(),
-  datasets: z.array(z.string()),
-  sections: z.record(z.array(z.string())),
-  builtIns: z.record(z.array(z.string())),
-  destinations: z.record(z.array(z.string())).default({}),
-  locked: z.boolean(),
-  agentEnabled: z.boolean(),
-  agentLabel: z.string().nullish(),
-  recent: z.array(activitySchema),
-  page: z.number().int(),
   surface: CreateSurfaceMessageSchema.nullable(),
+  ongoingId: z.string(),
+  recent: z.array(
+    z.object({
+      seq: z.number().int(),
+      actor: z.enum(["person", "agent"]),
+      at: z.string(),
+      text: z.string(),
+    }),
+  ),
 });
 export type View = z.infer<typeof viewSchema>;
 
@@ -69,6 +99,7 @@ export function formatLocation(view: View): string {
   return `${group.title} › ${group.pages[view.page]?.title ?? ""}`;
 }
 
+/** What the agent will be told about the current view (Workspace.location_summary). */
 export function formatContext(view: View): string {
   const parts = [formatLocation(view)];
   if (view.group && view.pageContext) {
@@ -83,23 +114,12 @@ export function formatContext(view: View): string {
   }
   return parts.join(" · ");
 }
-export function blockLabel(item: Block): string {
-  if (item.component === "StackTable") return "Technology catalog";
-  if (item.component === "Layers") return "Stack layers";
-  if (item.component === "Records" && item.dataset) return item.dataset;
-  return item.component;
-}
 
 export function uniqueWorkbenchTitle(
   base: string,
   view: Pick<View, "groups" | "archived">,
 ): string {
-  const taken = new Set([
-    ...view.groups,
-    ...(view.archived ?? []),
-    "Inventory",
-    "Asset Inventory & Visibility",
-  ]);
+  const taken = new Set([...view.groups, ...(view.archived ?? [])]);
   const clean = base.trim().slice(0, 64) || "Untitled workbench";
   if (!taken.has(clean)) return clean;
   for (let n = 2; n < 1000; n++) {
@@ -110,24 +130,32 @@ export function uniqueWorkbenchTitle(
   return clean.slice(0, 56) + " " + Date.now().toString().slice(-6);
 }
 
-export const operationNames = [
-  "update_demo_status",
-  "update_eval_scenario",
-  "update_sync_demo",
-] as const;
+/** Tools that change the workspace and answer with a snapshot. */
+type WorkspaceTool =
+  | "open_page"
+  | "save_group"
+  | "add_component"
+  | "archive_group"
+  | "restore_group"
+  | "delete_group"
+  | "new_topic"
+  | "filter_stack"
+  | "select_technology";
+type ConversationTool =
+  | "start_conversation"
+  | "fork_conversation"
+  | "rename_conversation"
+  | "update_preview"
+  | "list_conversations"
+  | "read_conversation";
 
+/**
+ * How a block or shell control changes the workspace. The current revision is
+ * added for the caller. Form tools are discovered at runtime (operations.ts),
+ * so any tool name is accepted; the union keeps the known ones checked.
+ */
 export type Action = (
-  name:
-    | (typeof operationNames)[number]
-    | "filter_stack"
-    | "select_technology"
-    | "open_page"
-    | "archive_group"
-    | "restore_group"
-    | "delete_group"
-    | "save_group"
-    | "add_component"
-    | "new_topic",
+  name: WorkspaceTool | (string & {}),
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -150,30 +178,31 @@ export function getClient() {
   return connection;
 }
 
+/** Call any MCP tool. Returns its structured content or throws its message. */
 export async function request(
-  name:
-    | Parameters<Action>[0]
-    | "start_conversation"
-    | "fork_conversation"
-    | "rename_conversation"
-    | "update_preview"
-    | "read_console"
-    | "list_conversations"
-    | "read_conversation",
+  name: Parameters<Action>[0] | ConversationTool | "read_console",
   args: Record<string, unknown> = {},
 ): Promise<unknown> {
+  const started = performance.now();
   const client = await getClient();
   const result = await client.callTool({ name, arguments: args });
+  const ms = Math.round(performance.now() - started);
+  const entry = { caller: "you" as const, tool: name, args, ms };
   if (result.isError) {
     const error = Array.isArray(result.content) ? result.content[0] : undefined;
     const raw = error?.type === "text" ? error.text : "Console operation failed";
-    throw new Error(raw.replace(/^Error calling tool '[^']+':\s*/, ""));
+    const message = raw.replace(/^Error calling tool '[^']+':\s*/, "");
+    recordCall({ ...entry, error: message });
+    throw new Error(message);
   }
+  const revision = (result.structuredContent as { revision?: unknown } | undefined)?.revision;
+  recordCall({ ...entry, revision: typeof revision === "number" ? revision : undefined });
   return result.structuredContent;
 }
 
+/** Call a tool that answers with a snapshot, and validate it. */
 export async function call(
-  name: Parameters<Action>[0] | "read_console" = "read_console",
+  name: Parameters<Action>[0] = "read_console",
   args: Record<string, unknown> = {},
 ) {
   return viewSchema.parse(await request(name, args));

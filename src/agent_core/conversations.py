@@ -1,4 +1,19 @@
-"""Durable conversation controls shared by the browser and the agent."""
+"""Conversation tools, shared by the browser and the agent like every other tool.
+
+Messages are stored by the harness ``ConversationStore``. This module adds what
+the product needs on top, kept as per-thread metadata:
+
+``turns``      where the person was when each turn started (location markers)
+``last_seq``   the workspace revision the agent has seen (see ``TurnContext``)
+``branches``   markers for threads forked from this one
+``filters``    filter and selection changes a person made to preview cards
+``change_id``  bumped on any metadata change so polling clients notice
+
+There are two kinds of thread. *Ongoing* is the default: it follows the person
+around the console, and "New topic" starts a fresh one while earlier topics
+stay readable. *Conversations* are named for a purpose and listed in a
+directory. Branching copies a thread up to now into a new conversation.
+"""
 
 import re
 from datetime import datetime
@@ -13,12 +28,20 @@ from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
 from pydantic_ai.messages import UserPromptPart
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 
-from agent_core.surface import Preview, Snapshot, preview, snapshot
-from agent_core.workbench import Layer, Store, Workspace
+from agent_core.console import Console
+from agent_core.definitions import Block
+from agent_core.domain.stack import Layer
+from agent_core.levels import OBSERVE, OPERATE
+from agent_core.surface import Preview, Snapshot, preview
+from agent_core.workspace import Store, Workspace
 
 
 def is_ongoing(conversation_id: str) -> bool:
-    """Identify Ongoing topics, including pre-existing console* sessions."""
+    """Whether an id is an Ongoing topic rather than a named conversation.
+
+    ``console`` ids were minted before Ongoing had its own prefix and are
+    still present in older databases.
+    """
     return conversation_id == "ongoing" or conversation_id.startswith(
         ("ongoing-", "console")
     )
@@ -291,15 +314,12 @@ async def branch_thread(
 
 
 def register_conversations(
-    server: FastMCP,
-    store: Store,
-    history: ConversationStore,
-    enabled: bool,
-    label: str | None,
+    server: FastMCP, console: Console, history: ConversationStore
 ) -> None:
+    store = console.store
     register_history(server, store, history)
 
-    @server.tool
+    @server.tool(tags={OPERATE})
     async def start_conversation(title: str | None = None) -> Thread:
         """Create a new purpose-driven conversation without changing the active page."""
         chat_id = f"chat-{uuid4()}"
@@ -313,7 +333,7 @@ def register_conversations(
             raise ValueError("Conversation unavailable")
         return describe(record)
 
-    @server.tool
+    @server.tool(tags={OPERATE})
     def new_topic(revision: int) -> Snapshot:
         """Start a fresh topic in Ongoing. Earlier topics remain readable."""
 
@@ -321,14 +341,14 @@ def register_conversations(
             ws.ongoing_id = f"ongoing-{uuid4()}"
             return "Started a new topic"
 
-        return snapshot(store.transact(revision, apply), enabled, label)
+        return console.change(revision, apply)
 
-    @server.tool
+    @server.tool(tags={OPERATE})
     async def rename_conversation(thread_id: str, title: str) -> Thread:
         """Rename a purpose-driven conversation and keep branch markers in sync."""
         return await rename_thread(history, thread_id, title)
 
-    @server.tool
+    @server.tool(tags={OPERATE})
     async def fork_conversation(
         thread_id: str | None = None,
         expected_version: str | None = None,
@@ -339,7 +359,7 @@ def register_conversations(
 
 
 def register_history(server: FastMCP, store: Store, history: ConversationStore) -> None:
-    @server.tool(annotations={"readOnlyHint": True})
+    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
     async def list_conversations() -> Directory:
         """List saved purpose-driven conversations, newest first."""
         records = await history.list_conversations()
@@ -351,7 +371,7 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
             ]
         )
 
-    @server.tool
+    @server.tool(tags={OPERATE})
     async def update_preview(
         thread_id: str,
         call_id: str,
@@ -396,7 +416,7 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
                 return changed
         raise ValueError("Unknown preview")
 
-    @server.tool(annotations={"readOnlyHint": True})
+    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
     async def read_conversation(thread_id: str, version: str | None = None) -> History:
         """Read public messages for a conversation, skipping unchanged versions."""
         return await read_history(
@@ -449,17 +469,12 @@ def project_messages(
                 try:
                     card = Preview.model_validate_json(item["content"])
                     layer, selected = filters[key]
-                    if layer is not None and layer not in (
-                        "All",
-                        "Protocols",
-                        "Python",
-                        "Web",
-                    ):
-                        continue
-                    changes[key] = preview(
-                        card.block.model_copy(update={"layer": layer}), selected
+                    block = Block.model_validate(
+                        {**card.block.model_dump(), "layer": layer}
                     )
+                    changes[key] = preview(block, selected)
                 except ValidationError, ValueError:
+                    # A card or filter saved under an older catalog.
                     continue
         elif item["role"] != "user":
             continue

@@ -1,3 +1,9 @@
+/*
+ * Base: tokens, element defaults and the app shell.
+ *
+ * Block styles live in catalog.css. Feature styles (chat, navigation, edit
+ * actions, history, wire) live beside the component that imports them.
+ */
 :root {
   color: #182839;
   background: #f2f5f8;
@@ -7,8 +13,16 @@
     sans-serif;
   --line: #dae2ea;
   --muted: #52677c;
+  --ink: #142a40;
   --action: #1555ac;
   --tint: #e9f2ff;
+  --good: #0a7558;
+  --good-tint: #e8f6f1;
+  --warn: #8f5310;
+  --warn-tint: #fdf4e4;
+  --risk: #a33636;
+  --risk-tint: #fdeeee;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 * {
   box-sizing: border-box;
@@ -135,9 +149,37 @@ header small {
   margin-left: auto;
   color: #ccdae7;
 }
+/* The level in force (agent_core.levels). */
+header .level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 11px 3px 4px;
+  border: 1px solid #4a6078;
+  border-radius: 99px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+header .level-chip b {
+  padding: 1px 8px;
+  border-radius: 99px;
+  font: 600 11px/1.5 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0e2236;
+  background: #b8c4d0;
+}
+header .level-1 b {
+  background: #9bcdf2;
+}
+header .level-2 b {
+  background: #65e3cb;
+}
+header .level-3 b {
+  background: #c8b8f7;
+}
 header button,
 .tabs :is(button, a),
-.grid tbody button,
 h2 button,
 [role="alert"] button {
   background: none;
@@ -187,118 +229,6 @@ main {
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 }
-.metrics,
-.platforms {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.card,
-.metrics > div {
-  padding: 18px 20px;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  box-shadow: 0 2px 3px #1c344807;
-}
-.metrics > div {
-  color: var(--muted);
-  font-weight: 500;
-}
-.metrics svg {
-  vertical-align: -3px;
-  margin-right: 8px;
-}
-.metrics strong {
-  display: block;
-  font-size: 30px;
-  line-height: 1.2;
-  color: #142a40;
-  margin-top: 8px;
-}
-.platforms {
-  margin: 14px -9px -6px;
-}
-.platforms button {
-  display: block;
-  border-color: transparent;
-  text-align: left;
-  padding: 9px;
-}
-.platforms b {
-  float: right;
-}
-.platforms span,
-.platforms i {
-  display: block;
-  background: #edf1f5;
-  margin-top: 8px;
-  height: 7px;
-  border-radius: 4px;
-}
-.platforms i {
-  background: #3377d4;
-}
-.platforms button:nth-child(2) i {
-  background: #159782;
-}
-.platforms button:nth-child(3) i {
-  background: #8264cc;
-}
-.grid {
-  padding: 0;
-  overflow: auto;
-}
-.grid h2 {
-  padding: 14px 18px;
-}
-.grid select {
-  font-size: 13px;
-  font-weight: 450;
-  margin-left: auto;
-}
-table {
-  font-size: 13px;
-  border-collapse: separate;
-  border-spacing: 0;
-  width: 100%;
-  text-align: left;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 10px 18px;
-  border-top: 1px solid #e5eaf1;
-}
-th {
-  color: var(--muted);
-  background: #f7f9fc;
-  font-size: 12px;
-  font-weight: 560;
-}
-.grid tbody button {
-  padding: 0;
-  color: var(--action);
-  font-weight: 600;
-}
-.Runtime,
-.Tooling {
-  color: #006a51;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.Tooling {
-  color: #915416;
-}
-.Runtime:before,
-.Tooling:before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  border-radius: 100%;
-}
 .agent-pane {
   background: white;
   flex: 0 0 clamp(355px, 29vw, 460px);
@@ -347,73 +277,6 @@ h2 button:first-of-type {
 .bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.note {
-  display: grid;
-  gap: 12px;
-  line-height: 1.6;
-  color: #203245;
-  overflow-wrap: anywhere;
-  padding: 22px 24px;
-}
-.note h2 {
-  display: block;
-  font-size: 1.125rem;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  color: #142a40;
-  text-wrap: balance;
-}
-.note h2:not(:first-child) {
-  margin-top: 8px;
-}
-.note h3 {
-  font-size: 0.9375rem;
-  font-weight: 640;
-  text-transform: none;
-  letter-spacing: -0.01em;
-  color: #1c344d;
-  text-wrap: balance;
-  margin-top: 4px;
-}
-.note p,
-.note li {
-  max-inline-size: 68ch;
-  text-wrap: pretty;
-}
-.note ul {
-  margin: 0;
-  padding-inline-start: 1.25rem;
-  display: grid;
-  gap: 8px;
-}
-.note li::marker {
-  color: var(--action);
-}
-.note strong {
-  color: #142a40;
-  font-weight: 620;
-}
-.note code {
-  font:
-    0.875em/1.4 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Consolas,
-    monospace;
-  background: #eef3f8;
-  color: #14365d;
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-.note-callout {
-  max-inline-size: 68ch;
-  padding: 11px 14px;
-  border-inline-start: 3px solid var(--action);
-  background: #f3f7fd;
-  border-radius: 0 7px 7px 0;
-  color: #1c344d;
-  text-wrap: pretty;
 }
 .bubble {
   margin-bottom: 12px;
@@ -507,28 +370,19 @@ footer {
   }
 }
 @media (max-width: 700px) {
-  header span,
-  header small,
-  .metrics svg {
+  header span {
     display: none;
   }
   header strong {
     margin-right: auto;
   }
-  .metrics,
-  .platforms {
-    gap: 6px;
-  }
-  .metrics > div,
-  .card:not(.grid) {
-    padding: 10px;
-  }
-  .metrics,
-  .platforms {
-    font-size: 12px;
-  }
-  .platforms button {
-    padding: 5px;
+  /* Keep "Level N" and drop its name, which the Four Levels page spells out. */
+  header .level-chip {
+    margin-left: 0;
+    padding: 0;
+    border: 0;
+    gap: 0;
+    font-size: 0;
   }
   .toolbar .line {
     margin-left: 0;
@@ -538,36 +392,6 @@ footer {
 @media (max-width: 480px) {
   main {
     padding: 18px 12px 32px;
-  }
-  th,
-  td {
-    padding: 11px 6px;
-  }
-  th:first-child,
-  td:first-child {
-    padding-left: 10px;
-  }
-  table,
-  th {
-    font-size: 12px;
-  }
-  .grid h2 {
-    padding: 12px;
-    gap: 6px;
-  }
-  .grid select {
-    max-width: 125px;
-    padding: 6px;
-  }
-  .grid .Runtime:before,
-  .grid .Tooling:before {
-    display: none;
-  }
-  .platforms {
-    margin: 8px 0 0;
-  }
-  .platforms button {
-    padding: 7px 2px;
   }
   dialog {
     padding: 14px;
@@ -627,100 +451,10 @@ dialog::backdrop {
   white-space: nowrap;
   padding: 0;
 }
-.table-scroll {
-  position: relative;
-  overflow: auto;
-  max-block-size: min(65dvh, 36rem);
-  container-type: inline-size;
-}
-.table-scroll:focus-visible {
-  outline-offset: -3px;
-}
-thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-}
-tbody th {
-  position: sticky;
-  inset-inline-start: 0;
-  background: white;
-  font-size: inherit;
-}
-tr.selected th {
-  background: var(--tint);
-}
-.grid tbody button {
-  min-block-size: 24px;
-}
 @media (pointer: coarse) {
   button,
   select {
     min-block-size: 44px;
-  }
-  .grid tbody button {
-    min-block-size: 40px;
-  }
-  tbody th {
-    padding-block: 2px;
-  }
-}
-@container (width < 30rem) {
-  th,
-  td {
-    padding-inline: 6px;
-  }
-  table,
-  thead th {
-    font-size: 12px;
-  }
-  .Runtime:before,
-  .Tooling:before {
-    display: none;
-  }
-}
-@container (width < 21rem) {
-  table,
-  tbody,
-  tr,
-  td,
-  th {
-    display: block;
-  }
-  thead {
-    display: none;
-  }
-  tbody th {
-    inset-block-start: 0;
-    background: #f3f6fa;
-  }
-  td {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 12px;
-  }
-  td[data-label]::before {
-    content: attr(data-label);
-    color: var(--muted);
-  }
-}
-
-.report tbody th {
-  color: inherit;
-  font-weight: 560;
-}
-.report th,
-.report td {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.report h2 {
-  justify-content: space-between;
-}
-@container (width < 21rem) {
-  .report td[data-label]::before {
-    content: attr(data-label);
-    color: var(--muted);
   }
 }
 .section-name {

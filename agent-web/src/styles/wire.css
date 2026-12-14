@@ -1,0 +1,175 @@
+/* The wire log: the last row of the shell grid (navigation.css). */
+.wire {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  background: #0f2135;
+  color: #c9d8e8;
+  color-scheme: dark;
+  font-size: 12px;
+  z-index: 4;
+}
+.wire summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+  cursor: pointer;
+  list-style: none;
+  min-block-size: 34px;
+}
+.wire summary::-webkit-details-marker {
+  display: none;
+}
+.wire summary:hover {
+  background: #152c45;
+}
+.wire svg {
+  width: 14px;
+  height: 14px;
+}
+.wire-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #65e3cb;
+}
+.wire-latest,
+.wire li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.wire-latest {
+  flex: 1;
+}
+.wire-hint {
+  color: #8fa6bd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wire-caller {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-weight: 650;
+  font-size: 11px;
+  line-height: 18px;
+  color: #0f2135;
+  background: #8fbcf7;
+}
+.caller-agent {
+  background: #65e3cb;
+}
+.wire-call {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px/1.5 var(--mono);
+  color: #9fb6cf;
+}
+.wire-call b {
+  margin-inline-end: 6px;
+  color: #f1f6fb;
+  font-weight: 600;
+}
+.wire-result {
+  flex: none;
+  color: #8fa6bd;
+}
+.wire-failed .wire-result {
+  flex: 0 1 auto;
+  color: #ffb4a4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wire-count {
+  flex: none;
+  color: #8fa6bd;
+  font-variant-numeric: tabular-nums;
+}
+.wire-chevron {
+  flex: none;
+  transition: rotate 0.15s;
+}
+.wire[open] .wire-chevron {
+  rotate: 180deg;
+}
+.wire-body {
+  max-block-size: min(38dvh, 22rem);
+  overflow: auto;
+  padding: 4px 16px 14px;
+  border-block-start: 1px solid #223c58;
+}
+.wire-about {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  margin-block: 10px;
+}
+.wire-about p {
+  max-inline-size: 96ch;
+  line-height: 1.55;
+  color: #a9bdd2;
+}
+.wire-about code {
+  font: 12px var(--mono);
+  color: #e3edf7;
+}
+.wire-body button {
+  margin-inline-start: auto;
+  flex: none;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: #dbe7f3;
+  background: transparent;
+  border-color: #36536f;
+}
+.wire-body button:hover:enabled {
+  color: white;
+  background: #1c3855;
+}
+.wire ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wire li {
+  padding-block: 5px;
+  border-block-start: 1px solid #1b334d;
+}
+.wire time {
+  flex: none;
+  color: #7890a8;
+  font: 11.5px var(--mono);
+}
+.wire li .wire-call {
+  flex: 1;
+}
+@media (max-width: 700px) {
+  .wire summary {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .wire-count,
+  .wire-latest .wire-result {
+    display: none;
+  }
+  .wire li {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wire-chevron {
+    transition: none;
+  }
+}

@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, PanelTop, Plus } from "lucide-react";
 import { Surface } from "./Surface";
-import {
-  blockLabel,
-  changePreview,
-  type Action,
-  type Block,
-  type Preview,
-  type View,
-} from "./lib/console";
+import { blockLabel } from "./catalog/gallery";
+import { changePreview, type Action, type Block, type Preview, type View } from "./lib/console";
 
 export type PreviewContext = {
   view: View;
@@ -88,7 +82,10 @@ export function PreviewCard({
   );
   const full = page?.blocks.length === 12;
   const title = blockLabel(block);
-  const interact: Action = async (name, args) => {
+  // Filtering or selecting inside a card changes the card, not the workspace.
+  // Anything else a block does (following a link, say) is a real action.
+  const interact: Action = async (name, args, notify) => {
+    if (name !== "filter_stack" && name !== "select_technology") return act(name, args, notify);
     if (busy || !threadId) return false;
     setBusy(true);
     setIssue("");

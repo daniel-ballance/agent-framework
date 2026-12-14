@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, type Action, type View } from "./lib/console";
+import { PRODUCT } from "./lib/product";
 import { restoreDestination, viewUrl } from "./lib/routes";
 
 const describe = (error: unknown) =>
@@ -138,6 +139,6 @@ export function useWorkspace() {
     accept,
     refresh,
     setError,
-    error: error || (offline ? "Reconnecting to Fieldwork…" : ""),
+    error: error || (offline ? `Reconnecting to ${PRODUCT.name}…` : ""),
   };
 }

@@ -11,7 +11,7 @@ from agent_core.api import create_app
 from agent_core.providers import resolve_model
 from agent_core.providers.cli import PROGRAMS, parse_reply
 from agent_core.settings import Settings
-from agent_core.workbench import Store
+from agent_core.workspace import Store
 
 _SCRIPT = """
 import json, os, sys
