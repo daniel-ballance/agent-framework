@@ -162,7 +162,7 @@ function Lesson({ index }: { index: number }) {
       {index !== 3 && (
         <div className="experiment-strip">
           <b>INC001 · Payroll export failed</b>
-          <span>Saved owner · {result?.outcome?.owner ?? "Unassigned"}</span>
+          {!result?.outcome && <span>Saved owner · Unassigned</span>}
         </div>
       )}
       {unavailable ? (
@@ -171,7 +171,7 @@ function Lesson({ index }: { index: number }) {
         <>
           {index === 0 && (
             <>
-              <div className="experiment-actions">
+              <div className="experiment-controls">
                 <label>
                   New owner
                   <select
@@ -187,14 +187,16 @@ function Lesson({ index }: { index: number }) {
                     <option>Sam</option>
                   </select>
                 </label>
-                <button type="button" disabled={busy} onClick={() => void run("manual")}>
-                  Review from form
-                </button>
-                {allowed && (
-                  <button type="button" disabled={busy} onClick={() => void run("ask")}>
-                    Ask “Give this to {owner}”
+                <footer className="panel-actions">
+                  <button type="button" disabled={busy} onClick={() => void run("manual")}>
+                    Review from form
                   </button>
-                )}
+                  {allowed && (
+                    <button type="button" disabled={busy} onClick={() => void run("ask")}>
+                      Ask “Give this to {owner}”
+                    </button>
+                  )}
+                </footer>
               </div>
               {!allowed && <p>Drafting through chat needs level 2. You can still use the form.</p>}
               <div className="experiment-pair">
@@ -229,7 +231,7 @@ function Lesson({ index }: { index: number }) {
           )}
           {index === 1 && (
             <>
-              <div className="experiment-actions">
+              <div className="experiment-controls">
                 <label>
                   Assistant access
                   <select
@@ -243,14 +245,11 @@ function Lesson({ index }: { index: number }) {
                     {limit >= 3 && <option value={3}>3 · Build views elsewhere</option>}
                   </select>
                 </label>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => void run("ask")}
-                >
-                  Ask “Give this to Jo”
-                </button>
+                <footer className="panel-actions">
+                  <button type="button" disabled={busy} onClick={() => void run("ask")}>
+                    Ask “Give this to Jo”
+                  </button>
+                </footer>
               </div>
               {!allowed && <p>This console allows read access only.</p>}
               {Object.entries(runs).map(([n, r]) => (
@@ -276,7 +275,7 @@ function Lesson({ index }: { index: number }) {
           )}
           {index === 3 && (
             <>
-              <div className="experiment-actions">
+              <div className="experiment-controls">
                 <label>
                   Second selection
                   <select
@@ -292,14 +291,11 @@ function Lesson({ index }: { index: number }) {
                     <option value="">Clear selection</option>
                   </select>
                 </label>
-                <button
-                  className="primary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run("memory")}
-                >
-                  Run both questions
-                </button>
+                <footer className="panel-actions">
+                  <button type="button" disabled={busy} onClick={() => void run("memory")}>
+                    Run both questions
+                  </button>
+                </footer>
               </div>
               <div className="experiment-pair">
                 {result?.turns.map((t) => (
@@ -317,14 +313,15 @@ function Lesson({ index }: { index: number }) {
           {staged && (
             <>
               {!proposal && (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => void run(allowed ? "ask" : "manual")}
-                >
-                  {allowed ? "Ask for a draft" : "Prepare from form"}
-                </button>
+                <footer className="panel-actions">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(allowed ? "ask" : "manual")}
+                  >
+                    {allowed ? "Ask for a draft" : "Prepare from form"}
+                  </button>
+                </footer>
               )}
               {proposal && (
                 <div className="experiment-evidence">
@@ -334,7 +331,7 @@ function Lesson({ index }: { index: number }) {
                   </strong>
                   <small>Based on version {proposal.version}</small>
                   {!result?.outcome && (
-                    <div className="experiment-actions">
+                    <footer className="panel-actions">
                       <button
                         className="primary"
                         type="button"
@@ -359,16 +356,18 @@ function Lesson({ index }: { index: number }) {
                       >
                         Cancel draft
                       </button>
-                    </div>
+                    </footer>
                   )}
                 </div>
               )}
               {result?.outcome && (
                 <>
                   <Finish result={result} />
-                  <button type="button" onClick={() => setResult(undefined)}>
-                    Start again
-                  </button>
+                  <footer className="panel-actions">
+                    <button type="button" onClick={() => setResult(undefined)}>
+                      Start again
+                    </button>
+                  </footer>
                 </>
               )}
             </>

@@ -80,7 +80,7 @@ A2UI = workbench(
                 "data[path] = stack_model(state.scope(index)",
             ),
             """
-            ## Why a filter does not steal focus
+            ### Why a filter does not steal focus
 
             The surface id changes only when the layout does. For the same id
             the client swaps the data model and leaves the mounted components,

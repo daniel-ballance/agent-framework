@@ -3,7 +3,7 @@ import { FinishTask, StudyScreen } from "./Study";
 import { ApplicationContext } from "./ApplicationContext";
 import { Builder, LabContext } from "./LabContext";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Boxes, Menu, PanelRight, RefreshCw, X } from "lucide-react";
+import { Menu, RefreshCw, X } from "lucide-react";
 import { AgentDrawer } from "./AgentDrawer";
 import type { ScrollAnchor } from "./Conversation";
 import { Conversations } from "./Conversations";
@@ -133,7 +133,11 @@ export function App() {
   const focusComposer = useCallback(() => {
     const field = composerRef.current;
     if (field && !field.disabled) {
-      field.focus({ preventScroll: true });
+      // On touch screens let people read the conversation before raising the keyboard.
+      const target = window.matchMedia("(pointer: coarse)").matches
+        ? asideRef.current?.querySelector<HTMLElement>(".agent-heading")
+        : field;
+      (target ?? field).focus({ preventScroll: true });
       drawerOwnedRef.current = true;
       return true;
     }
@@ -376,11 +380,7 @@ export function App() {
                   },
                 }}
               >
-                <div
-                  className="shell"
-                  data-builder={builder}
-                  data-mode={view.study ? "study" : mode}
-                >
+                <div className="shell" data-mode={view.study ? "study" : mode}>
                   <title>
                     {mode === "Use it" && group?.title === "The Bets" && view.page === 0
                       ? `Practice tasks · ${PRODUCT.name}`
@@ -390,86 +390,19 @@ export function App() {
                           : `${group.pages[view.page]?.title} · ${group.title} · ${PRODUCT.name}`
                         : `Conversations · ${PRODUCT.name}`}
                   </title>
-                  <header>
-                    <a
-                      href="#content"
-                      className="skip"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        document.getElementById("content")?.focus();
-                      }}
-                    >
-                      Skip to content
-                    </a>
-                    <button
-                      type="button"
-                      className="nav-toggle"
-                      aria-label="Open navigation"
-                      aria-haspopup="dialog"
-                      onClick={() => navDrawer.current?.showModal()}
-                    >
-                      <Menu aria-hidden="true" />
-                    </button>
-                    <strong>
-                      <Boxes aria-hidden="true" />
-                      {PRODUCT.name}
-                    </strong>
-                    {view.study === "working" && <FinishTask act={act} busy={thread.running} />}
-                    {builder && (
-                      <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
-                    )}
-                    {!view.study && (
-                      <ModeSwitch
-                        mode={mode}
-                        disabled={wb.isEditing}
-                        choose={(next) => {
-                          choose(next);
-                          if (next === "Use it" && group && view.examples?.length) {
-                            if (view.examples.some((e) => e.title === group.title)) {
-                              if (view.page !== 0) void open(group.title);
-                            } else if (locked && (group.title !== "The Bets" || view.page !== 0))
-                              void open("The Bets");
-                          }
-                        }}
-                      />
-                    )}
-                    {builder && (
-                      <small
-                        className={"level-chip level-" + view.level.number}
-                        title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
-                      >
-                        <b>Level {view.level.number}</b>
-                        {view.level.name}
-                      </small>
-                    )}
-                    <button
-                      type="button"
-                      aria-label="Refresh"
-                      onClick={() => {
-                        setError("");
-                        void refresh();
-                      }}
-                    >
-                      <RefreshCw aria-hidden="true" />
-                    </button>
-                    {view.agentEnabled && (
-                      <button
-                        type="button"
-                        aria-label={builder ? "Agent" : "Ask"}
-                        ref={toggleRef}
-                        aria-expanded={drawerOpen}
-                        aria-keyshortcuts="Control+/ Meta+/"
-                        title={`Agent (${shortcutHint})`}
-                        onClick={() => {
-                          if (drawerOpen) closeDrawer(false);
-                          else openDrawer({ focus: true });
-                        }}
-                      >
-                        <PanelRight aria-hidden="true" />
-                        {builder ? "Agent" : "Ask"}
-                      </button>
-                    )}
-                  </header>
+                  <a
+                    href="#content"
+                    className="skip"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document.getElementById("content")?.focus();
+                    }}
+                  >
+                    Skip to content
+                  </a>
+                  <a className="skip" href="#workspace-tools">
+                    Skip to workspace controls
+                  </a>
                   <Navigation
                     view={view}
                     drawer={navDrawer}
@@ -615,6 +548,69 @@ export function App() {
                     )}
                   </div>
                   {builder && <WireLog />}
+                  <footer className="workspace-tools" id="workspace-tools" tabIndex={-1}>
+                    <button
+                      type="button"
+                      className="nav-toggle"
+                      aria-label="Open navigation"
+                      aria-haspopup="dialog"
+                      onClick={() => navDrawer.current?.showModal()}
+                    >
+                      <Menu aria-hidden="true" />
+                    </button>
+                    <strong>{PRODUCT.name}</strong>
+                    {view.study === "working" && <FinishTask act={act} busy={thread.running} />}
+                    {!view.study && (
+                      <ModeSwitch
+                        mode={mode}
+                        disabled={wb.isEditing}
+                        choose={(next) => {
+                          choose(next);
+                          if (next === "Use it" && group && view.examples?.length) {
+                            if (view.examples.some((e) => e.title === group.title)) {
+                              if (view.page !== 0) void open(group.title);
+                            } else if (locked && (group.title !== "The Bets" || view.page !== 0))
+                              void open("The Bets");
+                          }
+                        }}
+                      />
+                    )}
+                    {builder && (
+                      <small
+                        className={"level-chip level-" + view.level.number}
+                        title="How much the agent may do in this console. Set with AGENT_CORE_LEVEL."
+                      >
+                        <b>Level {view.level.number}</b>
+                        {view.level.name}
+                      </small>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Refresh"
+                      onClick={() => {
+                        setError("");
+                        void refresh();
+                      }}
+                    >
+                      <RefreshCw aria-hidden="true" />
+                    </button>
+                    {view.agentEnabled && (
+                      <button
+                        type="button"
+                        aria-label={builder ? "Agent" : "Ask"}
+                        ref={toggleRef}
+                        aria-expanded={drawerOpen}
+                        aria-keyshortcuts="Control+/ Meta+/"
+                        title={`Agent (${shortcutHint})`}
+                        onClick={() => {
+                          if (drawerOpen) closeDrawer(false);
+                          else openDrawer({ focus: true });
+                        }}
+                      >
+                        {builder ? "Agent" : "Ask"}
+                      </button>
+                    )}
+                  </footer>
                   <DeleteWorkbenchDialog
                     title={wb.pendingDelete}
                     busy={wb.deleting}

@@ -1,18 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
-  MessageCircle,
-  Send,
-  ShieldAlert,
-  User,
-  Users,
-} from "lucide-react";
+import { AlertTriangle, ShieldAlert, User, Users } from "lucide-react";
 import {
   grantRequestTags,
   groupGrantsByPath,
-  isDirectVia,
   summarizePerson,
   timingLabel,
   viaLabel,
@@ -49,15 +39,13 @@ function GrantMeta({
   data: AccessView;
   includePermission?: boolean;
 }) {
-  const direct = isDirectVia(grant.via);
   const tags = grantRequestTags(personId, grant.id, data.requests);
   return (
     <div className="access-grant-meta">
-      {includePermission && <span className="access-pill">{grant.permission}</span>}
-      <span className={direct ? "access-pill is-direct" : "access-pill is-group"}>
-        {direct ? <User aria-hidden="true" /> : <Users aria-hidden="true" />}
+      <small>
+        {includePermission && `${grant.permission} · `}
         {viaLabel(grant.via)}
-      </span>
+      </small>
       <span className={grant.active ? "access-pill is-good" : "access-pill is-muted"}>
         {grant.active ? "Active" : "Removed"}
       </span>
@@ -158,77 +146,42 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
 
   return (
     <section
-      className="card access-detail"
+      className="card access-panel"
       id="access-person-detail"
       data-testid="access-person-detail"
       tabIndex={-1}
     >
-      <div className="access-detail-head">
-        <div>
-          <h2>{person.name}</h2>
-          <p className="access-subline">
-            <span>{person.job}</span>
-            {person.departure ? (
-              <span className="access-pill is-warn">
-                <CalendarClock aria-hidden="true" />
-                Leaves {person.departure}
-              </span>
-            ) : (
-              <span className="access-pill is-muted">Ongoing role</span>
-            )}
-            <small>Record v{person.version}</small>
-          </p>
-        </div>
-        {agentEnabled && (
-          <button
-            type="button"
-            className="access-ask-btn"
-            data-testid="access-ask-assistant"
-            onClick={onAsk}
-          >
-            <MessageCircle aria-hidden="true" />
-            Ask assistant about {person.name}
-          </button>
-        )}
-      </div>
+      <h2>{person.name}</h2>
+      <p className="access-subline">
+        <span>
+          {person.job} · {person.departure ? "" : "Ongoing role · "}Record v{person.version}
+        </span>
+        {person.departure && <span>Leaves {person.departure}</span>}
+      </p>
+      <p className="access-hint" aria-live="polite">
+        {stats.active} active
+        {stats.unusualActive > 0 && ` · ${stats.unusualActive} unusual`}
+        {stats.removed > 0 && ` · ${stats.removed} removed`}
+        {stats.openRequests > 0 && ` · ${stats.openRequests} open`}
+      </p>
 
-      <div className="access-stats" aria-live="polite">
-        <span className="access-pill is-good">{stats.active} active</span>
-        {stats.unusualActive > 0 && (
-          <span className="access-pill is-warn">
-            <AlertTriangle aria-hidden="true" />
-            {stats.unusualActive} unusual
-          </span>
-        )}
-        {stats.removed > 0 && <span className="access-pill is-muted">{stats.removed} removed</span>}
-        {stats.openRequests > 0 && (
-          <span className="access-pill is-info">{stats.openRequests} open</span>
-        )}
-      </div>
-
-      <div className="access-relationships" data-testid="access-relationships">
-        <h3>How {person.name} gets access</h3>
+      <div className="access-section" data-testid="access-relationships">
+        <h3>Access paths</h3>
         <p className="access-hint">
-          Direct grants are assigned to {person.name} individually; group grants come from team
-          memberships.
+          Direct grants belong to one person. Group grants come from team memberships.
         </p>
-        <ul className="access-path-list">
+        <ul className="access-rows">
           {paths.map((path) => (
-            <li
-              key={path.key}
-              className={path.unusualCount > 0 ? "access-path is-flagged" : "access-path"}
-            >
+            <li key={path.key}>
               <div className="access-path-head">
                 {path.direct ? <User aria-hidden="true" /> : <Users aria-hidden="true" />}
                 <strong>{path.direct ? "Direct grants" : `Group: ${path.label}`}</strong>
                 <small>
                   {path.activeCount} active of {path.grants.length}
+                  {path.unusualCount > 0 && ` · ${path.unusualCount} unusual`}
                 </small>
-                {path.unusualCount > 0 && (
-                  <span className="access-pill is-warn">{path.unusualCount} unusual</span>
-                )}
               </div>
-              <p className="access-path-systems">
+              <p className="access-hint">
                 {path.grants
                   .map(
                     (grant) =>
@@ -241,51 +194,8 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
         </ul>
       </div>
 
-      <div className="access-grants" data-testid="access-grants">
-        <div className="access-section-head">
-          <h3>Permissions</h3>
-          {data.can_request && !openRequest && activeGrants.length > 0 && !isReviewOpen && (
-            <div className="access-quick-select">
-              {activeUnusualIds.length > 0 && (
-                <button
-                  type="button"
-                  data-testid="access-select-unusual"
-                  disabled={busy}
-                  onClick={() => {
-                    setValidationError("");
-                    setDraftIds(activeUnusualIds);
-                  }}
-                >
-                  Select unusual ({activeUnusualIds.length})
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="access-select-all"
-                disabled={busy}
-                onClick={() => {
-                  setValidationError("");
-                  setDraftIds(activeGrants.map((grant) => grant.id));
-                }}
-              >
-                Select all active ({activeGrants.length})
-              </button>
-              {selectedIds.length > 0 && (
-                <button
-                  type="button"
-                  data-testid="access-clear-selection"
-                  disabled={busy}
-                  onClick={() => {
-                    setValidationError("");
-                    setDraftIds([]);
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      <div className="access-section" data-testid="access-grants">
+        <h3>Permissions</h3>
 
         {data.role === "operator" && !data.can_request && (
           <div className="access-banner is-risk" role="status">
@@ -334,21 +244,15 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
             >
               <fieldset className="access-fieldset">
                 <legend>Active grants — choose any to include in a removal request</legend>
-                <div className="access-grant-grid">
+                <ul className="access-rows">
                   {activeGrants.map((grant) => {
                     const inputId = `${baseId}-grant-${grant.id}`;
                     const checked = selectedIds.includes(grant.id);
                     return (
-                      <div
+                      <li
                         key={grant.id}
                         data-testid={`access-grant-${grant.id}`}
-                        className={[
-                          "access-grant",
-                          grant.unusual ? "is-unusual" : "",
-                          checked ? "is-checked" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
+                        className="access-grant"
                       >
                         <div className="access-grant-top">
                           <div className="access-check-row">
@@ -375,14 +279,55 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                           />
                         </div>
                         <GrantBody grant={grant} />
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
+                {!isReviewOpen && (
+                  <footer className="panel-actions" role="group" aria-label="Quick selection">
+                    {activeUnusualIds.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="access-select-unusual"
+                        disabled={busy}
+                        onClick={() => {
+                          setValidationError("");
+                          setDraftIds(activeUnusualIds);
+                        }}
+                      >
+                        Select unusual ({activeUnusualIds.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="access-select-all"
+                      disabled={busy}
+                      onClick={() => {
+                        setValidationError("");
+                        setDraftIds(activeGrants.map((grant) => grant.id));
+                      }}
+                    >
+                      Select all active ({activeGrants.length})
+                    </button>
+                    {selectedIds.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="access-clear-selection"
+                        disabled={busy}
+                        onClick={() => {
+                          setValidationError("");
+                          setDraftIds([]);
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </footer>
+                )}
               </fieldset>
 
               {!isReviewOpen ? (
-                <div className="access-builder">
+                <>
                   <fieldset className="access-timing">
                     <legend>When should removal take effect?</legend>
                     <div className="access-radio-group">
@@ -425,27 +370,20 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                     </div>
                   </fieldset>
 
-                  {validationError && (
-                    <p role="alert" className="access-inline-alert">
-                      {validationError}
-                    </p>
-                  )}
+                  {validationError && <p role="alert">{validationError}</p>}
 
-                  <div className="access-actions">
-                    <button
-                      type="submit"
-                      className="primary"
-                      data-testid="access-review-request"
-                      disabled={busy}
-                    >
+                  <p className="access-hint">
+                    Nothing changes until a manager reviews and approves.
+                  </p>
+                  <footer className="panel-actions">
+                    <button type="submit" data-testid="access-review-request" disabled={busy}>
                       Review request
                       {selectedIds.length > 0
                         ? ` (${selectedIds.length} ${selectedIds.length === 1 ? "grant" : "grants"})`
                         : ""}
                     </button>
-                    <small>Nothing changes until a manager reviews and approves.</small>
-                  </div>
-                </div>
+                  </footer>
+                </>
               ) : (
                 <section className="access-review" data-testid="access-review-panel">
                   <h3 ref={reviewHeadingRef} tabIndex={-1}>
@@ -459,13 +397,14 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                     for <strong>{person.name}</strong> (record v{person.version}) ·{" "}
                     <strong>{timingLabel(timing)}</strong>.
                   </p>
-                  <ul className="access-review-list">
+                  <ul className="access-rows">
                     {selectedGrants.map((grant) => (
                       <li key={grant.id}>
-                        <div className="access-review-item-head">
+                        <div className="access-grant-meta">
                           <strong>{grant.system}</strong>
-                          <span className="access-pill">{grant.permission}</span>
-                          <span className="access-pill">{viaLabel(grant.via)}</span>
+                          <small>
+                            {grant.permission} · {viaLabel(grant.via)}
+                          </small>
                           {grant.unusual && <span className="access-pill is-warn">Unusual</span>}
                         </div>
                         <p className="access-impact">
@@ -477,7 +416,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                   <p className="access-hint">
                     A manager will review the request. Sending it leaves access unchanged.
                   </p>
-                  <div className="access-actions">
+                  <footer className="panel-actions">
                     <button
                       type="button"
                       className="primary"
@@ -485,7 +424,6 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                       disabled={busy}
                       onClick={() => void submitRequest()}
                     >
-                      <Send aria-hidden="true" />
                       Send request for approval
                     </button>
                     <button
@@ -496,24 +434,17 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                     >
                       Edit selection
                     </button>
-                  </div>
+                  </footer>
                 </section>
               )}
             </form>
           ) : (
-            <p className="access-empty">
-              <CheckCircle2 aria-hidden="true" />
-              No active grants remain for {person.name}.
-            </p>
+            <p className="access-hint">No active grants remain for {person.name}.</p>
           )
         ) : (
-          <ul className="access-grant-list">
+          <ul className="access-rows">
             {activeGrants.map((grant) => (
-              <li
-                key={grant.id}
-                data-testid={`access-grant-${grant.id}`}
-                className={grant.unusual ? "access-grant is-unusual" : "access-grant"}
-              >
+              <li key={grant.id} data-testid={`access-grant-${grant.id}`} className="access-grant">
                 <div className="access-grant-top">
                   <strong className="access-grant-name">{grant.system}</strong>
                   <GrantMeta grant={grant} personId={person.id} data={data} />
@@ -522,15 +453,15 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
               </li>
             ))}
             {activeGrants.length === 0 && (
-              <li className="access-empty">No active grants for {person.name}.</li>
+              <li className="access-hint">No active grants for {person.name}.</li>
             )}
           </ul>
         )}
 
         {removedGrants.length > 0 && (
-          <div className="access-removed">
-            <h4>Removed access ({removedGrants.length})</h4>
-            <ul className="access-grant-list">
+          <div className="access-section">
+            <h3>Removed access ({removedGrants.length})</h3>
+            <ul className="access-rows">
               {removedGrants.map((grant) => (
                 <li
                   key={grant.id}
@@ -548,6 +479,14 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
           </div>
         )}
       </div>
+
+      {agentEnabled && (
+        <footer className="panel-actions">
+          <button type="button" data-testid="access-ask-assistant" onClick={onAsk}>
+            Ask assistant about {person.name}
+          </button>
+        </footer>
+      )}
     </section>
   );
 }

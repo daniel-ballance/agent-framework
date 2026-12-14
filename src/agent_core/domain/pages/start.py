@@ -61,7 +61,7 @@ THE_BETS = workbench(
             - **Filter** with a layer bar or the dropdown. That calls
             `filter_stack` and the server answers with the whole page again.
             - **Select** a row to see why that piece is here and where to read
-            it. The Agent's context chip changes to match.
+            it. The context above the message field changes to match.
             - **Go back** with the browser. Your filter and selection return,
             because each visit keeps them in `history.state`, not in the URL.
             """
@@ -122,7 +122,7 @@ FOUR_LEVELS = workbench(
             """
             The agent is also told its level, so at level 1 it explains what to
             click and does not claim to have clicked it. Choose **Build it** to
-            see the level in the header.
+            see the level in the footer on wider screens. The ladder always marks it.
 
             > **Honest limit:** one setting for everyone is the simplest dial.
             A real product sets the level for each person, workspace and tool,

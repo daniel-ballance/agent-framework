@@ -74,7 +74,7 @@ Built-in pages lock the layout while keeping rows editable. Chat cards keep the 
 
 The workspace keeps the fifty most recent changes, each with a sequence number equal to the revision, an actor (`person` or `agent`), a time and a one-line description.
 
-Each completed turn records where the person was and the sequence it had seen. On the next turn in that thread the server adds two things to the agent's instructions: the current view, and the activity since that thread's previous turn, marked as untrusted data. Full page data is not pushed; the agent calls `read_console` when it needs it. The context chip above the composer shows the person the same view line.
+Each completed turn records where the person was and the sequence it had seen. On the next turn in that thread the server adds two things to the agent's instructions: the current view, and the activity since that thread's previous turn, marked as untrusted data. Full page data is not pushed; the agent calls `read_console` when it needs it. The context above the composer shows the person the same view line.
 
 A block set to **Stage** only records activity. A block set to **Wake** can also start a turn, when the tab has opted in, a model is enabled and no turn is running. Wake works from level 1: it uses a dedicated read-only agent. The transcript labels this turn as an automatic explanation.
 

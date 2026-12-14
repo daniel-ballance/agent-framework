@@ -39,10 +39,6 @@
   padding-inline: 4px;
 }
 .experiment-body {
-  padding: clamp(16px, 3cqi, 32px);
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
   justify-items: start;
   overflow-wrap: anywhere;
 }
@@ -59,7 +55,7 @@
   min-width: 0;
 }
 .experiment-strip,
-.experiment-actions {
+.experiment-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -67,18 +63,20 @@
 }
 .experiment-strip {
   justify-content: space-between;
-  padding: 12px;
-  background: var(--good-tint);
-  color: #11463e;
-  border-radius: 8px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
 }
-.experiment-actions label {
+.experiment-body .panel-actions {
+  justify-content: start;
+  margin: 0;
+}
+.experiment-controls label {
   display: grid;
   gap: 4px;
   font-weight: 550;
   min-width: 0;
 }
-.experiment-actions select {
+.experiment-controls select {
   font-weight: 400;
   max-width: 100%;
 }
@@ -89,9 +87,7 @@
   display: none;
 }
 .experiment-evidence {
-  background: #f4f7fb;
-  border-radius: 8px;
-  padding: 16px;
+  padding-block: 8px;
   gap: 8px;
 }
 .experiment-evidence summary {

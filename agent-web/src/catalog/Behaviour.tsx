@@ -147,16 +147,6 @@ function Lab() {
               </select>
             </label>
           )}
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              reset();
-              setRun(run + 1);
-            }}
-          >
-            Run local replay
-          </button>
         </div>
         {busy ? (
           <progress aria-label="Loading conversation" />
@@ -209,6 +199,17 @@ function Lab() {
             score can still hide a confusing reply.
           </p>
         </details>
+        <footer className="panel-actions">
+          <button
+            disabled={busy}
+            onClick={() => {
+              reset();
+              setRun(run + 1);
+            }}
+          >
+            Run local replay
+          </button>
+        </footer>
       </section>
     </div>
   );

@@ -1,20 +1,21 @@
+/* The usability session: one plain column, one primary action per step. */
 .study-screen,
 .study-screen form,
 .study-screen label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .study-screen {
-  max-width: 640px;
+  max-inline-size: 640px;
   margin: clamp(12px, 6vh, 80px) auto;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  font-size: 16px;
-  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .study-screen h1:focus {
   outline: none;
+}
+.study-screen p {
+  max-inline-size: 70ch;
 }
 .study-screen label {
   gap: 6px;
@@ -22,42 +23,13 @@
 }
 .study-screen :is(textarea, select) {
   font-weight: 400;
-  max-width: 100%;
   resize: vertical;
-}
-.study-screen button {
-  justify-self: start;
 }
 .study-dialog {
   border: 1px solid var(--line);
-  border-radius: 12px;
-  max-width: min(90vw, 420px);
-  padding: 24px;
+  max-inline-size: min(90vw, 420px);
   color: var(--ink);
 }
 .study-dialog::backdrop {
   background: rgb(17 37 57 / 55%);
-}
-.study-dialog form {
-  margin-top: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-header .study-dialog button:not(.primary) {
-  color: var(--ink);
-  background: white;
-}
-header .finish-task {
-  background: white;
-  color: var(--ink);
-}
-@media (max-width: 620px) {
-  header:has(.finish-task) strong {
-    display: none;
-  }
-  header:has(.finish-task) {
-    padding-inline: 6px;
-    gap: 4px;
-  }
 }

@@ -294,7 +294,11 @@ async function purchasing(page) {
   await visible(page, "5 active · pending");
   await auditPractice(page, ".practice");
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const el of [page.locator("main"), page.locator("header"), page.locator(".practice")]) {
+  for (const el of [
+    page.locator("main"),
+    page.locator(".workspace-tools"),
+    page.locator(".practice"),
+  ]) {
     assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "Mobile overflow");
   }
   await page.getByRole("combobox", { name: "How to explore" }).selectOption("Use it");
@@ -307,6 +311,185 @@ async function purchasing(page) {
   process.stdout.write(
     "Verified three views, contract search, assisted drafting, background review, exception handoff, receipt recovery and replays.\n",
   );
+}
+
+// Check the actual document, including independently scrolling panes and the open drawer.
+async function checkPanels(page, name) {
+  const failures = await page.evaluate(() => {
+    const problems = [];
+    const panels = new Set();
+    for (const panel of document.querySelectorAll("article, section, aside")) {
+      // A panel can contain subsections, but its top heading level identifies one title.
+      const headings = [...panel.querySelectorAll(":scope > :is(h1,h2,h3,h4)")];
+      const level = headings.map((el) => el.localName).sort()[0];
+      const titles = headings.filter((el) => el.localName === level);
+      if (titles.length > 1 && panel.getClientRects().length)
+        problems.push(
+          "Multiple titles in " +
+            panel.className +
+            ": " +
+            titles.map((el) => el.textContent).join(", "),
+        );
+    }
+    if (document.querySelector("footer footer")) problems.push("Nested action footers");
+    const drawer = document.querySelector(".agent-pane");
+    if (drawer) {
+      const transcript = drawer.querySelector(".messages");
+      if (!transcript || transcript.clientHeight < 96) problems.push("Unreadable transcript");
+    } else {
+      const content = document.querySelector(".workbench-page, main:not([hidden])");
+      if (!content || content.clientHeight < 96) problems.push("Workspace hidden or collapsed");
+    }
+    const describe = (el) => el.localName + "." + [...el.classList].join(".");
+    for (const el of document.querySelectorAll("*")) {
+      if (!(el instanceof HTMLElement) || !el.getClientRects().length) continue;
+      if (
+        el.scrollWidth > el.clientWidth + 1 &&
+        el.clientWidth &&
+        (el === document.documentElement ||
+          ["scroll", "auto"].includes(getComputedStyle(el).overflowX)) &&
+        !el.matches(".table-scroll:has(> table), input, textarea")
+      ) {
+        problems.push(
+          `${describe(el)} scrolls horizontally (${el.scrollWidth} > ${el.clientWidth})`,
+        );
+      }
+      if (
+        el.matches("button, select, input, textarea, a[href]") &&
+        el.closest("header, h1, h2, h3, h4, .toolbar, .thread-header")
+      ) {
+        problems.push(`Control inside heading: ${el.getAttribute("aria-label") || el.innerText}`);
+      }
+      // Navigation, item pickers, and per-row controls operate on the item in place.
+      if (
+        el.matches("button:not([aria-pressed])") &&
+        !el.closest("footer, nav, table, .block-gallery")
+      ) {
+        problems.push(`Action outside footer: ${el.getAttribute("aria-label") || el.innerText}`);
+      }
+      if (el.matches("button.primary, button.danger")) {
+        const panel = el.closest("dialog, article, section, aside, main, form");
+        if (!el.closest("footer")) problems.push(`Primary outside footer: ${el.innerText}`);
+        if (panels.has(panel)) problems.push(`Multiple primary actions: ${describe(panel)}`);
+        panels.add(panel);
+      }
+    }
+    return problems;
+  });
+  return failures.map((problem) => `${name} @ ${page.viewportSize().width}: ${problem}`);
+}
+
+async function inspectPanels(page) {
+  const home = page.url();
+  const groups = JSON.parse(
+    execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import json",
+          "from agent_core.domain.pages import BUILT_INS",
+          "print(json.dumps({name: len(group.pages) for name, group in BUILT_INS.items()}))",
+        ].join("\n"),
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+  const failures = [];
+  const widths = [320, 390, 700, 701, 768, 844, 1041, 1280];
+  let count = 0;
+  async function inspect(name) {
+    for (const width of widths) {
+      await page.setViewportSize({
+        width,
+        height: width === 320 ? 568 : width === 844 ? 390 : 800,
+      });
+      failures.push(...(await checkPanels(page, name)));
+    }
+    count++;
+  }
+
+  await visible(page, "What would you like to try?");
+  await inspect("Practice tasks");
+  await click(page, "Try the incident lab");
+  await page.locator(".ticket").first().click();
+  await click(page, "Review change");
+  await page.locator(".lab-detail .primary").waitFor();
+  await inspect("Incident awaiting approval");
+  await auditPractice(page, ".lab-detail");
+  await click(page, "Ask");
+  await page.locator(".chat-context").waitFor();
+  await inspect("Incident assistant");
+  await auditPractice(page, ".agent-pane");
+  await click(page, "History");
+  await page.locator(".recent-chats").waitFor();
+  await inspect("Chat history");
+  await click(page, "Close agent");
+  await page.locator(".agent-pane").waitFor({ state: "hidden" });
+  await click(page, "Build it");
+  await page.locator(".workbench-actions").waitFor();
+  // Keep the workspace visible when loading a URL on a wide display.
+  await click(page, "Agent");
+  await click(page, "Agent");
+  for (const [group, total] of Object.entries(groups)) {
+    for (let n = 1; n <= total; n++) {
+      const url = new URL(home);
+      url.search = new URLSearchParams({ group, page: String(n) });
+      await page.goto(url.href);
+      await page.locator(".workbench-page .block-slot").first().waitFor();
+      assert.equal(await page.locator("main h1").first().textContent(), group);
+      assert.equal(new URL(page.url()).search, url.search);
+      await inspect(group + " / " + n);
+      if (group === "The Bets" && n === 2) {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await click(page, "FastMCP");
+        // A detail aside must not trigger the mobile full-screen agent layout.
+        await page.locator(".stack-detail").waitFor();
+        // Move the pointer clear of the collapsed rail before switching to desktop.
+        await page.mouse.move(300, 400);
+        await inspect("Technology details");
+        await click(page, "FastMCP");
+        await page.locator(".stack-detail").waitFor({ state: "hidden" });
+        await page.setViewportSize({ width: 320, height: 568 });
+        await click(page, "Open navigation");
+        await click(page, "Start Here");
+        await page.locator(".nav-pages:not([hidden]) a").first().waitFor();
+        failures.push(...(await checkPanels(page, "Mobile navigation")));
+        await click(page, "Close navigation");
+        await page.setViewportSize({ width: 1280, height: 800 });
+      }
+    }
+  }
+  await click(page, "New workbench");
+  await page.getByLabel("Workbench name").waitFor();
+  await page.getByLabel("Workbench name").hover();
+  await inspect("Empty editor");
+  await click(page, "Add page");
+  await page.getByRole("button", { name: /Move page .* left/ }).waitFor();
+  await page.getByRole("button", { name: /^Technology catalog/ }).click();
+  await click(page, "Settings for Technology catalog");
+  await page.getByText("Advanced", { exact: true }).click();
+  await inspect("Page and block editor");
+  await page.getByLabel("Workbench name").fill("W".repeat(64));
+  await page.getByLabel("Workbench name").press("Enter");
+  await page.locator(".group-actions summary").click();
+  await button(page, "Archive workbench").waitFor();
+  await inspect("Workbench menu with a long title");
+  await page.locator(".group-actions summary").press("Escape");
+  await page.locator(".wire summary").click();
+  await inspect("Expanded wire log");
+  await auditPractice(page, ".wire");
+  await page.locator(".wire summary").click();
+  await click(page, "Done");
+  await click(page, "Agent");
+  await page.getByRole("textbox", { name: "Message" }).waitFor();
+  await inspect("Assistant");
+  await page.getByRole("textbox", { name: "Message" }).fill("Unbroken".repeat(100));
+  await inspect("Assistant with a long draft");
+  await page.locator(".activity summary").click();
+  await inspect("Assistant with recent activity");
+  assert.deepEqual(failures, []);
+  process.stdout.write(`Checked ${count} views at ${widths.join(", ")} CSS pixels.\n`);
 }
 
 async function session(browser, cwd, n) {
@@ -341,7 +524,7 @@ async function session(browser, cwd, n) {
     assert.ok(port, errors.join("\n") || "API failed to start");
     process.env.AGENT_API_PORT = port;
     web = await createServer({
-      server: { host: "127.0.0.1", port: 0, open: false, forwardConsole: false },
+      server: { host: "127.0.0.1", port: 0, open: false, forwardConsole: false, hmr: false },
       logLevel: "error",
     });
     await web.listen();
@@ -350,7 +533,8 @@ async function session(browser, cwd, n) {
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(web.resolvedUrls.local[0]);
-    if (n) await exercise(page, n);
+    if (process.argv.includes("--ux")) await inspectPanels(page);
+    else if (n) await exercise(page, n);
     else {
       if (!process.argv.includes("--access")) await purchasing(page);
       if (!process.argv.includes("--procurement")) await collaboration(page, errors);
@@ -375,7 +559,7 @@ const browser = await chromium.launch();
 const cwd = await mkdtemp(join(tmpdir(), "fieldwork-rehearsal-"));
 try {
   await session(browser, cwd, 0);
-  if (!process.argv.includes("--access") && !process.argv.includes("--procurement")) {
+  if (!process.argv.some((arg) => ["--ux", "--access", "--procurement"].includes(arg))) {
     for (let n = 1; n <= 5; n++) await session(browser, cwd, n);
     const report = JSON.parse(
       execFileSync(python, ["-m", "agent_core.study_report"], { cwd, encoding: "utf8" }),

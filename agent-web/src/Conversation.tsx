@@ -1,8 +1,6 @@
-import { useContext } from "react";
+import { Component, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Builder } from "./LabContext";
 import { IncidentCard } from "./IncidentCard";
-import { Component, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { GitBranch } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { PreviewCard, type PreviewContext } from "./PreviewCard";
 import { Prose } from "./catalog/Prose";
@@ -68,7 +66,6 @@ function renderBranchMarkers(
         disabled={running}
         onClick={() => openBranch?.(branch.id, branch.title)}
       >
-        <GitBranch aria-hidden="true" />
         <span>
           Branched off: <b>{branch.title}</b>
         </span>
@@ -307,6 +304,14 @@ export function Conversation({
   }, [lines, scrollMemory, threadKey]);
 
   const hasEarlier = isOngoing && (revealedTopics.length > 0 || unrevealedCount > 0);
+  const showAddSummary =
+    builder &&
+    view.agentLabel !== "Local demo" &&
+    view.level.number >= 3 &&
+    view.group &&
+    !view.locked &&
+    !view.group.pages[view.page]?.blocks.some((b) => b.component === "Summary");
+
   return (
     <div
       ref={log}
@@ -397,11 +402,18 @@ export function Conversation({
                     : ""}
                   Choose a question, then edit or send it.
                 </p>
-                {view.application.questions.map((q) => (
-                  <button key={q} type="button" disabled={running} onClick={() => draftPrompt?.(q)}>
-                    {q}
-                  </button>
-                ))}
+                <footer className="panel-actions">
+                  {view.application.questions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={running}
+                      onClick={() => draftPrompt?.(q)}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </footer>
               </div>
             ) : view.agentLabel === "Local guide" ? (
               <div className="intro">
@@ -410,15 +422,17 @@ export function Conversation({
                   This scripted guide explains the examples. Run them on the page to see what
                   happens.
                 </p>
-                {[
-                  "What can the assistant see?",
-                  "Who approves a change?",
-                  "What if the reply is lost?",
-                ].map((q) => (
-                  <button type="button" key={q} disabled={running} onClick={() => void send(q)}>
-                    {q}
-                  </button>
-                ))}
+                <footer className="panel-actions">
+                  {[
+                    "What can the assistant see?",
+                    "Who approves a change?",
+                    "What if the reply is lost?",
+                  ].map((q) => (
+                    <button type="button" key={q} disabled={running} onClick={() => void send(q)}>
+                      {q}
+                    </button>
+                  ))}
+                </footer>
               </div>
             ) : view.desk ? (
               <div className="intro">
@@ -452,44 +466,43 @@ export function Conversation({
                           This local demo can show the stack and explain permission levels. Open
                           Incident lab for the handover exercise.
                         </p>
-                        {["Show the stack", "Show the four levels"].map((q) => (
-                          <button type="button" key={q} onClick={() => void send(q)}>
-                            {q}
-                          </button>
-                        ))}
+                        <footer className="panel-actions">
+                          {["Show the stack", "Show the four levels"].map((q) => (
+                            <button type="button" key={q} onClick={() => void send(q)}>
+                              {q}
+                            </button>
+                          ))}
+                        </footer>
                       </>
                     ) : (
-                      view.starters.map((starter) => (
-                        <button
-                          key={starter.label}
-                          type="button"
-                          disabled={running}
-                          onClick={() =>
-                            starter.prompt !== starter.label && draftPrompt
-                              ? draftPrompt(starter.prompt)
-                              : void send(starter.label)
-                          }
-                        >
-                          {starter.label}
-                        </button>
-                      ))
+                      (view.starters.length > 0 || showAddSummary) && (
+                        <footer className="panel-actions">
+                          {view.starters.map((starter) => (
+                            <button
+                              key={starter.label}
+                              type="button"
+                              disabled={running}
+                              onClick={() =>
+                                starter.prompt !== starter.label && draftPrompt
+                                  ? draftPrompt(starter.prompt)
+                                  : void send(starter.label)
+                              }
+                            >
+                              {starter.label}
+                            </button>
+                          ))}
+                          {showAddSummary && (
+                            <button
+                              type="button"
+                              disabled={running}
+                              onClick={() => void send("Add a summary to this page")}
+                            >
+                              Add a summary to this page
+                            </button>
+                          )}
+                        </footer>
+                      )
                     )}
-                    {builder &&
-                      view.agentLabel !== "Local demo" &&
-                      view.level.number >= 3 &&
-                      view.group &&
-                      !view.locked &&
-                      !view.group.pages[view.page]?.blocks.some(
-                        (b) => b.component === "Summary",
-                      ) && (
-                        <button
-                          type="button"
-                          disabled={running}
-                          onClick={() => void send("Add a summary to this page")}
-                        >
-                          Add a summary to this page
-                        </button>
-                      )}
                   </>
                 ) : (
                   <p>The agent is off. Every page and control works without a model.</p>

@@ -2,9 +2,12 @@
 import { execFileSync } from "node:child_process";
 import { HttpAgent } from "@ag-ui/client";
 import { Builder } from "./LabContext";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { Conversation, Reply } from "./Conversation";
+import { FailedPrompt } from "./FailedPrompt";
+import { PreviewCard } from "./PreviewCard";
 import { viewSchema } from "./lib/console";
 import { runTurn, type ChatLine } from "./lib/conversation";
 import { readWire } from "./lib/wire";
@@ -195,4 +198,126 @@ test("the decision stays visible and only explicitly optional evidence folds", (
   expect(details?.textContent).toContain("earlier permission");
   rerender(<Reply text={lead + "\n\n" + evidence} />);
   expect(container.querySelector("details")).toBeNull();
+});
+
+test("PreviewCard keeps a single title, puts actions in panel-actions footer, and adds no primary button", async () => {
+  const [stackPayload, summaryPayload, initial] = execFileSync(
+    "uv",
+    [
+      "run",
+      "--directory",
+      "..",
+      "--locked",
+      "python",
+      "-c",
+      [
+        "from agent_core.surface import preview, snapshot",
+        "from agent_core.workspace import Block, Workspace",
+        "print(preview(Block(component='StackTable', layer='Web'),None).model_dump_json())",
+        "print(preview(Block(component='Summary', layer='Web'),None).model_dump_json())",
+        "print(snapshot(Workspace(), True).model_dump_json())",
+      ].join("\n"),
+    ],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n");
+  if (!stackPayload || !summaryPayload || !initial) throw new Error("Missing preview fixtures");
+  const view = viewSchema.parse(JSON.parse(initial));
+  const stackPreview = JSON.parse(stackPayload);
+  const summaryPreview = JSON.parse(summaryPayload);
+
+  const { container, rerender } = render(
+    <Builder value={true}>
+      <PreviewCard
+        id="p1"
+        threadId="ongoing"
+        original={stackPreview}
+        changed={{ ...stackPreview, selected: "React 19" }}
+        view={view}
+        act={vi.fn(async () => true)}
+        promoteNew={vi.fn(async () => true)}
+        duplicateAndAdd={vi.fn(async () => true)}
+        reveal={vi.fn()}
+        updatePreview={vi.fn()}
+      />
+    </Builder>,
+  );
+
+  const card = screen.getByRole("article", { name: "Technology catalog preview" });
+  expect(within(card).getAllByText("Technology catalog")).toHaveLength(1);
+  expect(card.querySelectorAll("button.primary, button.danger")).toHaveLength(0);
+  const footer = card.querySelector("footer.panel-actions") as HTMLElement;
+  expect(footer).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: "Refresh" })).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: "Reset" })).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: /Duplicate & add/ })).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: /Other destinations/ })).toBeTruthy();
+  expect(card.querySelector("h1 button, h2 button, h3 button, .preview-label")).toBeNull();
+  const stackAudit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(stackAudit.violations.map((v) => v.id)).toEqual([]);
+
+  // Summary has no internal heading, so PreviewCard supplies one single title.
+  rerender(
+    <Builder value={true}>
+      <PreviewCard
+        id="p2"
+        threadId="ongoing"
+        original={summaryPreview}
+        view={view}
+        act={vi.fn(async () => true)}
+        promoteNew={vi.fn(async () => true)}
+        duplicateAndAdd={vi.fn(async () => true)}
+        reveal={vi.fn()}
+        updatePreview={vi.fn()}
+      />
+    </Builder>,
+  );
+  const summaryCard = screen.getByRole("article", { name: "Summary preview" });
+  expect(within(summaryCard).getAllByRole("heading")).toHaveLength(1);
+  expect(within(summaryCard).getByRole("heading", { name: "Summary" })).toBeTruthy();
+});
+
+test("FailedPrompt renders actions in panel-actions footer with explicit button types and no primary", async () => {
+  const retry = vi.fn();
+  const dismiss = vi.fn();
+  const { container, rerender } = render(
+    <FailedPrompt
+      item={{ id: "f1", thread: "ongoing", text: "Check stack", reason: "Interrupted." }}
+      disabled={false}
+      retry={retry}
+      dismiss={dismiss}
+    />,
+  );
+  const footer = container.querySelector("footer.panel-actions") as HTMLElement;
+  expect(footer).toBeTruthy();
+  expect(container.querySelectorAll("button.primary, button.danger")).toHaveLength(0);
+  for (const btn of within(footer).getAllByRole("button")) {
+    expect(btn.getAttribute("type")).toBe("button");
+  }
+  fireEvent.click(within(footer).getByRole("button", { name: "Edit" }));
+  const field = screen.getByLabelText("Edit failed message");
+  fireEvent.change(field, { target: { value: "Check Python stack" } });
+  fireEvent.click(within(footer).getByRole("button", { name: "Send edit" }));
+  expect(retry).toHaveBeenCalledWith("Check Python stack", "f1");
+  fireEvent.click(within(footer).getByRole("button", { name: "Dismiss failed message" }));
+  expect(dismiss).toHaveBeenCalledWith("f1");
+  const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+
+  rerender(
+    <FailedPrompt
+      item={{
+        id: "f2",
+        thread: "ongoing",
+        text: "Auto",
+        reason: "Interrupted.",
+        automatic: true,
+      }}
+      disabled={false}
+      retry={retry}
+      dismiss={dismiss}
+    />,
+  );
+  expect(container.querySelector("footer.panel-actions button")?.textContent).toBe("Dismiss");
 });

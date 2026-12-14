@@ -7,7 +7,7 @@ HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hyprage
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
-.PHONY: rehearse rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
+.PHONY: rehearse rehearse-ux rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
 
 ##@ General
 help: ## Show available targets
@@ -66,6 +66,9 @@ rehearse-procurement: ## Verify the three views, five renewal paths and replays
 
 rehearse: ## Verify procurement, access review and five disposable payroll sessions
 	$(UV) run --locked $(PNPM) --dir agent-web run rehearse
+
+rehearse-ux: ## Check every built-in page and the editor at phone through desktop widths
+	$(UV) run --locked $(PNPM) --dir agent-web run rehearse --ux
 
 rehearse-access: ## Verify one departure in two Chromium tabs on a disposable database
 	$(UV) run --locked $(PNPM) --dir agent-web run rehearse --access

@@ -6,11 +6,13 @@
  */
 :root {
   color: #182839;
-  background: #f2f5f8;
+  background: white;
   font:
-    14px/1.5 Inter,
+    87.5%/1.5 Inter,
     system-ui,
     sans-serif;
+  --control-height: 2.75rem;
+  --control-gap: 8px;
   --line: #dae2ea;
   --muted: #52677c;
   --ink: #142a40;
@@ -41,15 +43,16 @@ h1 {
 }
 h2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   font-size: 16px;
   letter-spacing: -0.3px;
 }
 h3 {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ink);
 }
 small {
   color: var(--muted);
@@ -72,20 +75,27 @@ textarea,
 select {
   font: inherit;
   color: inherit;
-  border: 1px solid #cbd6e1;
+  border: 1px solid #b6c5d4;
+  max-inline-size: 100%;
   background: white;
   border-radius: 6px;
   padding: 7px 10px;
   min-width: 0;
 }
+button,
+input:not([type="checkbox"], [type="radio"], [type="file"]),
+select {
+  min-block-size: var(--control-height);
+}
 button {
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   font-weight: 530;
   cursor: pointer;
-  line-height: 20px;
+  line-height: 1.4;
 }
 button:disabled {
   cursor: default;
@@ -112,80 +122,49 @@ button.primary:hover:enabled {
 }
 .shell {
   height: 100dvh;
+  overflow-wrap: anywhere;
   display: grid;
 }
-header,
-header strong,
 .line,
-.toolbar,
 footer,
 .composer {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-header {
-  grid-column: 1/-1;
+.workspace-tools {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 18px;
   background: #112539;
   color: white;
-  padding: 0 20px;
   gap: 14px;
+  min-inline-size: 0;
 }
-header strong {
-  font-size: 18px;
-  letter-spacing: -0.5px;
+.workspace-tools > strong {
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+  margin-inline-end: auto;
 }
-header strong svg {
-  color: #65e3cb;
-  width: 25px;
-  height: 25px;
-}
-header span {
-  padding-left: 16px;
-  border-left: 1px solid #647587;
-  color: #d4deec;
-}
-header small {
-  margin-left: auto;
-  color: #ccdae7;
-}
-/* The level in force (agent_core.levels). */
-header .level-chip {
-  display: inline-flex;
-  align-items: center;
+.workspace-tools .level-chip {
   gap: 8px;
-  padding: 3px 11px 3px 4px;
-  border: 1px solid #4a6078;
-  border-radius: 99px;
-  font-size: 12.5px;
+  color: #e3ecf4;
+}
+.level-chip b {
+  border-radius: 5px;
+  padding: 3px 8px;
+  font: 600 0.875rem/1.4 var(--mono);
   white-space: nowrap;
+  color: #112539;
+  background: #e3ecf4;
 }
-header .level-chip b {
-  padding: 1px 8px;
-  border-radius: 99px;
-  font: 600 11px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #0e2236;
-  background: #b8c4d0;
-}
-header .level-1 b {
-  background: #9bcdf2;
-}
-header .level-2 b {
-  background: #65e3cb;
-}
-header .level-3 b {
-  background: #c8b8f7;
-}
-header button,
+.workspace-tools > button,
 .tabs :is(button, a),
-h2 button,
 [role="alert"] button {
   background: none;
   border-color: transparent;
 }
-header button:hover:enabled {
+.workspace-tools > button:is(:hover:enabled, [aria-expanded="true"]) {
   color: white;
   background: #2a455f;
 }
@@ -194,29 +173,49 @@ header button:hover:enabled {
   display: flex;
   min-width: 0;
 }
-main {
+main,
+.workbench-page {
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 26px clamp(16px, 2.3vw, 42px) 50px;
+  padding: clamp(20px, 3vw, 40px);
+  scroll-padding-block: 16px;
 }
-.toolbar {
+main.workbench {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.workbench-page {
+  min-block-size: 0;
+  container-type: inline-size;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:where(.line, footer, .panel-actions) {
   flex-wrap: wrap;
 }
-.toolbar .line {
-  margin-left: auto;
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.panel-actions:empty {
+  display: none;
 }
 .tabs {
   margin: 14px 0 22px;
   display: flex;
-  gap: 18px;
-  border-bottom: 1px solid #cfd9e4;
-  overflow: auto;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  border-bottom: 1px solid var(--line);
 }
 .tabs :is(button, a) {
   border-radius: 0;
   color: var(--muted);
-  white-space: nowrap;
+  max-inline-size: 100%;
   padding: 9px 2px;
   border-bottom: 3px solid transparent;
 }
@@ -226,16 +225,21 @@ main {
 }
 .stack {
   display: grid;
-  gap: 16px;
+  gap: 28px;
   grid-template-columns: minmax(0, 1fr);
 }
 .agent-pane {
   background: white;
   flex: 0 0 clamp(355px, 29vw, 460px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.agent-pane > :not(.messages) {
+  flex-shrink: 0;
 }
 .agent-pane.wide {
   flex-basis: 48%;
@@ -245,29 +249,9 @@ main {
   border-left: 0;
   padding-inline: max(0px, calc((100% - 760px) / 2));
 }
-.agent-pane .agent-heading {
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--line);
-  gap: 4px;
-}
-.agent-pane .agent-heading > svg {
-  color: var(--action);
-  margin-right: 4px;
-}
-h2 button:first-of-type {
-  margin-left: auto;
-}
 .messages {
-  padding: 24px 20px;
   flex: 1;
   overflow: auto;
-}
-.messages h3 {
-  text-transform: none;
-  letter-spacing: -0.4px;
-  color: inherit;
-  font-size: 19px;
-  margin-bottom: 9px;
 }
 .messages p,
 .activity {
@@ -277,29 +261,13 @@ h2 button:first-of-type {
 .bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.bubble {
   margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #f3f6fa;
-}
-.messages .You {
-  background: var(--tint);
+  padding-block: 6px;
 }
 .bubble b {
   display: block;
   margin-bottom: 3px;
   font: 600 12px system-ui;
-}
-.activity {
-  padding: 14px 20px 0;
-  font-size: 12px;
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.activity h3 {
-  margin-bottom: 7px;
 }
 .activity label {
   display: flex;
@@ -307,23 +275,19 @@ h2 button:first-of-type {
   align-items: center;
   margin-top: 10px;
 }
-.composer {
-  margin: 14px;
-  border: 1px solid #bdcadd;
-  border-radius: 9px;
-  padding: 7px;
-  align-items: flex-end;
-}
 [role="alert"] {
   background: #ffede0;
   color: #853208;
   padding: 10px 16px;
+}
+.content > [role="alert"] {
   position: absolute;
   z-index: 3;
   inset: 0 0 auto;
 }
 dialog {
   border: 0;
+  overflow-wrap: anywhere;
   border-radius: 10px;
   width: min(520px, 96%);
   padding: 24px;
@@ -369,29 +333,11 @@ footer {
     width: min(560px, 72%);
   }
 }
-@media (max-width: 700px) {
-  header span {
-    display: none;
-  }
-  header strong {
-    margin-right: auto;
-  }
-  /* Keep "Level N" and drop its name, which the Four Levels page spells out. */
-  header .level-chip {
-    margin-left: 0;
-    padding: 0;
-    border: 0;
-    gap: 0;
-    font-size: 0;
-  }
-  .toolbar .line {
-    margin-left: 0;
-  }
-}
 
 @media (max-width: 480px) {
-  main {
-    padding: 18px 12px 32px;
+  main,
+  .workbench-page {
+    padding: 20px 16px;
   }
   dialog {
     padding: 14px;
@@ -406,25 +352,12 @@ footer {
   dialog .line select {
     flex: 1 0 42%;
   }
-  .activity {
-    padding-top: 8px;
-  }
-  input,
-  textarea {
-    font-size: 16px;
-  }
 }
 
-.agent-pane {
-  padding-block: 0;
-}
-.agent-heading,
 dialog h1 {
   display: flex;
   align-items: center;
   font-size: 16px;
-}
-dialog h1 {
   margin-right: auto;
 }
 dialog:modal,
@@ -452,9 +385,16 @@ dialog::backdrop {
   padding: 0;
 }
 @media (pointer: coarse) {
-  button,
-  select {
+  :root {
+    --control-height: max(44px, 2.75rem);
+  }
+  button:has(> svg:only-child),
+  .tabs a {
+    min-inline-size: 44px;
     min-block-size: 44px;
+  }
+  .shell :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: max(16px, 1rem);
   }
 }
 .section-name {

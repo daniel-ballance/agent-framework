@@ -25,7 +25,6 @@ import {
   Trash2,
   Upload,
   Wrench,
-  X,
 } from "lucide-react";
 import { PageLink } from "./PageLink";
 import type { View } from "./lib/console";
@@ -190,14 +189,6 @@ function Rail({
         if (!mobile && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) collapse();
       }}
     >
-      {mobile && (
-        <div className="nav-heading">
-          Navigation
-          <button aria-label="Close navigation" onClick={() => drawer.current?.close()}>
-            <X />
-          </button>
-        </div>
-      )}
       <div className="nav-items">
         <PageLink
           group={null}
@@ -288,7 +279,7 @@ function Rail({
                   </section>
                 ))}
                 {!Object.keys(groups).length && <p>No saved workbenches yet.</p>}
-                {!builtIn && !!view.archived?.length && (
+                {builder && !builtIn && !!view.archived?.length && (
                   <details className="archive-list">
                     <summary>Archived ({view.archived.length})</summary>
                     {view.archived.map((name) => (
@@ -318,16 +309,29 @@ function Rail({
           );
         })}
       </div>
-      <div className="nav-actions" onPointerEnter={(e) => preview(e.pointerType, null)}>
-        <button className="nav-entry" onClick={() => choose(create)}>
-          <Plus />
-          <span>New workbench</span>
-        </button>
-        <button className="nav-entry" onClick={() => choose(importFile)}>
-          <Upload />
-          <span>Import</span>
-        </button>
-      </div>
+      {(builder || mobile) && (
+        <footer className="nav-actions" onPointerEnter={(e) => preview(e.pointerType, null)}>
+          {builder && (
+            <>
+              <button className="nav-entry" onClick={() => choose(create)}>
+                <Plus />
+                <span>New workbench</span>
+              </button>
+              <button className="nav-entry" onClick={() => choose(importFile)}>
+                <Upload />
+                <span>Import</span>
+              </button>
+            </>
+          )}
+          {mobile && (
+            <div className="nav-dismiss">
+              <button type="button" onClick={() => drawer.current?.close()}>
+                Close navigation
+              </button>
+            </div>
+          )}
+        </footer>
+      )}
     </nav>
   );
 }

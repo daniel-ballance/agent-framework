@@ -3,7 +3,6 @@ import { task } from "../Study";
 import { useContext, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
-import { MessageCircle, RotateCcw, X } from "lucide-react";
 import { LabContext, filterSummary } from "../LabContext";
 import { Decision, Notes, SaveQueue } from "../IncidentCard";
 import { request } from "../lib/console";
@@ -87,10 +86,12 @@ function Update({ row }: { row: Incident }) {
           </select>
         </label>
       )}
-      <button type="submit" disabled={busy}>
-        Review change
-      </button>
       {issue && <p role="alert">{issue}</p>}
+      <footer className="panel-actions">
+        <button type="submit" disabled={busy}>
+          Review change
+        </button>
+      </footer>
     </form>
   );
 }
@@ -160,31 +161,26 @@ function Queue({ data }: { data: unknown }) {
     <div className="lab">
       {live && isExample && (
         <div className="lab-intro">
-          <div>
-            <h2>Get payroll back on track</h2>
-            <p>
-              {live.view.study
-                ? task
-                : "The bank needs a file by 11:00. Find out what happened, choose an owner and save the remaining urgent work for the next shift."}
-            </p>
-          </div>
+          <h2>Get payroll back on track</h2>
+          <p>
+            {live.view.study
+              ? task
+              : "The bank needs a file by 11:00. Find out what happened, choose an owner and save the remaining urgent work for the next shift."}
+          </p>
           <small>Practice data · 10:00</small>
         </div>
       )}
       <div className="lab-layout">
-        <section className="lab-queue">
-          <div className="lab-actions">
-            <h2>Incident queue</h2>
-            <small aria-live="polite">
-              {rows.length} of {model.rows.length}
-            </small>
-            {live && <SaveQueue key={JSON.stringify(query)} query={query} />}
-          </div>
+        <section className="card lab-queue">
+          <h2>Incident queue</h2>
           {live ? (
             <Filters query={query} update={(q) => live.update({ query: q })} />
           ) : (
             <p>{filterSummary(query)}</p>
           )}
+          <small aria-live="polite">
+            {rows.length} of {model.rows.length}
+          </small>
           <div className="ticket-list">
             {rows.map((r) => (
               <button
@@ -220,23 +216,16 @@ function Queue({ data }: { data: unknown }) {
             ))}
             {!rows.length && <p>No incidents match these filters.</p>}
           </div>
+          {live && reset && (
+            <p>
+              Restore all four sample incidents? Changes and added notes will be cleared for
+              everyone. Saved views and history will stay.
+            </p>
+          )}
           {live && (
-            <div className="lab-actions">
-              <button type="button" onClick={() => live.update({ query: querySchema.parse({}) })}>
-                Clear filters
-              </button>
-              {isExample && !reset && (
-                <button type="button" onClick={() => setReset(true)}>
-                  <RotateCcw />
-                  Reset example
-                </button>
-              )}
-              {reset && (
+            <footer className="panel-actions">
+              {reset ? (
                 <>
-                  <p>
-                    Restore all four sample incidents? Changes and added notes will be cleared for
-                    everyone. Saved views and history will stay.
-                  </p>
                   <button
                     type="button"
                     onClick={async () => {
@@ -252,32 +241,41 @@ function Queue({ data }: { data: unknown }) {
                     Cancel
                   </button>
                 </>
+              ) : (
+                <>
+                  <SaveQueue key={JSON.stringify(query)} query={query} />
+                  <button
+                    type="button"
+                    onClick={() => live.update({ query: querySchema.parse({}) })}
+                  >
+                    Clear filters
+                  </button>
+                  {isExample && (
+                    <button type="button" onClick={() => setReset(true)}>
+                      Reset example
+                    </button>
+                  )}
+                </>
               )}
-            </div>
+            </footer>
           )}
         </section>
         {live && (
           <section
-            className="lab-detail"
+            className="card lab-detail"
             id="incident-details"
             tabIndex={-1}
             aria-label="Incident details"
           >
             {row ? (
               <>
-                <div className="lab-actions">
-                  <b>{row.id}</b>
-                  <span className={"priority " + row.priority}>{row.priority}</span>
-                  <small>Due {row.due}</small>
-                  <button
-                    type="button"
-                    aria-label="Clear selection"
-                    onClick={() => live.update({ selected: null })}
-                  >
-                    <X />
-                  </button>
-                </div>
                 <h2>{row.title}</h2>
+                <p className="lab-meta">
+                  <span className={"priority " + row.priority}>{row.priority}</span>
+                  <span>
+                    {row.id} · Due {row.due}
+                  </span>
+                </p>
                 <p aria-live="polite">
                   {row.status} · {row.owner === "Unassigned" ? "No owner" : "Owner · " + row.owner}
                 </p>
@@ -287,15 +285,19 @@ function Queue({ data }: { data: unknown }) {
                     {live.view.recent.at(-1)?.text}
                   </p>
                 )}
-                {live.view.agentEnabled && (
-                  <button className="primary" type="button" onClick={live.ask}>
-                    <MessageCircle />
-                    Ask about this incident
-                  </button>
-                )}
                 <h3>Work notes</h3>
                 <Notes row={row} />
                 <Update key={row.id} row={row} />
+                <footer className="panel-actions">
+                  {live.view.agentEnabled && (
+                    <button type="button" onClick={live.ask}>
+                      Ask about this incident
+                    </button>
+                  )}
+                  <button type="button" onClick={() => live.update({ selected: null })}>
+                    Clear selection
+                  </button>
+                </footer>
               </>
             ) : (
               <>
@@ -313,18 +315,24 @@ function Queue({ data }: { data: unknown }) {
                         : "You can finish this exercise with the assistant off. "}
                       Check the owner before and after confirming a change.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => void live.act("open_page", { title: "Incident lab", page: 1 })}
-                    >
-                      How it works
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void live.act("open_page", { title: "Incident lab", page: 2 })}
-                    >
-                      Try six experiments
-                    </button>
+                    <footer className="panel-actions">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void live.act("open_page", { title: "Incident lab", page: 1 })
+                        }
+                      >
+                        How it works
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void live.act("open_page", { title: "Incident lab", page: 2 })
+                        }
+                      >
+                        Try six experiments
+                      </button>
+                    </footer>
                   </>
                 )}
               </>

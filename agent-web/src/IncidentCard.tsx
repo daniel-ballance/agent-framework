@@ -111,10 +111,12 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
             ? p.after + " now owns " + p.record + "."
             : "Saved " + p.field + " as " + p.after + ".";
   return (
-    <section className="lab-card review" aria-label={"Review " + p.record}>
-      <strong>
-        {p.record} · {p.title}
-      </strong>
+    <section className="lab-card" aria-label={"Review " + p.record}>
+      {!onDone && (
+        <strong>
+          {p.record} · {p.title}
+        </strong>
+      )}
       <p className="diff">
         {p.field === "note" ? "Work note" : p.field === "owner" ? "Owner" : "Status"}{" "}
         <span>
@@ -143,7 +145,7 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
       {uncertain && !receipt && !stale && (
         <p role="status">I couldn’t verify the result. Check the incident before trying again.</p>
       )}
-      <div className="lab-actions">
+      <footer className="panel-actions">
         {!receipt &&
           !stale &&
           (uncertain ? (
@@ -194,7 +196,7 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
             {stale ? "Review latest" : "Open incident"}
           </button>
         )}
-      </div>
+      </footer>
     </section>
   );
 }
@@ -207,7 +209,7 @@ export function IncidentCard({ original }: { original: Card }) {
   if (!lab) return null;
   if (!lab.view.desk)
     return (
-      <div className="lab-card">
+      <section className="lab-card" aria-label="Incident result">
         <strong>
           {original.kind === "results"
             ? queryTitle(original.query)
@@ -215,13 +217,15 @@ export function IncidentCard({ original }: { original: Card }) {
               ? original.proposal.record + " · " + original.proposal.title
               : original.row.title}
         </strong>
-        <button
-          type="button"
-          onClick={() => void lab.act("open_page", { title: "Incident lab", page: 0 })}
-        >
-          Open incident lab
-        </button>
-      </div>
+        <footer className="panel-actions">
+          <button
+            type="button"
+            onClick={() => void lab.act("open_page", { title: "Incident lab", page: 0 })}
+          >
+            Open incident lab
+          </button>
+        </footer>
+      </section>
     );
   if (result.kind === "proposal") return <Decision proposal={result.proposal} />;
   const rows = result.kind === "results" ? result.rows : [result.row];
@@ -243,19 +247,13 @@ export function IncidentCard({ original }: { original: Card }) {
   }
   return (
     <section className="lab-card" aria-label="Incident result">
-      <div className="lab-actions">
-        <strong>
-          {result.kind === "results"
-            ? rows.length === 1
-              ? "1 match"
-              : rows.length + " matches"
-            : "Evidence"}
-        </strong>
-        <small>As of {timestamp(result.at)}</small>
-        <button type="button" onClick={() => void refresh()} disabled={busy}>
-          Refresh
-        </button>
-      </div>
+      <strong>
+        {result.kind === "results"
+          ? rows.length === 1
+            ? "1 match"
+            : rows.length + " matches"
+          : "Evidence"}
+      </strong>
       {result.kind === "results" && <p>{filterSummary(result.query)}</p>}
       {rows.map((r) => (
         <button
@@ -279,12 +277,18 @@ export function IncidentCard({ original }: { original: Card }) {
           <Notes row={result.row} />
         </details>
       ) : (
-        <>
-          <small>Saved views look up matching records each time you open them.</small>
-          <SaveQueue key={JSON.stringify(result.query)} query={result.query} />
-        </>
+        <small>Saved views look up matching records each time you open them.</small>
       )}
+      <small>As of {timestamp(result.at)}</small>
       {issue && <p role="alert">{issue}</p>}
+      <footer className="panel-actions">
+        {result.kind === "results" && (
+          <SaveQueue key={JSON.stringify(result.query)} query={result.query} />
+        )}
+        <button type="button" onClick={() => void refresh()} disabled={busy}>
+          Refresh
+        </button>
+      </footer>
     </section>
   );
 }

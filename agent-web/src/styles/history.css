@@ -5,321 +5,98 @@
   display: none;
 }
 .history > * {
-  max-width: 960px;
+  max-inline-size: 960px;
   margin-inline: auto;
 }
-.history .toolbar {
-  justify-content: space-between;
-}
-.history ul,
-.history-empty {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: clip;
+.history ul {
   list-style: none;
   padding: 0;
-  margin-top: 18px;
+  margin-block: 18px 0;
+  border-block: 1px solid var(--line);
 }
 .history li + li {
-  border-top: 1px solid var(--line);
+  border-block-start: 1px solid var(--line);
+}
+.history .entry-row {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+}
+.history li button.entry-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  flex: 1;
+  width: 100%;
+  min-inline-size: 0;
+  padding: 14px 10px;
+  text-align: start;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .history li button.entry-open[aria-current="true"] {
   background: var(--tint);
 }
-.thread-controls .back-ongoing {
-  color: var(--action);
-  border-color: #c3d8f4;
-  background: #f4f8ff;
-}
-.thread-controls .thread-mode {
-  color: var(--action);
-  font-weight: 600;
-}
-.history .entry-row {
-  display: flex;
-  align-items: stretch;
-}
-.history li button.entry-open {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-  width: 100%;
-  padding: 19px;
-  text-align: start;
-  border: 0;
-  border-radius: 0;
-}
-.history .entry-rename-btn {
-  flex-shrink: 0;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  padding: 0 14px;
-  color: var(--muted);
-  background: transparent;
-}
-.history .entry-rename-btn svg {
-  color: inherit;
-  width: 15px;
-  height: 15px;
-}
-.history .entry-rename-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-}
-.history .entry-rename-form input {
-  flex: 1;
-  min-width: 0;
-}
 .history li button.entry-open > span {
-  overflow-wrap: anywhere;
-}
-.history li svg {
-  color: var(--action);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 .history li small {
   display: block;
-  margin-top: 4px;
+  margin-block-start: 4px;
 }
-.history time,
-.history .draft-badge,
-.history-empty p {
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--muted);
-}
-.history li.draft-entry button {
-  background: #f8fbff;
-}
-.history li.draft-entry button[aria-current="true"] {
-  background: var(--tint);
-}
-.history-empty {
-  text-align: center;
-  padding: 52px 18px;
-}
-.history-empty svg {
-  color: var(--action);
-  width: 32px;
-  height: 32px;
-}
-.history-empty h2 {
-  justify-content: center;
-  margin: 12px 0 6px;
-}
-.thread-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--line);
-}
-.thread-controls button {
-  font-size: 12px;
-  padding: 5px 8px;
-  border-color: var(--line);
-}
-.thread-controls small {
-  font-weight: 550;
-  margin-inline-end: auto;
-}
-.thread-controls svg {
-  width: 14px;
-  height: 14px;
-}
-.thread-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.thread-controls .thread-title-btn {
-  flex: 1 1 120px;
-  min-width: 0;
-  justify-content: flex-start;
-  border-color: transparent;
-  background: transparent;
-  padding: 4px 6px;
-  color: var(--muted);
-  font-weight: 560;
-}
-.thread-controls .thread-title-btn:hover:enabled {
-  border-color: var(--line);
-}
-.thread-controls .thread-title-btn svg {
-  width: 13px;
-  height: 13px;
-  opacity: 0.7;
+.history .entry-rename-btn {
   flex-shrink: 0;
 }
-.inline-title-form {
-  flex: 1 1 150px;
-  min-width: 0;
+.history .entry-rename-form {
   display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.inline-title-form input {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  padding: 4px 8px;
-}
-.inline-title-form button {
-  padding: 4px 6px;
-}
-.branch-form {
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 14px;
-  background: #f7fafd;
-  border-bottom: 1px solid var(--line);
-}
-.branch-form label {
-  font-size: 12px;
-  font-weight: 560;
-  color: var(--muted);
-}
-.branch-form input {
-  flex: 1 1 170px;
-  min-width: 0;
-  font-size: 13px;
-  padding: 5px 8px;
-}
-.branch-form button {
-  font-size: 12px;
-  padding: 5px 10px;
-}
-.thread-origin {
-  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  background: #f8fafd;
-  border-bottom: 1px solid var(--line);
+  gap: var(--control-gap);
+  padding: 10px 0;
+}
+.history .entry-rename-form footer {
+  margin: 0;
+}
+.history .entry-rename-form input {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.history time,
+.history .entry-scope,
+.history-empty p {
+  font-weight: 400;
+  font-size: 0.875rem;
   color: var(--muted);
-  font-size: 12px;
 }
-.thread-origin svg {
-  width: 13px;
-  height: 13px;
-  color: var(--action);
+.history-empty {
+  margin-block-start: 18px;
+  padding: 24px 0;
+  display: grid;
+  gap: 6px;
 }
-.thread-origin .origin-link {
-  display: inline;
-  padding: 0 2px;
-  border: 0;
-  background: none;
-  color: var(--action);
-  font-weight: 560;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  line-height: inherit;
+.history-empty h2 {
+  margin: 0;
 }
-.agent-pane .agent-heading {
-  min-height: 56px;
+.history > .toolbar-actions {
+  margin-block-start: 20px;
+  padding-inline: 0;
+  justify-content: flex-start;
 }
-@container (width<32rem) {
+@container (inline-size < 32rem) {
   .history li button.entry-open {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px 12px;
-    padding: 15px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 12px 6px;
   }
-  .history time,
-  .history .draft-badge {
-    grid-column: 2;
-    grid-row: 2;
+  .history .entry-row {
+    flex-wrap: wrap;
+    padding-block-end: 8px;
   }
-  .history h1 {
-    font-size: 21px;
-  }
-}
-
-@container (width<25rem) {
-  .history .toolbar .primary {
-    font-size: 13px;
-  }
-}
-@container (width<27rem) {
-  .preview .destination {
-    flex-basis: 100%;
-  }
-}
-.history li span {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 700px) {
-  .thread-header {
-    display: flex;
-    flex-direction: column;
-    border-bottom: 1px solid var(--line);
-  }
-  .thread-header .agent-heading {
-    padding: 6px 10px;
-    min-height: 48px;
-    border-bottom: 1px solid var(--line);
-    font-size: 15px;
-    min-width: 0;
-  }
-  .thread-header .agent-heading small {
-    display: none;
-  }
-  .thread-header .thread-controls {
-    padding: 6px 10px;
-    border-bottom: 0;
-  }
-  .thread-header button {
-    min-block-size: 40px;
-    min-inline-size: 40px;
-    padding-inline: 8px;
-  }
-  .thread-header .thread-controls button {
-    color: var(--action);
-  }
-  .thread-header .thread-controls button svg {
-    width: 15px;
-    height: 15px;
-  }
-  .agent-pane .context-chip {
-    margin: 6px 10px 0;
-  }
-  .agent-pane .composer {
-    margin: 6px 10px 10px;
-    padding: 4px;
-  }
-  .thread-origin {
-    padding: 6px 10px;
-    border-top: 1px solid var(--line);
-    border-bottom: 0;
-  }
-  .branch-form {
-    padding: 8px 10px;
-    border-top: 1px solid var(--line);
-    border-bottom: 0;
-  }
-  .thread-header .thread-origin .origin-link {
-    min-block-size: auto;
-    min-inline-size: auto;
-    padding: 0 2px;
-  }
-  .agent-pane .activity {
-    padding: 5px 14px 0;
-  }
-  .agent-pane .messages {
-    padding: 12px 10px;
-  }
-}
-@media (max-width: 360px) {
-  .thread-header .agent-heading > svg {
-    display: none;
+  .history .entry-row .entry-open {
+    flex: 1 1 100%;
+    padding-block-end: 4px;
   }
 }

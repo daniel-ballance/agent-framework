@@ -1,8 +1,14 @@
 .shell {
   --rail: 52px;
   --menu: 265px;
-  /* Header, then rail beside content, then the wire log (wire.css). */
-  grid-template: 56px minmax(0, 1fr) auto / var(--rail) minmax(0, 1fr);
+  /* The rail and page share the first row. Wire and workspace tools span both. */
+  grid-template: minmax(0, 1fr) auto auto / var(--rail) minmax(0, 1fr);
+}
+/* A resize can switch the grid before React replaces the drawer with the rail. */
+.shell > .content {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  min-block-size: 0;
 }
 .nav-toggle {
   display: none;
@@ -83,6 +89,7 @@
 }
 .nav-actions {
   margin-block-start: auto;
+  display: block;
 }
 .nav-pages {
   position: absolute;
@@ -140,22 +147,18 @@
     translate: -7px;
   }
 }
-@media (max-height: 470px) {
-  .nav-items,
-  .nav-actions {
-    overflow: auto;
-  }
-  .nav-actions {
-    flex-shrink: 0;
-  }
+.nav-items {
+  overflow: auto;
+}
+.nav-actions {
+  flex-shrink: 0;
 }
 @media (max-width: 700px) {
   .shell {
-    grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
   }
-  .shell > header {
-    gap: 4px;
-    padding-inline: 6px 10px;
+  .shell > .navigation {
+    display: none;
   }
   .nav-toggle {
     display: inline-flex;
@@ -168,24 +171,17 @@
     max-height: none;
     border-radius: 0;
     background: #182e44;
+    scroll-padding-block-end: 4rem;
   }
   .nav-drawer .navigation {
     width: 100%;
-    min-height: 100%;
-    padding-block: 0 max(10px, env(safe-area-inset-bottom));
+    height: 100%;
+    padding-block: 0 env(safe-area-inset-bottom);
   }
-  .nav-heading {
-    display: flex;
-    align-items: center;
-    padding-inline: 16px 5px;
-    min-height: 52px;
-    font-size: 16px;
-    font-weight: 600;
+  .nav-dismiss {
     background: #112539;
   }
-  .nav-heading button {
-    width: 44px;
-    margin-inline-start: auto;
+  .nav-dismiss button {
     justify-content: center;
   }
   .nav-pages {
@@ -201,10 +197,6 @@
   }
   .nav-entry[aria-expanded="true"] .nav-chevron {
     rotate: 90deg;
-  }
-  .nav-items,
-  .nav-actions {
-    overflow: visible;
   }
   .navigation :is(button, a) {
     min-block-size: 48px;

@@ -78,7 +78,7 @@ RUNGS = [
             "An activity log of every change, with who made it and when.",
             "A cursor for each thread, so a turn is told what happened since "
             "that thread last spoke.",
-            "A context chip that shows the person the same line the agent is given.",
+            "A context line that shows the person what the agent sees.",
             "Blocks that can wake the agent, so it explains a change as it "
             "happens and still touches nothing.",
         ],

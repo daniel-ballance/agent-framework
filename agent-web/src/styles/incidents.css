@@ -1,70 +1,50 @@
-.shell[data-builder="false"] :is(.toolbar-actions, .nav-actions, .archive-list) {
-  display: none;
-}
-header .level-chip {
-  margin-inline-start: 0;
-}
-.try-lab {
-  margin-inline-start: auto;
-}
+/*
+ * Incident lab. A panel is a title, a body and a footer of actions, set apart
+ * by a rule instead of a box. The same cards also appear in chat, where they
+ * keep a border so they read as one item in the conversation.
+ */
 .lab {
   container: queue / inline-size;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 .lab-layout,
 .lab,
+.lab-intro,
 .lab-card,
 .lab-detail,
-.lab-queue,
-.chat-context,
-.recent-chats {
+.lab-queue {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   align-content: start;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.lab {
+  gap: 24px;
+}
 .lab-layout {
   grid-template-columns: minmax(0, 1.3fr) minmax(310px, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 24px 40px;
 }
-.lab-card,
-.lab-detail,
+.lab-intro {
+  gap: 4px;
+}
+.lab-intro p {
+  max-inline-size: 70ch;
+}
 .lab-queue,
-.lab-intro {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 18px;
-  background: white;
-  overflow-wrap: anywhere;
+.lab-detail {
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--line);
 }
-.lab-intro {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  background: #e4f4f1;
-  border-color: #b6dfd6;
-  color: #11463e;
-  justify-content: space-between;
-  flex-wrap: wrap;
+.lab-detail {
+  scroll-margin: 16px;
 }
-.lab-intro div {
-  flex: 1 1 340px;
-}
-.lab-intro h2 {
-  font-size: 18px;
-  margin-block-end: 4px;
-}
-.lab-intro small {
-  color: #15594f;
-}
-.lab-queue h2 {
-  margin-right: auto;
-}
-.lab-actions,
 .lab-update,
-.lab-filters {
+.lab-filters,
+.lab-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -74,77 +54,70 @@ header .level-chip {
 .lab-update {
   align-items: end;
 }
+.lab-meta {
+  color: var(--muted);
+}
 .lab label {
   display: grid;
   gap: 4px;
   min-width: 0;
   flex: 1 1 auto;
   font-weight: 550;
-  color: var(--muted);
-  font-size: 12px;
 }
 .lab label :is(select, input, textarea) {
   font-weight: 400;
-  color: var(--ink);
-  font-size: 14px;
-  max-width: 100%;
   width: 100%;
-  padding-inline: 7px;
 }
 .lab-filters label:first-child {
   flex-basis: 130px;
 }
-.lab-update {
+.lab-update,
+.lab-detail .lab-card {
   padding-block-start: 12px;
   border-block-start: 1px solid var(--line);
 }
+.lab-update > footer {
+  margin: 0;
+}
+.lab-update > [role="alert"],
 .lab-update label:has(textarea) {
   flex-basis: 100%;
 }
-.lab button,
-.lab-card button {
-  font-size: 13px;
-  white-space: normal;
-}
 .ticket-list {
   display: grid;
-  gap: 5px;
   grid-template-columns: minmax(0, 1fr);
 }
 .ticket-list .ticket {
-  padding: 14px 10px;
+  padding: 12px 10px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 11px;
   border-color: transparent;
-  border-block-end-color: var(--line);
-  text-align: left;
+  border-block-start-color: var(--line);
+  border-radius: 0;
+  text-align: start;
   align-items: center;
   color: var(--ink);
-  background: white;
 }
-.ticket[aria-pressed="true"] {
+.ticket-list .ticket[aria-pressed="true"] {
   background: var(--tint);
-  border-color: #6295db;
+  border-color: var(--action);
+  border-radius: 6px;
 }
 .ticket span:last-child {
   text-align: end;
-  font-weight: 500;
-}
-.ticket b {
-  font-size: 14px;
 }
 .ticket small,
 .result-row small {
   display: block;
-  margin-block-start: 3px;
 }
+/* Priority is a level, so it is a pill. P1 and P2 take the risk and warning tones. */
 .priority {
-  border-radius: 4px;
-  padding: 3px 6px;
+  border-radius: 99px;
+  padding: 2px 8px;
   font-size: 12px;
-  font-weight: 650;
-  line-height: 1.3;
+  font-weight: 560;
+  line-height: 1.45;
   color: var(--action);
   background: var(--tint);
 }
@@ -156,123 +129,55 @@ header .level-chip {
   background: var(--warn-tint);
   color: var(--warn);
 }
-.lab-detail {
-  gap: 10px;
-  scroll-margin: 16px;
-}
-.lab-detail h2 {
-  font-size: 19px;
-}
-.lab-detail h3 {
-  margin-block-start: 8px;
-  color: var(--muted);
-}
-.lab-detail > .lab-actions button {
-  margin-inline-start: auto;
-  padding: 4px;
-}
 .work-notes {
   list-style: none;
   display: grid;
-  gap: 12px;
+  gap: 10px;
   padding: 0;
   margin: 0;
 }
-.work-notes li {
-  border-inline-start: 3px solid #ccdee9;
-  padding-inline-start: 10px;
+.work-notes li + li {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
 }
 .work-notes p {
-  margin: 2px 0;
-  font-size: 13px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .lab-card {
-  padding: 13px;
   gap: 10px;
-  font-size: 13px;
-  background: #f8fafc;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lab-detail .lab-card {
+  padding-inline: 0;
+  padding-block-end: 0;
+  border-inline: 0;
+  border-block-end: 0;
+  border-radius: 0;
 }
 .lab-card .result-row {
   display: block;
   text-align: start;
 }
-.lab-card .lab-actions > strong {
-  margin-right: auto;
-}
 .lab-card .result-row,
-.lab-card summary,
-.chat-tools summary {
+.lab-card summary {
   cursor: pointer;
   color: var(--action);
 }
 .lab-card details[open] summary {
   margin-block-end: 8px;
 }
-.review {
-  background: #f6faff;
-  border-color: #bad3f4;
-}
 .diff {
   display: grid;
   gap: 4px;
   white-space: pre-wrap;
 }
-.diff span {
-  font-size: 15px;
-}
 .outcome {
-  color: #075c46;
+  color: var(--good);
   background: var(--good-tint);
   padding: 8px;
   border-radius: 6px;
-}
-.chat-context {
-  padding: 10px 14px;
-  gap: 6px;
-  font-size: 12px;
-  border-block-start: 1px solid var(--line);
-}
-.chat-context b {
-  flex: 1 1 130px;
-}
-.chat-context button,
-.chat-tools button {
-  padding: 5px 8px;
-  font-size: 12px;
-}
-.chat-context .lab-actions {
-  gap: 5px;
-}
-.chat-context .lab-actions:last-child button {
-  color: var(--action);
-  border-radius: 14px;
-}
-.chat-tools details {
-  position: relative;
-  margin-left: auto;
-  font-size: 13px;
-}
-.chat-tools details button {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  white-space: nowrap;
-  z-index: 2;
-  box-shadow: 0 5px 16px #22395220;
-}
-.recent-chats {
-  padding: 10px 14px;
-  gap: 6px;
-  max-height: 24dvh;
-  overflow: auto;
-  background: #f7f9fc;
-  overflow-wrap: anywhere;
-}
-.recent-chats button {
-  justify-content: start;
-  text-align: start;
 }
 @container queue (width<780px) {
   .lab-layout {
@@ -283,14 +188,6 @@ header .level-chip {
   }
 }
 @container queue (width<470px) {
-  .lab-intro,
-  .lab-queue,
-  .lab-detail {
-    padding: 12px;
-  }
-  .lab-intro {
-    gap: 6px;
-  }
   .lab-filters label {
     flex-basis: 44%;
   }
@@ -301,68 +198,4 @@ header .level-chip {
     gap: 6px;
     padding: 10px 4px;
   }
-}
-@media (max-width: 700px) {
-  .shell > header button {
-    padding-inline: 6px;
-  }
-  .chat-context {
-    max-block-size: 35dvh;
-    overflow: auto;
-  }
-  .chat-context button,
-  .chat-tools button {
-    min-block-size: 34px;
-  }
-  .lab label :is(select, input, textarea) {
-    font-size: 16px;
-  }
-}
-.shell[data-builder="false"] .toolbar > small:has(svg) {
-  display: none;
-}
-.check-review {
-  padding: 12px 16px;
-  font-size: 13px;
-  max-height: 35dvh;
-  overflow: auto;
-  background: var(--warn-tint);
-}
-.check-review summary {
-  cursor: pointer;
-  color: #71410b;
-  font-weight: 600;
-}
-.check-review p {
-  margin-block: 8px;
-}
-.preview-label {
-  flex-wrap: wrap;
-}
-.preview-label button {
-  font-size: 12px;
-  padding: 4px 7px;
-}
-.row-focus {
-  white-space: normal;
-  text-align: left;
-  color: var(--action);
-  justify-content: start;
-  border-color: transparent;
-  background: transparent;
-  padding: 4px;
-}
-.row-focus[aria-pressed="true"] {
-  background: var(--tint);
-  border-color: #92b5e2;
-}
-.context-chip button {
-  margin-inline-start: auto;
-  padding: 4px 7px;
-}
-.history-only,
-.chat-permissions {
-  margin: 4px 16px 8px;
-  color: var(--muted);
-  font-size: 12px;
 }

@@ -1,7 +1,5 @@
 import { createContext, useState } from "react";
-import { CalendarClock, ClipboardCheck, FileSearch, ArrowRight } from "lucide-react";
 import { call, type View } from "./lib/console";
-import { PRODUCT } from "./lib/product";
 import "./styles/modes.css";
 
 const modes = ["Use it", "Understand it", "Build it"] as const;
@@ -68,15 +66,10 @@ export function ModeSwitch({
 }
 
 type Open = (title: string, page?: number) => void;
-const icons: Record<string, typeof FileSearch> = {
-  calendar: CalendarClock,
-  clipboard: ClipboardCheck,
-};
 export function TaskHome({ view, open }: { view: View; open: Open }) {
   return (
     <main className="task-home">
       <div>
-        <p className="task-intro">{PRODUCT.name} · Practice workspace</p>
         <h1 id="content" tabIndex={-1}>
           What would you like to try?
         </h1>
@@ -85,20 +78,19 @@ export function TaskHome({ view, open }: { view: View; open: Open }) {
           . Nothing here affects a real account.
         </p>
         <div className="task-choices">
-          {view.examples?.map(({ title, label, task, icon, detail }) => {
-            const Icon = (icon && icons[icon]) || FileSearch;
-            return (
-              <section key={title}>
-                <Icon aria-hidden="true" />
+          {view.examples?.map(({ title, label, task, detail }) => (
+            <section key={title}>
+              <div>
                 <h2>{task ?? title}</h2>
                 {detail && <p>{detail}</p>}
+              </div>
+              <footer className="panel-actions">
                 <button type="button" onClick={() => open(title, 0)}>
                   {label}
-                  <ArrowRight aria-hidden="true" />
                 </button>
-              </section>
-            );
-          })}
+              </footer>
+            </section>
+          ))}
         </div>
         <p>
           Choose <strong>Understand it</strong> to follow a decision or <strong>Build it</strong> to
@@ -164,7 +156,16 @@ export function LessonStrip({ view, mode, open }: { view: View; mode: Mode; open
             : "Try a sample task, then replay how the assistant handled a correction or a change of selection."}
         </p>
       </div>
-      <div className="lesson-actions">
+      {mode === "Build it" && choice && (
+        <Inspector key={view.application?.role + "-" + view.revision} />
+      )}
+      <footer className="panel-actions">
+        {!choice &&
+          view.examples?.map(({ title, label }) => (
+            <button key={title} type="button" onClick={() => open(title, 0)}>
+              {label}
+            </button>
+          ))}
         <button type="button" onClick={() => open("Agent behaviour lab", 0)}>
           Replay conversations
         </button>
@@ -173,10 +174,7 @@ export function LessonStrip({ view, mode, open }: { view: View; mode: Mode; open
             Adapter workshop
           </button>
         )}
-      </div>
-      {mode === "Build it" && choice && (
-        <Inspector key={view.application?.role + "-" + view.revision} />
-      )}
+      </footer>
     </section>
   );
 }

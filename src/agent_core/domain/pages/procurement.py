@@ -26,7 +26,7 @@ PROCUREMENT = workbench(
     brings back just the cases that need a judgement call. Look for the
     missing owner and the purchase that needs Finance.
 
-    ## What survived?
+    ### What survived?
 
     In the exercise controls, interrupt a batch of at least two requests.
     Check receipts before retrying. Which requests have a number? The system

@@ -1,6 +1,6 @@
-import { Builder } from "./LabContext";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, PanelTop, Plus } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
+import { Builder } from "./LabContext";
 import { Surface } from "./Surface";
 import { blockLabel } from "./catalog/gallery";
 import {
@@ -207,205 +207,194 @@ export function PreviewCard({
       aria-label={title + " preview"}
       aria-busy={busy}
     >
-      <div className="preview-label">
-        <PanelTop aria-hidden="true" />
-        {title}
-        <small>
-          {preview.createdAt ? (
+      {block.component === "Summary" && <h3 className="preview-title">{title}</h3>}
+      <Surface message={surface} act={interact} />
+      {changed && (
+        <p className="preview-change" role="status">
+          Original · {original.block.layer ?? "All layers"}
+          {original.selected && " · " + original.selected}
+          <br />
+          Showing · {block.layer ?? "All layers"}
+          {preview.selected && " · " + preview.selected}
+        </p>
+      )}
+      {issue && (
+        <p role="alert" className="preview-issue">
+          {issue}
+        </p>
+      )}
+      <footer className="panel-actions preview-footer">
+        {preview.createdAt && (
+          <small className="preview-meta">
             <time dateTime={preview.createdAt}>
               {new Date(preview.createdAt).toLocaleTimeString()}
             </time>
-          ) : (
-            "Preview"
-          )}
-        </small>
+          </small>
+        )}
         <button type="button" onClick={() => void refresh()} disabled={busy}>
           Refresh
         </button>
-      </div>
-      <Surface message={surface} act={interact} />
-      {changed && (
-        <div className="preview-change">
-          <span role="status">
-            Original · {original.block.layer ?? "All layers"}
-            {original.selected && " · " + original.selected}
-            <br />
-            Showing · {block.layer ?? "All layers"}
-            {preview.selected && " · " + preview.selected}
-          </span>
+        {changed && (
           <button type="button" disabled={busy} onClick={() => void reset()}>
             Reset
           </button>
-        </div>
-      )}
-      <footer>
-        {issue && <p role="alert">{issue}</p>}
-        <div className="promote-group">
-          {group && existing !== undefined && existing >= 0 ? (
-            <span role="status">
+        )}
+        {group && existing !== undefined && existing >= 0 ? (
+          <>
+            <span role="status" className="preview-status">
               <Check aria-hidden="true" /> On {page?.title}
-              <button type="button" onClick={() => reveal(existing)}>
-                View on page
-              </button>
             </span>
-          ) : !builder ? (
-            <button
-              type="button"
-              className="promote-primary"
-              disabled={busy}
-              onClick={() =>
-                void runCreate((b) =>
-                  act("save_group", {
-                    group: {
-                      version: 1,
-                      title: uniqueWorkbenchTitle(title + (b.layer ? " · " + b.layer : ""), view),
-                      pages: [{ title: "Overview", blocks: [b] }],
-                    },
-                  }),
-                )
+            <button type="button" onClick={() => reveal(existing)}>
+              View on page
+            </button>
+          </>
+        ) : !builder ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void runCreate((b) =>
+                act("save_group", {
+                  group: {
+                    version: 1,
+                    title: uniqueWorkbenchTitle(title + (b.layer ? " · " + b.layer : ""), view),
+                    pages: [{ title: "Overview", blocks: [b] }],
+                  },
+                }),
+              )
+            }
+          >
+            Save this view
+          </button>
+        ) : !locked && group && full ? (
+          <small>Page full · 12 blocks</small>
+        ) : !locked && group && page ? (
+          <button
+            type="button"
+            onClick={() => void runAdd()}
+            disabled={busy}
+            aria-label={`Add to ${page.title} · ${title}`}
+          >
+            Add to {page.title}
+          </button>
+        ) : locked && group ? (
+          <button
+            type="button"
+            onClick={() => void runCreate(duplicateAndAdd)}
+            disabled={busy}
+            aria-label={`Duplicate & add · ${title}`}
+          >
+            Duplicate &amp; add
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void runCreate(promoteNew)}
+            disabled={busy}
+            aria-label={`New workbench · ${title}`}
+          >
+            New workbench
+          </button>
+        )}
+        {builder && showMenu && (
+          <div
+            className="promote-menu-wrap"
+            ref={menuWrapRef}
+            onBlur={(e) => {
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+                setMenuOpen(false);
               }
-            >
-              Save this view
-            </button>
-          ) : !locked && group && full ? (
-            <small>Page full · 12 blocks</small>
-          ) : !locked && group && page ? (
+            }}
+          >
             <button
+              ref={menuTriggerRef}
               type="button"
-              className="promote-primary"
-              onClick={() => void runAdd()}
+              className="promote-menu-trigger"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={`Other destinations · ${title}`}
               disabled={busy}
-              aria-label={`Add to ${page.title} · ${title}`}
-            >
-              <Plus aria-hidden="true" />
-              Add to {page.title}
-            </button>
-          ) : locked && group ? (
-            <button
-              type="button"
-              className="promote-primary"
-              onClick={() => void runCreate(duplicateAndAdd)}
-              disabled={busy}
-              aria-label={`Duplicate & add · ${title}`}
-            >
-              <Copy aria-hidden="true" />
-              Duplicate &amp; add
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="promote-primary"
-              onClick={() => void runCreate(promoteNew)}
-              disabled={busy}
-              aria-label={`New workbench · ${title}`}
-            >
-              <Plus aria-hidden="true" />
-              New workbench
-            </button>
-          )}
-          {builder && showMenu && (
-            <div
-              className="promote-menu-wrap"
-              ref={menuWrapRef}
-              onBlur={(e) => {
-                if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
-                  setMenuOpen(false);
+              onClick={() => setMenuOpen((open) => !open)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMenuOpen(true);
+                  requestAnimationFrame(() =>
+                    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus(),
+                  );
+                } else if (e.key === "Escape" && menuOpen) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  closeMenu(true);
                 }
               }}
             >
-              <button
-                ref={menuTriggerRef}
-                type="button"
-                className="promote-menu-trigger"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                aria-label={`Other destinations · ${title}`}
-                disabled={busy}
-                onClick={() => setMenuOpen((open) => !open)}
+              <ChevronDown aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div
+                ref={menuRef}
+                role="menu"
+                aria-label="Other destinations"
+                className="promote-menu"
                 onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setMenuOpen(true);
-                    requestAnimationFrame(() =>
-                      menuRef.current
-                        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
-                        ?.focus(),
-                    );
-                  } else if (e.key === "Escape" && menuOpen) {
+                  const items = [
+                    ...(menuRef.current?.querySelectorAll<HTMLButtonElement>(
+                      '[role="menuitem"]:not(:disabled)',
+                    ) ?? []),
+                  ];
+                  const current = items.indexOf(document.activeElement as HTMLButtonElement);
+                  if (e.key === "Escape") {
                     e.preventDefault();
                     e.stopPropagation();
                     closeMenu(true);
+                  } else if (e.key === "ArrowDown" && items.length) {
+                    e.preventDefault();
+                    items[(current + 1) % items.length]?.focus();
+                  } else if (e.key === "ArrowUp" && items.length) {
+                    e.preventDefault();
+                    items[(current - 1 + items.length) % items.length]?.focus();
+                  } else if (e.key === "Home" && items.length) {
+                    e.preventDefault();
+                    items[0]?.focus();
+                  } else if (e.key === "End" && items.length) {
+                    e.preventDefault();
+                    items[items.length - 1]?.focus();
+                  } else if (e.key === "Tab") {
+                    setMenuOpen(false);
                   }
                 }}
               >
-                <ChevronDown aria-hidden="true" />
-              </button>
-              {menuOpen && (
-                <div
-                  ref={menuRef}
-                  role="menu"
-                  aria-label="Other destinations"
-                  className="promote-menu"
-                  onKeyDown={(e) => {
-                    const items = [
-                      ...(menuRef.current?.querySelectorAll<HTMLButtonElement>(
-                        '[role="menuitem"]:not(:disabled)',
-                      ) ?? []),
-                    ];
-                    const current = items.indexOf(document.activeElement as HTMLButtonElement);
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      closeMenu(true);
-                    } else if (e.key === "ArrowDown" && items.length) {
-                      e.preventDefault();
-                      items[(current + 1) % items.length]?.focus();
-                    } else if (e.key === "ArrowUp" && items.length) {
-                      e.preventDefault();
-                      items[(current - 1 + items.length) % items.length]?.focus();
-                    } else if (e.key === "Home" && items.length) {
-                      e.preventDefault();
-                      items[0]?.focus();
-                    } else if (e.key === "End" && items.length) {
-                      e.preventDefault();
-                      items[items.length - 1]?.focus();
-                    } else if (e.key === "Tab") {
-                      setMenuOpen(false);
-                    }
-                  }}
-                >
-                  {otherTargets.map((target) => (
-                    <button
-                      key={target.key}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        closeMenu();
-                        void runAdd({ title: target.title, page: target.page });
-                      }}
-                    >
-                      {target.title} › {target.name}
-                    </button>
-                  ))}
-                  {group && otherTargets.length > 0 && <hr aria-hidden="true" />}
-                  {group && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        closeMenu();
-                        void runCreate(promoteNew);
-                      }}
-                    >
-                      <Plus aria-hidden="true" />
-                      New workbench
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                {otherTargets.map((target) => (
+                  <button
+                    key={target.key}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeMenu();
+                      void runAdd({ title: target.title, page: target.page });
+                    }}
+                  >
+                    {target.title} › {target.name}
+                  </button>
+                ))}
+                {group && otherTargets.length > 0 && <hr aria-hidden="true" />}
+                {group && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeMenu();
+                      void runCreate(promoteNew);
+                    }}
+                  >
+                    New workbench
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </footer>
     </article>
   );

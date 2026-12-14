@@ -1,7 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { ApplicationContext } from "../ApplicationContext";
 import { createComponentImplementation } from "@a2ui/react";
-import { Pencil } from "lucide-react";
 import { z } from "zod";
 import { formBinding, operations, type Operation } from "../lib/operations";
 import type { Action, Block } from "../lib/console";
@@ -88,9 +87,9 @@ function OperationForm({
           setSaving(false);
         }}
       >
-        <h2 id={id}>
+        <h1 id={id}>
           {operation.title} · {target}
-        </h2>
+        </h1>
         <p>{operation.description}</p>
         {Object.entries(properties).map(([name, field]) => {
           if (name === "revision" || name === key) return null;
@@ -192,17 +191,15 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
           setEdit({ operation: op, revision, values });
         }}
       >
-        <Pencil /> {op.title}
+        {op.title}
       </button>
     );
   }
   return (
     <>
       <section className="card grid report">
-        <h2 id={caption}>
-          {title}
-          <small>{rows.length} records</small>
-        </h2>
+        <h2 id={caption}>{title}</h2>
+        <small>{rows.length} records</small>
         <p role="status">{failed ? "Couldn’t load record actions. Refresh to retry." : receipt}</p>
         <div className="table-scroll" role="region" aria-labelledby={caption} tabIndex={0}>
           <table aria-labelledby={caption}>

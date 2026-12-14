@@ -24,8 +24,8 @@ function Help({ item, book, act, busy, app }: Controls & { item: Finding; app: A
   const draft = book.drafts[row.id];
   const received = typeof draft?.result === "number" && draft.item.contract.version === row.version;
   return (
-    <div className="purchase-detail">
-      <h2>{row.supplier}</h2>
+    <article className="purchase-detail">
+      <h3>{row.supplier}</h3>
       <p>
         {row.owner ?? "No owner"} · ${row.annual.toLocaleString("en-US")} per year
       </p>
@@ -46,7 +46,7 @@ function Help({ item, book, act, busy, app }: Controls & { item: Finding; app: A
           agreement may renew automatically.
         </p>
       </details>
-      <div className="practice-note">
+      <div>
         <strong>
           {received ? "Awaiting approval" : item.due ? "Decision due soon" : "Notice period"}
         </strong>
@@ -54,28 +54,31 @@ function Help({ item, book, act, busy, app }: Controls & { item: Finding; app: A
         {item.due && item.exception && <p className="attention">{item.exception}</p>}
         {draft && !received && <p>See the request below for its latest status.</p>}
       </div>
-      <div className="practice-actions">
-        {available(item, book) && (
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => void act("prepare_renewals", { versions: versions([item]) })}
-          >
-            Prepare request
-          </button>
-        )}
-        {app.view.agentEnabled && (
-          <button
-            onClick={() => {
-              app.select(row.id);
-              app.ask();
-            }}
-          >
-            Ask about this contract
-          </button>
-        )}
-      </div>
-    </div>
+      {(available(item, book) || app.view.agentEnabled) && (
+        <footer className="panel-actions">
+          {available(item, book) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("prepare_renewals", { versions: versions([item]) })}
+            >
+              Prepare request
+            </button>
+          )}
+          {app.view.agentEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                app.select(row.id);
+                app.ask();
+              }}
+            >
+              Ask about this contract
+            </button>
+          )}
+        </footer>
+      )}
+    </article>
   );
 }
 
@@ -92,6 +95,7 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
   }
   return (
     <section className="practice-box">
+      <h2>Find a contract</h2>
       <form
         className="practice-actions"
         role="search"
@@ -110,18 +114,20 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
             placeholder="All contracts"
           />
         </label>
-        <button className="primary" disabled={controls.busy} type="submit">
-          {page.loaded ? "Search" : "Find contracts"}
-        </button>
-        {page.loaded && (
-          <button
-            type="button"
-            disabled={controls.busy}
-            onClick={() => find(page.query, page.offset)}
-          >
-            Refresh list
+        <footer className="panel-actions">
+          <button disabled={controls.busy} type="submit">
+            {page.loaded ? "Search" : "Find contracts"}
           </button>
-        )}
+          {page.loaded && (
+            <button
+              type="button"
+              disabled={controls.busy}
+              onClick={() => find(page.query, page.offset)}
+            >
+              Refresh list
+            </button>
+          )}
+        </footer>
       </form>
       {page.loaded && !item && (
         <p role="status">No matches. Clear your search to see all contracts.</p>
@@ -134,6 +140,7 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
             </h3>
             {page.items.map((f) => (
               <button
+                type="button"
                 key={f.contract.id}
                 aria-pressed={current === f.contract.id}
                 onClick={() => app.select(f.contract.id)}
@@ -154,20 +161,22 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
                 </span>
               </button>
             ))}
-            <div className="practice-actions">
+            <footer className="panel-actions">
               <button
+                type="button"
                 disabled={controls.busy || !page.offset}
                 onClick={() => find(page.query, page.offset - 3)}
               >
                 Previous
               </button>
               <button
+                type="button"
                 disabled={controls.busy || !page.more}
                 onClick={() => find(page.query, page.offset + 3)}
               >
                 Next
               </button>
-            </div>
+            </footer>
           </div>
           <Help key={current} {...controls} item={item} app={app} />
         </div>
@@ -231,12 +240,15 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
               <p className={f.exception ? "attention" : ""}>{f.exception ?? f.evidence}</p>
               {book.drafts[row.id] && <p>See request below</p>}
               {!together && (
-                <button
-                  disabled={busy}
-                  onClick={() => void act("browse_contracts", { query: row.id, offset: 0 })}
-                >
-                  View {row.id}
-                </button>
+                <footer className="panel-actions">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void act("browse_contracts", { query: row.id, offset: 0 })}
+                  >
+                    View {row.id}
+                  </button>
+                </footer>
               )}
             </li>
           );
@@ -251,22 +263,16 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
               <li key={f.contract.id}>{progress.suggestions[f.contract.id]}</li>
             ))}
           </ul>
-          <button
-            disabled={busy}
-            onClick={() => void act("prepare_renewals", { versions: versions(routine) })}
-          >
-            Keep routine drafts
-          </button>
+          <footer className="panel-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("prepare_renewals", { versions: versions(routine) })}
+            >
+              Keep routine drafts
+            </button>
+          </footer>
         </details>
-      )}
-      {together && eligible.length > 0 && (
-        <button
-          className="primary"
-          disabled={busy || !chosen.length}
-          onClick={() => void act("prepare_renewals", { versions: versions(chosen) })}
-        >
-          Prepare selected ({chosen.length})
-        </button>
       )}
       {together && eligible.length === 0 && (
         <p>
@@ -274,6 +280,17 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
             ? "Step 3 of 3 · Review the drafts below and decide whether to send."
             : "No more drafts to prepare from this review."}
         </p>
+      )}
+      {together && eligible.length > 0 && (
+        <footer className="panel-actions">
+          <button
+            type="button"
+            disabled={busy || !chosen.length}
+            onClick={() => void act("prepare_renewals", { versions: versions(chosen) })}
+          >
+            Prepare selected ({chosen.length})
+          </button>
+        </footer>
       )}
     </>
   );
@@ -315,7 +332,7 @@ function Review(controls: Controls) {
         Review together to choose drafts, investigate in the background for a report, or see just
         the exceptions. Each check replaces the previous report.
       </p>
-      <div className="practice-actions">
+      <footer className="panel-actions" role="group" aria-label="Start a check">
         {(
           [
             ["delegate", "Review together"],
@@ -324,6 +341,7 @@ function Review(controls: Controls) {
           ] as const
         ).map(([mode, label]) => (
           <button
+            type="button"
             key={mode}
             disabled={busy || running}
             aria-pressed={mode === progress?.mode}
@@ -332,7 +350,7 @@ function Review(controls: Controls) {
             {label}
           </button>
         ))}
-      </div>
+      </footer>
       {running && (
         <div>
           <progress aria-label="Checking contracts" /> Step 1 · {progress?.checked ?? 0} checked.
@@ -374,74 +392,79 @@ function Requests({ book, act, busy }: Controls) {
           </li>
         ))}
       </ul>
-      <div className="practice-actions">
+      <footer className="panel-actions">
         {unknown ? (
-          <button className="primary" disabled={busy} onClick={() => send("check")}>
+          <button type="button" disabled={busy} onClick={() => send("check")}>
             Check receipts
           </button>
         ) : (
           unsent > 0 && (
-            <button className="primary" disabled={busy} onClick={() => send("send")}>
+            <button type="button" className="primary" disabled={busy} onClick={() => send("send")}>
               Send for approval ({unsent})
             </button>
           )
         )}
         {!unknown && drafts.some((d) => typeof d.result === "string") && (
-          <button disabled={busy} onClick={() => send("discard")}>
+          <button type="button" disabled={busy} onClick={() => send("discard")}>
             Discard unsent drafts
           </button>
         )}
-      </div>
+      </footer>
     </section>
   );
 }
 
 function Simulator({ book, busy, act, selected }: Controls & { selected: string | null }) {
   return (
-    <details className="practice-box">
-      <summary>Practice a service problem</summary>
-      <p>
-        Changes affect every buyer in this exercise. Last exercise setting · {book.fault}. Buyer
-        access is {book.buyer ? "enabled" : "suspended"}.
-      </p>
-      <div className="practice-actions">
-        {[
-          ["slow", "Slow searches"],
-          ["limit", "Limit next call"],
-          ["offline", "Go offline"],
-          ["normal", "Restore service"],
-          ["edit", "Change selected price"],
-          [book.buyer ? "deny" : "allow", book.buyer ? "Suspend buyer" : "Restore buyer"],
-          ["interrupt", "Interrupt next batch"],
-        ].map(([mode, title]) => (
-          <button
-            key={mode}
-            disabled={busy || (mode === "edit" && !selected)}
-            onClick={() => void act("simulate_purchasing", { mode, contract: selected })}
-          >
-            {title}
-          </button>
-        ))}
-      </div>
-      <p>
-        Try interrupting a batch. Purchasing will save the first request and disconnect. Check
-        receipts to find out which requests still need sending.
-      </p>
+    <section className="practice-box">
       <details>
-        <summary>Start over</summary>
+        <summary>Practice a service problem</summary>
         <p>
-          This restores all eight fictional contracts and clears every buyer’s drafts, receipts and
-          current review.
+          Changes affect every buyer in this exercise. Last exercise setting · {book.fault}. Buyer
+          access is {book.buyer ? "enabled" : "suspended"}.
         </p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void act("simulate_purchasing", { mode: "reset" })}
-        >
-          Reset practice contracts
-        </button>
+        <p>
+          Try interrupting a batch. Purchasing will save the first request and disconnect. Check
+          receipts to find out which requests still need sending.
+        </p>
+        <details>
+          <summary>Start over</summary>
+          <p>
+            This restores all eight fictional contracts and clears every buyer’s drafts, receipts
+            and current review.
+          </p>
+          <footer className="panel-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void act("simulate_purchasing", { mode: "reset" })}
+            >
+              Reset practice contracts
+            </button>
+          </footer>
+        </details>
+        <footer className="panel-actions">
+          {[
+            ["slow", "Slow searches"],
+            ["limit", "Limit next call"],
+            ["offline", "Go offline"],
+            ["normal", "Restore service"],
+            ["edit", "Change selected price"],
+            [book.buyer ? "deny" : "allow", book.buyer ? "Suspend buyer" : "Restore buyer"],
+            ["interrupt", "Interrupt next batch"],
+          ].map(([mode, title]) => (
+            <button
+              type="button"
+              key={mode}
+              disabled={busy || (mode === "edit" && !selected)}
+              onClick={() => void act("simulate_purchasing", { mode, contract: selected })}
+            >
+              {title}
+            </button>
+          ))}
+        </footer>
       </details>
-    </details>
+    </section>
   );
 }
 
@@ -461,7 +484,7 @@ function Workspace({ data, app }: { data: Purchasing; app: App }) {
   const controls = { book, act, busy };
   return (
     <div className="practice">
-      <div>
+      <div className="practice-intro">
         <h2>Which contracts need a decision?</h2>
         <p>
           Today is 1 April 2027. Find notice deadlines in the next 30 days. Start with Aster Hosting

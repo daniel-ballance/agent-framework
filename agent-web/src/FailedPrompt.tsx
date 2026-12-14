@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, Pencil, X } from "lucide-react";
 import { z } from "zod";
 
 const failures = z.array(
@@ -103,9 +102,11 @@ export function FailedPrompt({
         <p role="status">
           The automatic explanation was interrupted. Your action has its own result.
         </p>
-        <button type="button" onClick={() => dismiss(item.id)}>
-          Dismiss
-        </button>
+        <footer className="panel-actions">
+          <button type="button" onClick={() => dismiss(item.id)}>
+            Dismiss
+          </button>
+        </footer>
       </section>
     );
   return (
@@ -126,27 +127,31 @@ export function FailedPrompt({
           ? "Only changes you approve can be saved. Check your selection before asking again."
           : "Check recent activity before retrying. Changes may already have been applied."}
       </small>
-      <footer>
-        <button disabled={disabled || !text.trim()} onClick={() => retry(text, item.id)}>
-          <RotateCcw />
+      <footer className="panel-actions">
+        <button
+          type="button"
+          disabled={disabled || !text.trim()}
+          onClick={() => retry(text, item.id)}
+        >
           {editing ? "Send edit" : "Retry"}
         </button>
         <button
+          type="button"
           disabled={disabled}
           onClick={() => {
             setText(item.text);
             setEditing(!editing);
           }}
         >
-          <Pencil />
           {editing ? "Cancel" : "Edit"}
         </button>
         <button
+          type="button"
           aria-label="Dismiss failed message"
           disabled={disabled}
           onClick={() => dismiss(item.id)}
         >
-          <X />
+          Dismiss
         </button>
       </footer>
     </section>

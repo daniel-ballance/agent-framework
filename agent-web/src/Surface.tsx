@@ -101,7 +101,7 @@ function BlockSettings({
               }
             }}
           />
-          <div className="block-config-note-bar">
+          <footer className="block-config-note-bar">
             <small>{noteText.length}/4000</small>
             <button
               type="button"
@@ -113,7 +113,7 @@ function BlockSettings({
             >
               Done
             </button>
-          </div>
+          </footer>
         </div>
       )}
       {datasets && (
@@ -234,10 +234,14 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
           {placement.message}
         </div>
       )}
+      {children}
+      {block && editMode && settingsOpen && (
+        <BlockSettings id={configId} index={index} block={block} editMode={editMode} />
+      )}
       {block && editMode && (
-        <div className="block-bar">
-          <span className="block-title">{label}</span>
-          {block.layer && <small className="block-badge">{block.layer}</small>}
+        <footer className="block-bar" aria-label={`Edit ${label}`}>
+          <small>Block {index + 1}</small>
+          {block.layer && <small>Filter · {block.layer}</small>}
           {block.notify === "wake" && <small className="block-badge wake">Wake</small>}
           <div className="block-bar-actions">
             <button
@@ -264,7 +268,18 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
               aria-expanded={settingsOpen}
               aria-controls={configId}
               aria-label={`Settings for ${label}`}
-              onClick={() => editMode.onToggleSettings(settingsOpen ? null : index)}
+              onClick={() => {
+                const firstField =
+                  block.component === "Note"
+                    ? "note"
+                    : editMode.sources[block.component]
+                      ? "dataset"
+                      : "layer";
+                editMode.onToggleSettings(
+                  settingsOpen ? null : index,
+                  settingsOpen ? undefined : `block-${index}-${firstField}`,
+                );
+              }}
             >
               <SlidersHorizontal aria-hidden="true" />
               <span>Settings</span>
@@ -279,12 +294,8 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
               <Trash2 aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </footer>
       )}
-      {block && editMode && settingsOpen && (
-        <BlockSettings id={configId} index={index} block={block} editMode={editMode} />
-      )}
-      {children}
     </div>
   );
 }

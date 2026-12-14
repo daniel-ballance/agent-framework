@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { Conversations } from "./Conversations";
 import { listConversations } from "./lib/history";
@@ -70,4 +71,38 @@ test("an unfinished per-tab draft appears at the top of the directory even when 
     id: "chat-draft-1",
     title: "Check A2UI surfaces",
   });
+});
+
+test("Conversations keeps actions in footers and shows the main chat title once", async () => {
+  vi.mocked(listConversations).mockResolvedValue([
+    { id: "chat-1", title: "Review FastMCP tools", updated: "2026-12-13T10:05:00Z", source: null },
+  ]);
+  const { container } = render(
+    <Conversations
+      activeThreadId="chat-1"
+      ongoing="ongoing"
+      openConversation={vi.fn()}
+      startConversation={vi.fn()}
+      renameConversation={vi.fn(async () => true)}
+      busy={false}
+    />,
+  );
+
+  await screen.findByRole("button", { name: /^Review FastMCP tools/ });
+  const heading = screen.getByRole("heading", { level: 1, name: "Conversations" });
+  expect(heading.querySelectorAll("button")).toHaveLength(0);
+  const footer = container.querySelector("footer.panel-actions") as HTMLElement;
+  expect(footer).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: "New conversation" })).toBeTruthy();
+  expect(container.querySelector("button.primary")).toBeNull();
+
+  // Ongoing row does not duplicate "Main chat" when no first prompt exists and another thread is active.
+  const ongoingBtn = screen.getByRole("button", { name: "Main chat" });
+  expect(ongoingBtn.textContent).toBe("Main chat");
+
+  fireEvent.click(screen.getByRole("button", { name: "Rename Review FastMCP tools" }));
+  expect(screen.getByRole("button", { name: "Save title" }).closest("footer")).toBeTruthy();
+  expect(container.querySelector("button.primary")).toBeNull();
+  const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
 });

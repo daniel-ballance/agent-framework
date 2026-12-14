@@ -1,15 +1,4 @@
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  Check,
-  ChevronRight,
-  GitBranch,
-  MessageSquare,
-  MessagesSquare,
-  Pencil,
-  PenLine,
-  Plus,
-  X,
-} from "lucide-react";
 import { listConversations, type Entry } from "./lib/history";
 import { isOngoing } from "./lib/routes";
 import type { DraftEntry } from "./useConsole";
@@ -91,34 +80,22 @@ export function Conversations({
 
   const hasItems =
     Boolean(ongoing) || Boolean(draftEntry) || (entries !== undefined && entries.length > 0);
+  const ongoingTitle = current || "Main chat";
+  const ongoingSubtitle = !activeThreadId ? "Current chat" : current ? "Main chat" : null;
 
   return (
     <main className="history" hidden={hidden}>
-      <div className="toolbar">
-        <h1 id="content" tabIndex={-1}>
-          Conversations
-        </h1>
-        {!readOnly && (
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => void startConversation()}
-          >
-            <Plus aria-hidden="true" />
-            New conversation
-          </button>
-        )}
-      </div>
+      <h1 id="content" tabIndex={-1}>
+        Conversations
+      </h1>
       {failed ? (
         <p role="status">Couldn’t load conversations. Retrying…</p>
       ) : !entries && !draftEntry ? (
         <p role="status">Loading conversations…</p>
       ) : !hasItems ? (
         <section className="history-empty">
-          <MessagesSquare aria-hidden="true" />
           <h2>No conversations yet</h2>
-          <p>Start a conversation here or branch off from Ongoing in the Agent drawer.</p>
+          <p>Start a conversation below or branch off from Ongoing in the Agent drawer.</p>
         </section>
       ) : (
         <ul aria-label="Conversations">
@@ -131,10 +108,9 @@ export function Conversations({
                 aria-current={activeThreadId === null ? "true" : undefined}
                 onClick={() => openConversation({ id: ongoing, title: "Main chat" })}
               >
-                <MessageSquare />
                 <span>
-                  {current?.slice(0, 80) || "Main chat"}
-                  <small>{activeThreadId ? "Main chat" : "Current chat"}</small>
+                  {ongoingTitle}
+                  {ongoingSubtitle && <small>{ongoingSubtitle}</small>}
                 </span>
               </button>
             </li>
@@ -148,12 +124,10 @@ export function Conversations({
                 aria-current={activeThreadId === draftEntry.id ? "true" : undefined}
                 onClick={() => openConversation({ id: draftEntry.id, title: draftEntry.title })}
               >
-                <PenLine aria-hidden="true" />
                 <span>
                   {draftEntry.title} <small>{draftEntry.subtitle}</small>
                 </span>{" "}
-                <span className="draft-badge">This tab</span>
-                <ChevronRight aria-hidden="true" />
+                <span className="entry-scope">This tab</span>
               </button>
             </li>
           )}
@@ -204,23 +178,23 @@ export function Conversations({
                         }
                       }}
                     />
-                    <button
-                      type="submit"
-                      className="primary"
-                      aria-label="Save title"
-                      disabled={saving || !editTitle.trim()}
-                    >
-                      <Check aria-hidden="true" />
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Cancel rename"
-                      disabled={saving}
-                      onClick={() => setEditingId(null)}
-                    >
-                      <X aria-hidden="true" />
-                    </button>
+                    <footer className="panel-actions">
+                      <button
+                        type="submit"
+                        aria-label="Save title"
+                        disabled={saving || !editTitle.trim()}
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Cancel rename"
+                        disabled={saving}
+                        onClick={() => setEditingId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </footer>
                   </form>
                 ) : (
                   <div className="entry-row">
@@ -231,16 +205,10 @@ export function Conversations({
                       aria-current={activeThreadId === entry.id ? "true" : undefined}
                       onClick={() => openConversation(entry)}
                     >
-                      {entry.source ? (
-                        <GitBranch aria-hidden="true" />
-                      ) : (
-                        <MessageSquare aria-hidden="true" />
-                      )}
                       <span>
                         {entry.title} {origin && <small>{origin}</small>}
                       </span>{" "}
                       <time dateTime={entry.updated}>{stamp.format(new Date(entry.updated))}</time>
-                      <ChevronRight aria-hidden="true" />
                     </button>
                     {renameConversation && (
                       <button
@@ -248,13 +216,12 @@ export function Conversations({
                         className="entry-rename-btn"
                         disabled={busy}
                         aria-label={`Rename ${entry.title}`}
-                        title="Rename conversation"
                         onClick={() => {
                           setEditingId(entry.id);
                           setEditTitle(entry.title);
                         }}
                       >
-                        <Pencil aria-hidden="true" />
+                        Rename
                       </button>
                     )}
                   </div>
@@ -263,6 +230,13 @@ export function Conversations({
             );
           })}
         </ul>
+      )}
+      {!readOnly && (
+        <footer className="toolbar-actions panel-actions">
+          <button type="button" disabled={busy} onClick={() => void startConversation()}>
+            New conversation
+          </button>
+        </footer>
       )}
     </main>
   );

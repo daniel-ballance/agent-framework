@@ -179,7 +179,9 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   await screen.findByRole("heading", { name: "Stack Overview" });
 
   // Point 1: "New workbench" creates immediately without modal, lands in edit mode with title focused.
-  fireEvent.click(screen.getByRole("button", { name: "New workbench" }));
+  const create = screen.getByRole("button", { name: "New workbench" });
+  expect(create.closest("footer")).toBeTruthy();
+  fireEvent.click(create);
   const titleInput = (await screen.findByLabelText("Workbench name")) as HTMLInputElement;
   expect(titleInput.value).toBe("Untitled workbench");
   expect(document.activeElement).toBe(titleInput);
@@ -206,7 +208,10 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   await waitFor(() => expect(state.group?.pages[0]?.blocks).toHaveLength(2));
 
   // Open Settings on Technology catalog and verify Agent notification is under "Advanced" disclosure.
-  fireEvent.click(await screen.findByRole("button", { name: "Settings for Technology catalog" }));
+  const settings = await screen.findByRole("button", { name: "Settings for Technology catalog" });
+  expect(settings.closest("footer")).toBe(settings.closest(".block-slot")?.lastElementChild);
+  fireEvent.click(settings);
+  expect(document.activeElement).toBe(screen.getByLabelText("Starting filter"));
   const notifySelect = screen.getByLabelText("Agent notification");
   expect(notifySelect.closest("details")?.querySelector("summary")?.textContent).toBe("Advanced");
   fireEvent.change(notifySelect, { target: { value: "wake" } });
@@ -277,6 +282,7 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
 
   // Leave edit mode with Done.
   const doneBtn = screen.getByRole("button", { name: "Done" });
+  expect(doneBtn.closest("footer.workbench-actions")).toBeTruthy();
   await waitFor(() => expect(doneBtn.hasAttribute("disabled")).toBe(false));
   fireEvent.click(doneBtn);
   await waitFor(() => expect(screen.queryByLabelText("Workbench name")).toBeNull());
@@ -356,7 +362,7 @@ test("Duplicate to edit works in one click with Undo, and archived workbenches d
   await waitFor(() => expect(state.archived).toEqual([]));
 });
 
-test("the header names the level, and the chat and the empty page offer only what that level allows", async () => {
+test("the workspace footer names the level, and the chat and the empty page offer only what that level allows", async () => {
   const empty: Partial<View> = {
     locked: false,
     group: { title: "Scratch", version: 1, pages: [{ title: "Notes", blocks: [] }] },

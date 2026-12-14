@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Archive, Download, Ellipsis } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import type { Group } from "./lib/console";
 import { exportGroup } from "./lib/files";
 import "./styles/actions.css";
@@ -48,7 +48,7 @@ export function GroupActions({ group, archive }: { group: Group; archive: () => 
             exportGroup(group);
           }}
         >
-          <Download aria-hidden="true" /> Export JSON
+          Export JSON
         </button>
         <button
           type="button"
@@ -57,7 +57,7 @@ export function GroupActions({ group, archive }: { group: Group; archive: () => 
             archive();
           }}
         >
-          <Archive aria-hidden="true" /> Archive workbench
+          Archive workbench
         </button>
       </div>
     </details>

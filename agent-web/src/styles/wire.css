@@ -1,21 +1,21 @@
-/* The wire log: the last row of the shell grid (navigation.css). */
+/* The wire log: spans the shell grid above workspace tools (navigation.css). */
 .wire {
   grid-column: 1 / -1;
   min-inline-size: 0;
   background: #0f2135;
   color: #c9d8e8;
   color-scheme: dark;
-  font-size: 12px;
+  font-size: 0.8125rem;
   z-index: 4;
 }
 .wire summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 7px 16px;
+  padding: 6px 16px;
   cursor: pointer;
   list-style: none;
-  min-block-size: 34px;
+  min-block-size: var(--control-height);
 }
 .wire summary::-webkit-details-marker {
   display: none;
@@ -28,14 +28,12 @@
   height: 14px;
 }
 .wire-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  flex: none;
   font-weight: 650;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  font-size: 11px;
-  color: #65e3cb;
+  font-size: 0.75rem;
+  color: #f1f6fb;
 }
 .wire-latest,
 .wire li {
@@ -46,34 +44,29 @@
 }
 .wire-latest {
   flex: 1;
+  overflow: hidden;
 }
 .wire-hint {
-  color: #8fa6bd;
+  color: #a3b9cf;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .wire-caller {
   flex: none;
-  padding: 0 7px;
-  border-radius: 99px;
   font-weight: 650;
-  font-size: 11px;
-  line-height: 18px;
-  color: #0f2135;
-  background: #8fbcf7;
-}
-.caller-agent {
-  background: #65e3cb;
+  color: #dbe7f3;
 }
 .wire-call {
   flex: 0 1 auto;
   min-inline-size: 0;
+  font: 0.8125rem/1.5 var(--mono);
+  color: #a9bfd6;
+}
+.wire-latest .wire-call {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 12px/1.5 var(--mono);
-  color: #9fb6cf;
 }
 .wire-call b {
   margin-inline-end: 6px;
@@ -82,18 +75,19 @@
 }
 .wire-result {
   flex: none;
-  color: #8fa6bd;
+  color: #a3b9cf;
 }
-.wire-failed .wire-result {
-  flex: 0 1 auto;
-  color: #ffb4a4;
+.wire-latest .wire-result {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.wire-failed .wire-result {
+  color: #ffb4a4;
+}
 .wire-count {
   flex: none;
-  color: #8fa6bd;
+  color: #a3b9cf;
   font-variant-numeric: tabular-nums;
 }
 .wire-chevron {
@@ -106,36 +100,20 @@
 .wire-body {
   max-block-size: min(38dvh, 22rem);
   overflow: auto;
-  padding: 4px 16px 14px;
+  padding: 8px 16px 14px;
   border-block-start: 1px solid #223c58;
 }
 .wire-about {
-  display: flex;
-  align-items: start;
-  gap: 14px;
-  margin-block: 10px;
-}
-.wire-about p {
-  max-inline-size: 96ch;
+  max-inline-size: 80ch;
+  margin-block: 4px 10px;
   line-height: 1.55;
-  color: #a9bdd2;
+  color: #b4c7da;
+  text-wrap: pretty;
 }
 .wire-about code {
-  font: 12px var(--mono);
+  font: 0.8125rem var(--mono);
   color: #e3edf7;
-}
-.wire-body button {
-  margin-inline-start: auto;
-  flex: none;
-  padding: 3px 10px;
-  font-size: 12px;
-  color: #dbe7f3;
-  background: transparent;
-  border-color: #36536f;
-}
-.wire-body button:hover:enabled {
-  color: white;
-  background: #1c3855;
+  overflow-wrap: anywhere;
 }
 .wire ol {
   margin: 0;
@@ -143,16 +121,38 @@
   list-style: none;
 }
 .wire li {
-  padding-block: 5px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-block: 6px;
   border-block-start: 1px solid #1b334d;
 }
 .wire time {
   flex: none;
-  color: #7890a8;
-  font: 11.5px var(--mono);
+  color: #8fa6bd;
+  font: 0.75rem var(--mono);
 }
 .wire li .wire-call {
-  flex: 1;
+  flex: 1 1 16rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wire li .wire-result {
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wire-actions {
+  margin-block-start: 10px;
+  justify-content: flex-start;
+}
+.wire-actions button {
+  color: #dbe7f3;
+  background: transparent;
+  border-color: #5b7896;
+}
+.wire-actions button:hover:enabled {
+  color: white;
+  background: #1c3855;
 }
 @media (max-width: 700px) {
   .wire summary {
@@ -163,9 +163,8 @@
   .wire-latest .wire-result {
     display: none;
   }
-  .wire li {
-    flex-wrap: wrap;
-    gap: 4px 8px;
+  .wire-body {
+    padding-inline: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

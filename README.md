@@ -61,7 +61,7 @@ Use `make api` for the full tour assistant with a configured provider. The local
 5. **Edit a row with a generated form.** Open **Interaction → Live Forms** and choose **Update demo** on a row. The dialog is built from the MCP tool's JSON Schema. Ask the agent to make the same edit and compare the activity entries.
 6. **Build a page.** Click **Duplicate to edit** on any built-in workbench, or **New workbench** in the rail. Add blocks from the gallery, reorder them, or describe what you want and let the agent build it. Every change saves through `save_group` with a revision check. **Export JSON** writes the definition; **Import** reads one back.
 7. **Keep an answer.** Ask the agent to “Show me the bet about SQLite as a preview.” The card is timestamped. Refresh it to get the latest data. Use **Add to page**, **Duplicate & add** or **New workbench** to keep it.
-8. **Turn the dial.** Open **Start Here → Four Levels**. The header shows the level this console runs at. Set `AGENT_CORE_LEVEL=1` in `.env`, restart the API and ask the agent to filter the stack: it explains what to click, because the tool is not in its list. At `2` it can also filter. A read-only preview is available from level 1.
+8. **Turn the dial.** Open **Start Here → Four Levels**. The workspace footer shows the level on wider screens. The ladder marks it at every size. Set `AGENT_CORE_LEVEL=1` in `.env`, restart the API and ask the agent to filter the stack: it explains what to click, because the tool is not in its list. At `2` it can also filter. A read-only preview is available from level 1.
 9. **Let the clock ask.** Open **Interaction → Automations → Try It** and choose **Switch on** for *Queued scenarios*. Within a minute or two the card shows a run and **Read the report** opens the conversation it wrote. Nothing on the page changed, because an unattended run can only read. Then ask the agent to automate a check of its own: the card it creates waits for you to allow it.
 10. **See what a clone starts from.** Open **Start Here → Build on This** for the project map, the recipes and the list of what is deliberately missing.
 
@@ -71,7 +71,7 @@ Browser Back and Forward reopen pages, workbenches and the Conversations directo
 
 One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Access review and Procurement keep chats separate by document and role in a sibling `.private.db` file. Tabs announce revision numbers over BroadcastChannel. Visible tabs also read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
 
-The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **More → Make a copy** carries the messages into another conversation. Build it also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
+The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **Make a copy** carries the messages into another conversation. Build it also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
 
 An automation checks a table on an interval and, when rows match, runs the agent with read-only tools in a new conversation. Checks do not change the workspace revision. The built-in ones ship switched off, and an automation the agent writes stays off until a person allows it. With no model configured nothing runs.
 
@@ -112,6 +112,8 @@ make gate-full
 ```
 
 `make check`, `make gate-full` and the Git hooks run [Hypragent](https://github.com/daniel-ballance/hypragent). Install it with `uv tool install git+https://github.com/daniel-ballance/hypragent.git`. The Makefile prefers a checkout under `~/Code/hypragent` when one exists and otherwise uses `hypragent` on PATH; the hooks look on PATH or in the local virtual environment. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
+
+Run `make rehearse-ux` to open every built-in page, the editor and the assistant in Chromium on disposable data. It checks widths from 320 to 1280 CSS pixels, flags horizontal scrolling outside tables, and checks panel headings and primary actions.
 
 The Python tests cover parity between direct calls and agent calls with Pydantic Evals, AG-UI events, the subscription adapters, revision conflicts, recovery after an interrupted turn, and every file path and code excerpt the built-in pages cite. The web tests render Python's real A2UI output through the React catalog and audit it with axe-core, excluding colour contrast, which jsdom cannot measure. No test calls a live model. The development server sends no telemetry.
 

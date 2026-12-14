@@ -1,24 +1,10 @@
+import { useContext, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { ArrowLeft, ArrowUp } from "lucide-react";
 import { ApplicationContext } from "./ApplicationContext";
 import { RecordFocus } from "./catalog/shared";
-import { useContext } from "react";
-import { Builder } from "./LabContext";
 import { ChatContext, ChatTools } from "./ChatTools";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import {
-  ArrowLeft,
-  ArrowUp,
-  Bot,
-  Check,
-  Eye,
-  GitBranch,
-  Maximize2,
-  Minimize2,
-  Pencil,
-  Plus,
-  RotateCcw,
-  X,
-} from "lucide-react";
 import { Conversation, type ScrollAnchor } from "./Conversation";
+import { Builder } from "./LabContext";
 import { formatContext, type Action, type Block, type View } from "./lib/console";
 import type { ThreadState } from "./useThread";
 
@@ -76,7 +62,41 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
   const target = useContext(ApplicationContext)?.selected;
   const busy = thread.running || thread.loading;
   const headingTitle = thread.displayTitle || "New conversation";
+  const drawerTitle = thread.isOngoing ? (builder ? "Agent" : "Assistant") : headingTitle;
   const contextText = formatContext(view);
+  const resizeText = drawer.resizeLabel.split(" ")[0] || drawer.resizeLabel;
+
+  // Mobile Safari reduces the visual viewport when typing, leaving 100dvh unchanged.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const pane = drawer.asideRef.current;
+    if (!viewport || !pane) return;
+    const fitKeyboard = () => {
+      // Tapping Send blurs the field before click. Keep it in place until the
+      // viewport actually grows, including while Safari is panned down the page.
+      const reduced = viewport.scale === 1 && viewport.height < window.innerHeight;
+      pane.toggleAttribute("data-reduced-viewport", reduced);
+      if (!reduced) {
+        pane.style.removeProperty("--visible-height");
+        pane.style.removeProperty("--visible-top");
+        return;
+      }
+      pane.style.setProperty("--visible-height", `${viewport.height}px`);
+      pane.style.setProperty("--visible-top", `${viewport.offsetTop}px`);
+      const field = pane.querySelector<HTMLElement>(":is(input, textarea):focus");
+      if (field) {
+        const bottom = field.getBoundingClientRect().bottom + 12;
+        pane.scrollTop += Math.max(0, bottom - pane.getBoundingClientRect().bottom);
+      }
+    };
+    fitKeyboard();
+    viewport.addEventListener("resize", fitKeyboard);
+    viewport.addEventListener("scroll", fitKeyboard);
+    return () => {
+      viewport.removeEventListener("resize", fitKeyboard);
+      viewport.removeEventListener("scroll", fitKeyboard);
+    };
+  }, [drawer.asideRef]);
 
   const [branching, setBranching] = useState(false);
   const [branchPurpose, setBranchPurpose] = useState("");
@@ -122,6 +142,33 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
     setRenaming(true);
   }
 
+  const drawerControls = (
+    <>
+      <button
+        type="button"
+        className="drawer-resize"
+        aria-label={drawer.resizeLabel}
+        onClick={drawer.onResize}
+      >
+        {resizeText}
+      </button>
+      <button type="button" aria-label="Close agent" onClick={drawer.onClose}>
+        Close
+      </button>
+    </>
+  );
+
+  const permissionsText =
+    view.agentLabel === "Local guide"
+      ? "Read only · This guide can explain the exercises."
+      : view.level.number === 1
+        ? "Read only · I can explain and show results."
+        : view.agentLabel === "Local demo"
+          ? "Scripted practice · I can show and filter the stack."
+          : [view.agentLabel, "I can change this page and its demo records when asked."]
+              .filter(Boolean)
+              .join(" · ");
+
   return (
     <aside
       ref={drawer.asideRef}
@@ -139,226 +186,9 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
       }}
       className={drawer.paneClass}
     >
-      <div className="thread-header">
-        <h2 className="agent-heading">
-          <Bot aria-hidden="true" />
-          <span className="thread-kind">{builder ? "Agent" : "Assistant"}</span>
-          {view.agentLabel && <small>{view.agentLabel}</small>}
-          <button type="button" aria-label={drawer.resizeLabel} onClick={drawer.onResize}>
-            {drawer.isWideOrExpanded ? <Minimize2 /> : <Maximize2 />}
-          </button>
-          <button type="button" aria-label="Close agent" onClick={drawer.onClose}>
-            <X />
-          </button>
-        </h2>
-        {!view.agentEnabled ? (
-          <p className="history-only">Chat history · Assistant off</p>
-        ) : app?.privateChat ? (
-          <small className="thread-mode app-thread">
-            Practice chat · Only in this tab and role
-          </small>
-        ) : !builder ? (
-          <ChatTools
-            thread={thread}
-            busy={busy}
-            start={actions.onNewConversation}
-            open={(id, title) => (id ? actions.onOpenBranch(id, title) : actions.onBackToOngoing())}
-            copy={openBranchForm}
-          />
-        ) : (
-          <div className="thread-controls">
-            {thread.isOngoing ? (
-              <>
-                <small className="thread-mode">Ongoing</small>
-                <button
-                  type="button"
-                  disabled={busy || !thread.lines.length}
-                  onClick={actions.onNewTopic}
-                >
-                  <RotateCcw aria-hidden="true" />
-                  New topic
-                </button>
-                <button
-                  ref={branchTriggerRef}
-                  type="button"
-                  aria-expanded={branching}
-                  disabled={busy || !thread.lines.length}
-                  onClick={() => {
-                    if (branching) setBranching(false);
-                    else openBranchForm();
-                  }}
-                >
-                  <GitBranch aria-hidden="true" />
-                  Branch off
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="back-ongoing"
-                  disabled={thread.running}
-                  onClick={actions.onBackToOngoing}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  <span>Ongoing</span>
-                </button>
-                {renaming ? (
-                  <form
-                    className="inline-title-form"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (renameBusy || !renameValue.trim()) return;
-                      setRenameBusy(true);
-                      const ok = await actions.onRename(renameValue.trim());
-                      setRenameBusy(false);
-                      if (ok) {
-                        setRenaming(false);
-                        renameTriggerRef.current?.focus();
-                      }
-                    }}
-                  >
-                    <label htmlFor={renameId} className="sr-only">
-                      Conversation title
-                    </label>
-                    <input
-                      id={renameId}
-                      ref={renameInputRef}
-                      type="text"
-                      name="title"
-                      required
-                      maxLength={100}
-                      enterKeyHint="done"
-                      placeholder="Conversation purpose…"
-                      disabled={renameBusy}
-                      value={renameValue}
-                      onChange={(e) => setRenameValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setRenaming(false);
-                          requestAnimationFrame(() => renameTriggerRef.current?.focus());
-                        }
-                      }}
-                    />
-                    <button
-                      type="submit"
-                      aria-label="Save title"
-                      disabled={renameBusy || !renameValue.trim()}
-                    >
-                      <Check aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Cancel rename"
-                      disabled={renameBusy}
-                      onClick={() => {
-                        setRenaming(false);
-                        requestAnimationFrame(() => renameTriggerRef.current?.focus());
-                      }}
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    ref={renameTriggerRef}
-                    type="button"
-                    className="thread-title-btn"
-                    disabled={thread.running}
-                    title={`Rename “${headingTitle}”`}
-                    aria-label={`Rename ${headingTitle}`}
-                    onClick={startRename}
-                  >
-                    <span className="thread-title">{headingTitle}</span>
-                    <Pencil aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label="New conversation"
-                  disabled={busy}
-                  onClick={actions.onNewConversation}
-                >
-                  <Plus aria-hidden="true" />
-                  <span>New</span>
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {!app?.privateChat && branching && (
-          <form
-            className="branch-form"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (branchBusy || !branchPurpose.trim()) return;
-              setBranchBusy(true);
-              const ok = await actions.onBranchOff(branchPurpose.trim());
-              setBranchBusy(false);
-              if (ok) setBranching(false);
-            }}
-          >
-            <label htmlFor={branchId}>Purpose</label>
-            <input
-              id={branchId}
-              ref={branchInputRef}
-              type="text"
-              name="purpose"
-              required
-              maxLength={100}
-              enterKeyHint="done"
-              placeholder="What is this conversation for?"
-              disabled={branchBusy}
-              value={branchPurpose}
-              onChange={(e) => setBranchPurpose(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setBranching(false);
-                  requestAnimationFrame(() => branchTriggerRef.current?.focus());
-                }
-              }}
-            />
-            <button
-              type="submit"
-              className="primary"
-              disabled={branchBusy || !branchPurpose.trim()}
-            >
-              {builder ? "Branch" : "Make copy"}
-            </button>
-            <button
-              type="button"
-              disabled={branchBusy}
-              onClick={() => {
-                setBranching(false);
-                requestAnimationFrame(() => branchTriggerRef.current?.focus());
-              }}
-            >
-              Cancel
-            </button>
-          </form>
-        )}
-        {!thread.isOngoing && thread.source && (
-          <div className="thread-origin">
-            <GitBranch aria-hidden="true" />
-            <span>
-              Branched from{" "}
-              <button
-                type="button"
-                className="origin-link"
-                disabled={thread.running}
-                onClick={() => actions.onReturnToOrigin(thread.source!)}
-              >
-                {thread.sourceLabel || "Ongoing"}
-              </button>
-              {thread.originLocation && ` · ${thread.originLocation}`}
-            </span>
-          </div>
-        )}
-      </div>
+      <h2 className="agent-heading" tabIndex={-1}>
+        {drawerTitle}
+      </h2>
       {!app &&
         !view.desk &&
         view.pendingChecks?.map(({ summary, automation }) => (
@@ -367,7 +197,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
             <p>{summary}</p>
             <p>{automation.prompt}</p>
             <p>Reports appear in History. Turn it off anytime in Automations.</p>
-            <div className="lab-actions">
+            <footer className="panel-actions">
               <button
                 type="button"
                 disabled={busy}
@@ -392,7 +222,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
               >
                 Keep off
               </button>
-            </div>
+            </footer>
           </details>
         ))}
       {thread.loading ? (
@@ -474,62 +304,85 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
               {thread.lines.length > 0 && (
                 <details className="activity app-questions">
                   <summary>Try another question</summary>
-                  {app.questions.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      disabled={busy}
-                      onClick={(event) => {
-                        event.currentTarget.closest("details")?.removeAttribute("open");
-                        draft.setText(q);
-                        drawer.composerRef.current?.focus();
-                      }}
-                    >
-                      {q}
-                    </button>
-                  ))}
+                  <footer className="panel-actions">
+                    {app.questions.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        disabled={busy}
+                        onClick={(event) => {
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                          draft.setText(q);
+                          drawer.composerRef.current?.focus();
+                        }}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </footer>
                 </details>
               )}
-              <div id={contextId} className="context-chip" role="status">
-                <Eye aria-hidden="true" />
+              <div id={contextId} className="context-line" role="status">
                 <span>
                   {target ? app.targets[target] : "Choose a record"} · Acting as {app.role}
                 </span>
               </div>
-              <small className="chat-permissions">{app.reach}</small>
+              <small className="chat-permissions">
+                {app.privateChat
+                  ? `Practice chat · Only in this tab and role · ${app.reach}`
+                  : app.reach}
+              </small>
             </>
           ) : view.desk ? (
             <div id={contextId}>
               <ChatContext view={view} send={thread.send} busy={busy} />
             </div>
           ) : (
-            <div id={contextId} className="context-chip" title="What the agent will see next turn">
-              <Eye aria-hidden="true" />
-              {focus?.record ? (
-                <>
-                  <span>
-                    Asking about {focus.record.dataset} · {focus.record.key}
-                  </span>
-                  <button type="button" onClick={() => focus.select()}>
-                    Clear
-                  </button>
-                </>
-              ) : (
-                <span>{contextText}</span>
-              )}
-            </div>
+            <>
+              <div
+                id={contextId}
+                className="context-line"
+                title="What the agent will see next turn"
+              >
+                {focus?.record ? (
+                  <>
+                    <span>
+                      Asking about {focus.record.dataset} · {focus.record.key}
+                    </span>
+                    <footer className="panel-actions">
+                      <button type="button" onClick={() => focus.select()}>
+                        Clear
+                      </button>
+                    </footer>
+                  </>
+                ) : (
+                  <span>{contextText}</span>
+                )}
+              </div>
+              <small className="chat-permissions">{permissionsText}</small>
+            </>
           )}
-          {!app && !view.desk && (
-            <small className="chat-permissions">
-              {view.agentLabel === "Local guide"
-                ? "Read only · This guide can explain the exercises."
-                : view.level.number === 1
-                  ? "Read only · I can explain and show results."
-                  : view.agentLabel === "Local demo"
-                    ? "Scripted practice · I can show and filter the stack."
-                    : "I can change this page and its demo records when asked."}
-            </small>
-          )}
+        </>
+      )}
+      <footer className="drawer-footer">
+        {!view.agentEnabled && <p className="history-only">Chat history · Assistant off</p>}
+        {!thread.isOngoing && thread.source && (
+          <div className="thread-origin">
+            <span>
+              Branched from{" "}
+              <button
+                type="button"
+                className="origin-link"
+                disabled={thread.running}
+                onClick={() => actions.onReturnToOrigin(thread.source!)}
+              >
+                {thread.sourceLabel || "Ongoing"}
+              </button>
+              {thread.originLocation && ` · ${thread.originLocation}`}
+            </span>
+          </div>
+        )}
+        {view.agentEnabled && (
           <form
             className="composer"
             onSubmit={(e) => {
@@ -565,14 +418,195 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
             <button
               type="submit"
               disabled={!view.agentEnabled || !draft.text.trim() || busy}
-              className="primary"
               aria-label="Send"
             >
-              <ArrowUp />
+              <ArrowUp aria-hidden="true" />
             </button>
           </form>
-        </>
-      )}
+        )}
+        {!app?.privateChat && branching && (
+          <form
+            className="branch-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (branchBusy || !branchPurpose.trim()) return;
+              setBranchBusy(true);
+              const ok = await actions.onBranchOff(branchPurpose.trim());
+              setBranchBusy(false);
+              if (ok) setBranching(false);
+            }}
+          >
+            <label htmlFor={branchId}>Purpose</label>
+            <input
+              id={branchId}
+              ref={branchInputRef}
+              type="text"
+              name="purpose"
+              required
+              maxLength={100}
+              enterKeyHint="done"
+              placeholder="What is this conversation for?"
+              disabled={branchBusy}
+              value={branchPurpose}
+              onChange={(e) => setBranchPurpose(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setBranching(false);
+                  requestAnimationFrame(() => branchTriggerRef.current?.focus());
+                }
+              }}
+            />
+            <button type="submit" disabled={branchBusy || !branchPurpose.trim()}>
+              {builder ? "Branch" : "Make copy"}
+            </button>
+            <button
+              type="button"
+              disabled={branchBusy}
+              onClick={() => {
+                setBranching(false);
+                requestAnimationFrame(() => branchTriggerRef.current?.focus());
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+        {view.agentEnabled && !app?.privateChat && builder && !thread.isOngoing && renaming && (
+          <form
+            className="inline-title-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (renameBusy || !renameValue.trim()) return;
+              setRenameBusy(true);
+              const ok = await actions.onRename(renameValue.trim());
+              setRenameBusy(false);
+              if (ok) {
+                setRenaming(false);
+                renameTriggerRef.current?.focus();
+              }
+            }}
+          >
+            <label htmlFor={renameId} className="sr-only">
+              Conversation title
+            </label>
+            <input
+              id={renameId}
+              ref={renameInputRef}
+              type="text"
+              name="title"
+              required
+              maxLength={100}
+              enterKeyHint="done"
+              placeholder="Conversation purpose…"
+              disabled={renameBusy}
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setRenaming(false);
+                  requestAnimationFrame(() => renameTriggerRef.current?.focus());
+                }
+              }}
+            />
+            <button
+              type="submit"
+              aria-label="Save title"
+              disabled={renameBusy || !renameValue.trim()}
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel rename"
+              disabled={renameBusy}
+              onClick={() => {
+                setRenaming(false);
+                requestAnimationFrame(() => renameTriggerRef.current?.focus());
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+        {view.agentEnabled && !app?.privateChat && !builder ? (
+          <ChatTools
+            thread={thread}
+            busy={busy}
+            start={actions.onNewConversation}
+            open={(id, title) => (id ? actions.onOpenBranch(id, title) : actions.onBackToOngoing())}
+            copy={openBranchForm}
+          >
+            {drawerControls}
+          </ChatTools>
+        ) : (
+          <div className="panel-actions thread-footer">
+            {view.agentEnabled && !app?.privateChat && builder && (
+              <>
+                {thread.isOngoing ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy || !thread.lines.length}
+                      onClick={actions.onNewTopic}
+                    >
+                      New topic
+                    </button>
+                    <button
+                      ref={branchTriggerRef}
+                      type="button"
+                      aria-expanded={branching}
+                      disabled={busy || !thread.lines.length}
+                      onClick={() => {
+                        if (branching) setBranching(false);
+                        else openBranchForm();
+                      }}
+                    >
+                      Branch off
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={thread.running}
+                      onClick={actions.onBackToOngoing}
+                    >
+                      <ArrowLeft aria-hidden="true" />
+                      <span>Ongoing</span>
+                    </button>
+                    <button
+                      ref={renameTriggerRef}
+                      type="button"
+                      aria-expanded={renaming}
+                      disabled={thread.running}
+                      aria-label={`Rename ${headingTitle}`}
+                      onClick={() => {
+                        if (renaming) setRenaming(false);
+                        else startRename();
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="New conversation"
+                      disabled={busy}
+                      onClick={actions.onNewConversation}
+                    >
+                      New
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            {drawerControls}
+          </div>
+        )}
+      </footer>
     </aside>
   );
 }

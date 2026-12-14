@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Activity, ChevronUp } from "lucide-react";
+import { ChevronUp } from "lucide-react";
 import { clearWire, readWire, subscribeWire, type WireEntry } from "./lib/wire";
 import "./styles/wire.css";
 
@@ -48,10 +48,7 @@ export function WireLog() {
   return (
     <details className="wire">
       <summary>
-        <span className="wire-title">
-          <Activity aria-hidden="true" />
-          Wire
-        </span>
+        <span className="wire-title">Wire</span>
         <span className="wire-latest" role="status">
           {latest ? (
             <Call entry={latest} />
@@ -67,18 +64,13 @@ export function WireLog() {
         </span>
         <ChevronUp aria-hidden="true" className="wire-chevron" />
       </summary>
-      <div className="wire-body">
-        <div className="wire-about">
-          <p>
-            Every line is one <code>tools/call</code> on the same MCP server. Yours travel over HTTP
-            to <code>/mcp/</code>; the agent&apos;s run in process during its turn. Both pass the
-            revision they last saw, and the server refuses a stale one. Background reads are counted
-            as polls and left out.
-          </p>
-          <button type="button" disabled={!entries.length} onClick={clearWire}>
-            Clear
-          </button>
-        </div>
+      <section className="wire-body">
+        <p className="wire-about">
+          Every line is one <code>tools/call</code> on the same MCP server. Yours travel over HTTP
+          to <code>/mcp/</code>; the agent&apos;s run in process during its turn. Both pass the
+          revision they last saw, and the server refuses a stale one. Background reads are counted
+          as polls and left out.
+        </p>
         <ol aria-label="Recent tool calls">
           {entries.map((entry) => (
             <li key={entry.id} className={entry.error ? "wire-failed" : undefined}>
@@ -87,7 +79,12 @@ export function WireLog() {
             </li>
           ))}
         </ol>
-      </div>
+        <footer className="panel-actions wire-actions">
+          <button type="button" disabled={!entries.length} onClick={clearWire}>
+            Clear
+          </button>
+        </footer>
+      </section>
     </details>
   );
 }

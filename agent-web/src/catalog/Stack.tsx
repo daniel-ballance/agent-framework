@@ -1,7 +1,6 @@
 import { useContext, useId } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
-import { CircleCheck, Layers as LayersIcon, Wrench } from "lucide-react";
 import { Actions, blockProps } from "./shared";
 
 /**
@@ -37,15 +36,12 @@ export const summary = createComponentImplementation(
         {layer !== "All" && <small className="scope-label">{layer} stack</small>}
         <section className="metrics">
           <div>
-            <LayersIcon aria-hidden="true" />
             Technologies<strong>{rows.length}</strong>
           </div>
-          <div className="metric-runtime">
-            <CircleCheck aria-hidden="true" />
+          <div>
             Runtime<strong>{runtime}</strong>
           </div>
-          <div className="metric-tooling">
-            <Wrench aria-hidden="true" />
+          <div>
             Tooling<strong>{rows.length - runtime}</strong>
           </div>
         </section>
@@ -63,9 +59,7 @@ export const layers = createComponentImplementation(
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     return (
       <section className="card">
-        <h2>
-          Stack layers <small>{layer === "All" ? "All technologies" : layer + " selected"}</small>
-        </h2>
+        <h2>Stack layers</h2>
         <div className="layer-bars">
           {Object.entries(counts).map(([name, count]) => (
             <button
@@ -102,8 +96,9 @@ export const stackTable = createComponentImplementation(
     const detail = rows.find((row) => row.name === selected);
     return (
       <section className="card grid">
-        <h2>
-          Technology catalog <small role="status">{rows.length} results</small>
+        <h2>Technology catalog</h2>
+        <div className="table-filter">
+          <small role="status">{rows.length} results</small>
           <select
             aria-label="Stack layer"
             value={layer}
@@ -117,7 +112,7 @@ export const stackTable = createComponentImplementation(
               </option>
             ))}
           </select>
-        </h2>
+        </div>
         <div className="table-scroll" role="region" tabIndex={0} aria-labelledby={captionId}>
           <table>
             <caption className="sr-only" id={captionId}>

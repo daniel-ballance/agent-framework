@@ -6,13 +6,14 @@ import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationContext } from "./ApplicationContext";
 import { access } from "./catalog/Access";
+import { procurement } from "./catalog/Procurement";
 import { accessSchema, type AccessView } from "./lib/access";
 import { viewSchema, type Action, type View } from "./lib/console";
 
 afterEach(cleanup);
 
-function makeSurface() {
-  const catalog = new Catalog("urn:test:access:v1", "1.0", [access], []);
+function makeSurface(component = "Access") {
+  const catalog = new Catalog("urn:test:access:v1", "1.0", [access, procurement], []);
   const processor = new MessageProcessor([catalog]);
   processor.processMessages({
     version: "1.0",
@@ -22,7 +23,7 @@ function makeSurface() {
       components: [
         {
           id: "root",
-          component: "Access",
+          component,
           data: {},
           notify: "stage",
           text: "",
@@ -366,6 +367,15 @@ test("operator inspects relationships, validates empty submit, reviews multi-gra
   handle.dispose();
 });
 
+const request = {
+  person: "maya",
+  version: 2,
+  timing: "now" as const,
+  by: "operator" as const,
+  source: "person" as const,
+  failed: [],
+};
+
 test("manager approves, rejects, steps clock, uses simulation details for partial failure, retry, undo, revoke, restore and reset", async () => {
   const act = vi.fn(async () => true);
   const managerBase = makeAccessData({
@@ -374,39 +384,16 @@ test("manager approves, rejects, steps clock, uses simulation details for partia
     can_approve: true,
     operator_enabled: true,
     requests: [
+      { ...request, id: "req-now", grants: ["g-payroll", "g-figma"], status: "pending" },
       {
-        id: "req-now",
-        person: "maya",
-        grants: ["g-payroll", "g-figma"],
-        version: 2,
-        timing: "now",
-        status: "pending",
-        by: "operator",
-        source: "person",
-        failed: [],
-      },
-      {
+        ...request,
         id: "req-fri",
-        person: "maya",
         grants: ["g-figma"],
-        version: 2,
         timing: "friday",
         status: "scheduled",
-        by: "operator",
         source: "agent",
-        failed: [],
       },
-      {
-        id: "req-done",
-        person: "maya",
-        grants: ["g-wiki"],
-        version: 1,
-        timing: "now",
-        status: "applied",
-        by: "operator",
-        source: "person",
-        failed: [],
-      },
+      { ...request, id: "req-done", grants: ["g-wiki"], version: 1, status: "applied" },
     ],
   });
 
@@ -619,4 +606,140 @@ test("a Records application can use table keys as assistant targets", async () =
   fireEvent.click(screen.getByRole("button", { name: "B-36" }));
   expect(select).toHaveBeenCalledWith("B-36");
   expect(act).not.toHaveBeenCalled();
+});
+
+function checkPracticePanels(root: HTMLElement) {
+  expect(
+    root.querySelector(
+      ":is(header,h1,h2,h3,h4,legend,summary) :is(button,select,input,textarea,a[href]), button svg",
+    ),
+  ).toBeNull();
+  for (const button of root.querySelectorAll("button:not([aria-pressed])"))
+    expect(button.closest("footer.panel-actions")).toBeTruthy();
+  const panels = new Set();
+  for (const button of root.querySelectorAll("button.primary")) {
+    const panel = button.closest("dialog, article, section, aside, main, form");
+    expect(button.closest("footer.panel-actions")).toBeTruthy();
+    expect(panels.has(panel)).toBe(false);
+    panels.add(panel);
+  }
+}
+
+test("access panels keep titles clear, pills for state and one primary action per footer", () => {
+  const states =
+    /^(Active|Removed|Unusual|Currently active|Pending approval|Scheduled for Friday|Partially applied|Applied|Rejected|Cancelled|Undone|Removal failed|Failed — still active|Simulated failure on)$/;
+  const pills = (root: HTMLElement) =>
+    [...root.querySelectorAll(".access-pill")].map((pill) => pill.textContent ?? "");
+
+  const operator = renderAccess();
+  checkPracticePanels(operator.container);
+  expect(operator.container.querySelector("button.primary")).toBeNull();
+  // Reviewing is a step. Sending the request is the one committed action.
+  fireEvent.click(screen.getByTestId("access-select-unusual"));
+  fireEvent.click(screen.getByTestId("access-review-request"));
+  checkPracticePanels(operator.container);
+  expect(
+    [...operator.container.querySelectorAll("button.primary")].map((b) => b.textContent),
+  ).toEqual(["Send request for approval"]);
+  expect(screen.getByTestId("access-ask-assistant").closest("footer")).toBeTruthy();
+  for (const text of pills(operator.container)) expect(text).toMatch(states);
+  operator.dispose();
+  cleanup();
+
+  const manager = renderAccess({
+    data: makeAccessData({
+      role: "manager",
+      can_request: false,
+      can_approve: true,
+      requests: [
+        { ...request, id: "req-a", grants: ["g-payroll"], status: "pending" },
+        { ...request, id: "req-b", grants: ["g-figma"], status: "pending" },
+        {
+          ...request,
+          id: "req-c",
+          grants: ["g-payroll", "g-figma"],
+          status: "partial",
+          failed: ["g-figma"],
+        },
+        { ...request, id: "req-d", grants: ["g-wiki"], timing: "friday", status: "scheduled" },
+      ],
+    }),
+  });
+  fireEvent.click(screen.getByTestId("access-simulation-summary"));
+  fireEvent.click(screen.getByTestId("access-simulate-failure"));
+  checkPracticePanels(manager.container);
+  // Every decision sits in the footer of its own request, with one primary each.
+  for (const id of ["approve-req-a", "approve-req-b", "retry-req-c"]) {
+    const button = screen.getByTestId("access-" + id);
+    expect(button.className).toBe("primary");
+    expect(button.closest("footer")?.parentElement?.localName).toBe("article");
+  }
+  expect(screen.getByTestId("access-advance-clock").closest("footer")).toBeTruthy();
+  expect(pills(manager.container)).toContain("Simulated failure on");
+  for (const text of pills(manager.container)) expect(text).toMatch(states);
+  manager.dispose();
+});
+
+test("procurement panels each have one title, footers for actions and one primary to send", async () => {
+  const finding = (id: string, supplier: string, due: boolean) => ({
+    contract: {
+      id,
+      supplier,
+      annual: 48000,
+      owner: "Priya",
+      renewal: "2027-06-01",
+      notice: 45,
+      version: 1,
+      number: null,
+    },
+    deadline: "2027-04-17",
+    due,
+    exception: null,
+    evidence: "Notice is due within 30 days.",
+  });
+  const aster = finding("C-101", "Aster Hosting", true);
+  const birch = finding("C-102", "Birch Telecom", true);
+  const view = makeView(null);
+  view.application = {
+    key: "procurement",
+    title: "Procurement",
+    role: "buyer",
+    data: {
+      page: { query: "", offset: 0, more: true, loaded: true, items: [aster, birch] },
+      book: {
+        job: null,
+        drafts: { "C-102": { item: birch, text: "Renew Birch Telecom.", result: "draft" } },
+        previous: [],
+        message: "1 draft ready.",
+        fault: "normal",
+        buyer: true,
+      },
+    },
+    targets: {},
+    selected: "C-101",
+    questions: [],
+    reach: "I can look up contracts.",
+    privateChat: false,
+  };
+  const act = vi.fn(async () => true);
+  const { surface, processor } = makeSurface("Procurement");
+  const { container } = render(
+    <ApplicationContext value={{ view, act, selected: "C-101", select: vi.fn(), ask: vi.fn() }}>
+      <A2uiSurface surface={surface} />
+    </ApplicationContext>,
+  );
+  checkPracticePanels(container);
+  expect([...container.querySelectorAll("button.primary")].map((b) => b.textContent)).toEqual([
+    "Send for approval (1)",
+  ]);
+  for (const panel of container.querySelectorAll(".practice-box"))
+    expect(panel.querySelectorAll(":scope > h2, :scope > details > summary")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Investigate" }).closest("footer")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Prepare request" }));
+  await waitFor(() =>
+    expect(act).toHaveBeenCalledWith("prepare_renewals", { versions: { "C-101": 1 } }),
+  );
+  const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  processor.dispose();
 });

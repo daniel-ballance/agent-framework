@@ -1,6 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
-import { MessageSquareText, Play, Power, Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { Action } from "../lib/console";
 import { Actions, AgentLevel, blockProps, OpenThread } from "./shared";
@@ -121,10 +120,8 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
   return (
     <li>
       <article className={"automation is-" + tone} aria-busy={busy}>
-        <header>
-          <h3>{automation.title}</h3>
-          <span className="automation-state">{label}</span>
-        </header>
+        <h3>{automation.title}</h3>
+        <span className="automation-state">{label}</span>
         <p className="automation-summary">{item.summary}</p>
         <blockquote>{automation.prompt}</blockquote>
         <dl>
@@ -170,13 +167,7 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
         <footer>
           {live && (
             <>
-              <button
-                type="button"
-                className={automation.enabled ? undefined : "primary"}
-                disabled={busy}
-                onClick={() => void save(!automation.enabled)}
-              >
-                <Power aria-hidden="true" />
+              <button type="button" disabled={busy} onClick={() => void save(!automation.enabled)}>
                 {automation.awaiting_approval
                   ? "Allow and switch on"
                   : automation.enabled
@@ -189,7 +180,6 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
                 disabled={busy || running || level === 0}
                 onClick={() => void call("run_automation_now", { title: automation.title })}
               >
-                <Play aria-hidden="true" />
                 Run now
               </button>
               <button
@@ -199,7 +189,6 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
                 aria-label={"Delete " + automation.title}
                 onClick={() => setDeleting(true)}
               >
-                <Trash2 aria-hidden="true" />
                 Delete
               </button>
             </>
@@ -209,7 +198,6 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
               type="button"
               onClick={() => openThread(last.thread!, "Automation · " + automation.title)}
             >
-              <MessageSquareText aria-hidden="true" />
               Read the report
             </button>
           )}
@@ -238,9 +226,8 @@ export const automations = createComponentImplementation(
     const act = useContext(Actions);
     return (
       <section className="card automations">
-        <h2>
-          Automations <small>{items.filter((item) => item.automation.enabled).length} on</small>
-        </h2>
+        <h2>Scheduled checks</h2>
+        <small>{items.filter((item) => item.automation.enabled).length} on</small>
         {items.length ? (
           <ul>
             {items.map((item) => (

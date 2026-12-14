@@ -1,7 +1,13 @@
+/*
+ * Practice workflows: procurement and the behaviour replays.
+ *
+ * A panel is a title, a body and a footer of actions, set apart by a rule
+ * instead of a box. Colour marks only what needs attention or is confirmed.
+ */
 .practice {
   container-type: inline-size;
   display: grid;
-  gap: 16px;
+  gap: 24px;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
   color: var(--ink);
@@ -13,33 +19,31 @@
   max-inline-size: 78ch;
 }
 .practice-box {
-  background: white;
-  border: 1px solid var(--line);
-  padding: clamp(14px, 2.4cqi, 24px);
-  border-radius: 12px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--line);
 }
 .practice-box > * + *,
+.practice-box > details > * + *,
 .purchase-detail > * + * {
-  margin-block-start: 14px;
+  margin-block-start: 12px;
 }
 .practice-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px;
+  gap: var(--control-gap, 8px);
 }
-.practice button {
-  min-height: 40px;
+.practice-actions > footer {
+  margin: 0;
 }
 .practice label:has(input[type="search"], select) {
   display: grid;
   flex: 1 1 200px;
-  gap: 5px;
-  font-weight: 600;
+  gap: 4px;
+  font-weight: 550;
   min-width: 0;
 }
 .practice :is(input[type="search"], select) {
-  min-height: 40px;
   font-weight: 400;
   width: 100%;
 }
@@ -49,30 +53,30 @@
   padding-block: 6px;
   font-weight: 600;
 }
+/* A panel that starts closed: its summary is the panel title. */
+.practice-box > details > summary {
+  padding-block: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
 .practice progress {
   accent-color: var(--good);
   max-width: 100%;
 }
-.practice pre {
-  white-space: pre-wrap;
-  font-size: 13px;
-  background: #f2f5f8;
-  padding: 12px;
-  border-radius: 8px;
-}
+.practice pre,
 .practice blockquote {
   margin: 12px 0;
+  padding-inline-start: 14px;
+  border-inline-start: 3px solid var(--line);
   white-space: pre-wrap;
-  background: var(--tint);
-  padding: 14px 18px;
-  max-width: 72ch;
-  border-radius: 10px;
+  max-inline-size: 78ch;
 }
 .practice [aria-pressed="true"] {
   background: var(--tint);
   color: var(--action);
   border-color: var(--action);
-  box-shadow: inset 3px 0 var(--action);
 }
 .practice .attention {
   color: var(--warn);
@@ -85,15 +89,14 @@
 .practice-list {
   list-style: none;
   padding-inline: 0;
-  margin-block-end: 12px;
+  margin-block-end: 0;
 }
 .practice-list li {
   border-block-start: 1px solid var(--line);
-  padding-block: 14px;
+  padding-block: 12px;
 }
 .practice-list li > h3 {
-  margin-bottom: 6px;
-  color: var(--muted);
+  margin-block-end: 6px;
 }
 .practice-list label {
   display: block;
@@ -106,20 +109,16 @@
   vertical-align: middle;
   accent-color: var(--action);
 }
-.practice-note {
-  padding: 12px 16px;
-  border-radius: 9px;
-  background: #f2f5f8;
-}
 .purchase-grid {
   display: grid;
   grid-template-columns: minmax(185px, 31%) minmax(0, 1fr);
-  gap: clamp(16px, 3cqi, 34px);
-  padding-block-start: 18px;
-  border-top: 1px solid var(--line);
+  gap: 16px 40px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
 }
 .purchase-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
 }
@@ -127,31 +126,25 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: start;
-  gap: 2px;
-  padding: 10px 14px;
+  gap: 0;
 }
 .purchase-list > button span {
-  font-size: 13px;
+  color: var(--muted);
 }
 .purchase-detail dl {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 32px;
-  margin-bottom: 0;
+  margin-block-end: 0;
 }
 .purchase-detail dt {
   color: var(--muted);
-  font-size: 13px;
 }
 .purchase-detail dd {
   margin: 0;
-  font-size: 16px;
   font-weight: 650;
 }
-.purchase-detail h2 {
-  font-size: 21px;
-}
-@container (max-width:590px) {
+@container (max-width: 590px) {
   .purchase-grid {
     grid-template-columns: minmax(0, 1fr);
   }

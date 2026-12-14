@@ -1,5 +1,4 @@
-import { useContext, useState } from "react";
-import { History, Plus, Copy } from "lucide-react";
+import { useContext, useState, type ReactNode } from "react";
 import { LabContext, filterSummary } from "./LabContext";
 import { listConversations, type Entry } from "./lib/history";
 import type { ThreadState } from "./useThread";
@@ -11,12 +10,14 @@ export function ChatTools({
   start,
   open,
   copy,
+  children,
 }: {
   thread: ThreadState;
   busy: boolean;
   start: () => void;
   open: (id: string | null, title: string) => void;
   copy: () => void;
+  children?: ReactNode;
 }) {
   const [show, setShow] = useState(false);
   const [entries, setEntries] = useState<Entry[]>();
@@ -33,43 +34,11 @@ export function ChatTools({
     : thread.title;
   return (
     <div className="chat-tools">
-      <div className="thread-controls">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setShow(false);
-            start();
-          }}
-        >
-          <Plus />
-          New chat
-        </button>
-        <button type="button" disabled={busy} aria-expanded={show} onClick={toggle}>
-          <History />
-          History
-        </button>
-        {thread.lines.length > 0 && (
-          <details>
-            <summary>More</summary>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={(e) => {
-                e.currentTarget.closest("details")?.removeAttribute("open");
-                copy();
-              }}
-            >
-              <Copy />
-              Make a copy
-            </button>
-          </details>
-        )}
-      </div>
       {show && (
         <div className="recent-chats">
-          <strong>Current chat</strong>
-          <p>{current}</p>
+          <p className="recent-chats-current">
+            <strong>Current chat:</strong> {current}
+          </p>
           {failed && <p role="status">Couldn’t load history. Close and reopen it to try again.</p>}
           {!thread.isOngoing && (
             <button
@@ -100,6 +69,34 @@ export function ChatTools({
             ))}
         </div>
       )}
+      <div className="panel-actions thread-footer">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setShow(false);
+            start();
+          }}
+        >
+          New chat
+        </button>
+        <button type="button" disabled={busy} aria-expanded={show} onClick={toggle}>
+          History
+        </button>
+        {thread.lines.length > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setShow(false);
+              copy();
+            }}
+          >
+            Make a copy
+          </button>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
@@ -126,23 +123,13 @@ export function ChatContext({
     : ["Which urgent incidents have no owner?", "Show all incidents"];
   return (
     <div className="chat-context">
-      <div className="lab-actions">
-        <b>{row ? "Asking about " + row.id + " · " + row.title : "Incident queue"}</b>
-        <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-          {row ? "Change" : "Choose incident"}
-        </button>
-        {row && (
-          <button
-            type="button"
-            onClick={() => {
-              lab.update({ selected: null });
-              setChoosing(false);
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      <p className="chat-context-title">
+        <strong>{row ? `Asking about ${row.id} · ${row.title}` : "Incident queue"}</strong>
+      </p>
+      <small>
+        {filterSummary(lab.selection.query)} ·{" "}
+        {view.level.number > 1 ? "You approve all changes." : "Read only."}
+      </small>
       {choosing && (
         <div className="recent-chats">
           {view.desk.rows.map((r) => (
@@ -159,17 +146,27 @@ export function ChatContext({
           ))}
         </div>
       )}
-      <small>
-        {filterSummary(lab.selection.query)} ·{" "}
-        {view.level.number > 1 ? "You approve all changes." : "Read only."}
-      </small>
-      <div className="lab-actions">
+      <footer className="panel-actions">
+        <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          {row ? "Change" : "Choose incident"}
+        </button>
+        {row && (
+          <button
+            type="button"
+            onClick={() => {
+              lab.update({ selected: null });
+              setChoosing(false);
+            }}
+          >
+            Clear
+          </button>
+        )}
         {suggestions.map((text) => (
           <button type="button" key={text} disabled={busy} onClick={() => void send(text)}>
             {text}
           </button>
         ))}
-      </div>
+      </footer>
     </div>
   );
 }

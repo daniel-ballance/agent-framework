@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Clock, RefreshCw, RotateCcw, Undo2, X } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import {
   findGrant,
   findPerson,
@@ -72,24 +72,23 @@ function RequestCard({
     data.can_approve &&
     (req.status === "applied" || (req.status === "partial" && hasRemoved)) &&
     (req.after == null || person === undefined || person.version === req.after);
+  const canDecide = req.status === "pending" && data.can_approve;
+  const canCancel = req.status === "pending" && data.role === "operator" && data.can_request;
+  const canRejectScheduled = req.status === "scheduled" && data.can_approve;
+  const canRetry = req.status === "partial" && !req.retry_blocked && data.can_approve;
 
   return (
-    <article className={`access-req is-${info.tone}`} data-testid={`access-request-${req.id}`}>
+    <article className="access-req" data-testid={`access-request-${req.id}`}>
       <div className="access-req-head">
-        <div>
-          <strong>{personName}</strong>
-          <small className="access-mono">{req.id}</small>
-        </div>
+        <strong>{personName}</strong>
+        <small className="access-mono">{req.id}</small>
         <span className={`access-pill is-${info.tone}`}>{info.label}</span>
       </div>
 
-      <div className="access-req-meta">
-        <span>
-          By {roleLabel(req.by)} ({sourceLabel(req.source)})
-        </span>
-        <span>Timing: {timingLabel(req.timing)}</span>
-        <span>Prepared on v{req.version}</span>
-      </div>
+      <p className="access-hint">
+        By {roleLabel(req.by)} ({sourceLabel(req.source)}) · Timing: {timingLabel(req.timing)} ·
+        Prepared on v{req.version}
+      </p>
 
       {stale && (
         <p className="access-stale">
@@ -100,20 +99,20 @@ function RequestCard({
         </p>
       )}
 
-      <ul className="access-req-grants">
+      <ul className="access-rows">
         {req.grants.map((grantId) => {
           const grant = findGrant(data.people, req.person, grantId);
           const failed = req.status === "partial" && req.failed.includes(grantId);
           const succeededInPartial = req.status === "partial" && !failed;
           return (
-            <li
-              key={grantId}
-              className={failed ? "access-req-grant is-failed" : "access-req-grant"}
-            >
-              <div className="access-req-grant-head">
+            <li key={grantId}>
+              <div className="access-grant-meta">
                 <strong>{grant ? grant.system : grantId}</strong>
-                {grant && <span className="access-pill">{grant.permission}</span>}
-                {grant && <span className="access-pill">{viaLabel(grant.via)}</span>}
+                {grant && (
+                  <small>
+                    {grant.permission} · {viaLabel(grant.via)}
+                  </small>
+                )}
                 {grant?.unusual && <span className="access-pill is-warn">Unusual</span>}
                 {failed && <span className="access-pill is-risk">Failed — still active</span>}
                 {succeededInPartial && <span className="access-pill is-good">Removed</span>}
@@ -124,12 +123,12 @@ function RequestCard({
                 )}
               </div>
               {grant?.unusual && (
-                <p className="access-req-note">
+                <p className="access-impact">
                   <strong>Unusual:</strong> {grant.unusual}
                 </p>
               )}
               {grant && (
-                <p className="access-req-note">
+                <p className="access-impact">
                   <strong>Consequence:</strong> {grant.impact}
                 </p>
               )}
@@ -138,106 +137,102 @@ function RequestCard({
         })}
       </ul>
 
-      <p className="access-req-status">
-        {req.status === "scheduled" && <Clock aria-hidden="true" />}
-        <span>{statusExplanation(req, data.now.startsWith("Friday"))}</span>
-      </p>
+      <p className="access-hint">{statusExplanation(req, data.now.startsWith("Friday"))}</p>
 
       {req.status === "pending" && data.can_approve && simulateFailure && (
-        <p className="access-sim-note">
-          Simulated failure is on
-          {req.timing === "now" || data.now.startsWith("Friday")
-            ? " — approving will leave a grant failed to demonstrate retry."
-            : " — it will trigger when scheduled changes run on Friday."}
+        <p className="access-stale">
+          <AlertTriangle aria-hidden="true" />
+          <span>
+            Simulated failure is on
+            {req.timing === "now" || data.now.startsWith("Friday")
+              ? " — approving will leave a grant failed to demonstrate retry."
+              : " — it will trigger when scheduled changes run on Friday."}
+          </span>
         </p>
       )}
 
-      <div className="access-actions">
-        {req.status === "pending" && data.can_approve && (
-          <>
+      {(canDecide || canCancel || canRejectScheduled || canRetry || canUndo) && (
+        <footer className="panel-actions">
+          {canDecide && (
+            <>
+              <button
+                type="button"
+                className="primary"
+                data-testid={`access-approve-${req.id}`}
+                aria-label={`Approve request ${req.id} for ${personName}`}
+                disabled={busy}
+                onClick={() =>
+                  void onManage({
+                    action: "approve",
+                    request: req.id,
+                    ...(simulateFailure ? { simulate_failure: true } : {}),
+                  })
+                }
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                data-testid={`access-reject-${req.id}`}
+                aria-label={`Reject request ${req.id} for ${personName}`}
+                disabled={busy}
+                onClick={() => void onManage({ action: "reject", request: req.id })}
+              >
+                Reject
+              </button>
+            </>
+          )}
+
+          {canCancel && (
             <button
               type="button"
-              className="primary"
-              data-testid={`access-approve-${req.id}`}
-              aria-label={`Approve request ${req.id} for ${personName}`}
+              data-testid={`access-cancel-${req.id}`}
+              aria-label={`Cancel request ${req.id} for ${personName}`}
               disabled={busy}
-              onClick={() =>
-                void onManage({
-                  action: "approve",
-                  request: req.id,
-                  ...(simulateFailure ? { simulate_failure: true } : {}),
-                })
-              }
+              onClick={() => void onManage({ action: "cancel", request: req.id })}
             >
-              <Check aria-hidden="true" />
-              Approve
+              Cancel request
             </button>
+          )}
+
+          {canRejectScheduled && (
             <button
               type="button"
               data-testid={`access-reject-${req.id}`}
-              aria-label={`Reject request ${req.id} for ${personName}`}
+              aria-label={`Reject scheduled request ${req.id} for ${personName}`}
               disabled={busy}
               onClick={() => void onManage({ action: "reject", request: req.id })}
             >
-              <X aria-hidden="true" />
               Reject
             </button>
-          </>
-        )}
+          )}
 
-        {req.status === "pending" && data.role === "operator" && data.can_request && (
-          <button
-            type="button"
-            data-testid={`access-cancel-${req.id}`}
-            aria-label={`Cancel request ${req.id} for ${personName}`}
-            disabled={busy}
-            onClick={() => void onManage({ action: "cancel", request: req.id })}
-          >
-            <RotateCcw aria-hidden="true" />
-            Cancel request
-          </button>
-        )}
+          {canRetry && (
+            <button
+              type="button"
+              className="primary"
+              data-testid={`access-retry-${req.id}`}
+              aria-label={`Retry failed grants for ${personName} (${req.id})`}
+              disabled={busy}
+              onClick={() => void onManage({ action: "retry", request: req.id })}
+            >
+              Retry failed grants ({req.failed.length})
+            </button>
+          )}
 
-        {req.status === "scheduled" && data.can_approve && (
-          <button
-            type="button"
-            data-testid={`access-reject-${req.id}`}
-            aria-label={`Reject scheduled request ${req.id} for ${personName}`}
-            disabled={busy}
-            onClick={() => void onManage({ action: "reject", request: req.id })}
-          >
-            <X aria-hidden="true" />
-            Reject
-          </button>
-        )}
-
-        {req.status === "partial" && !req.retry_blocked && data.can_approve && (
-          <button
-            type="button"
-            className="primary"
-            data-testid={`access-retry-${req.id}`}
-            aria-label={`Retry failed grants for ${personName} (${req.id})`}
-            disabled={busy}
-            onClick={() => void onManage({ action: "retry", request: req.id })}
-          >
-            <RefreshCw aria-hidden="true" />
-            Retry failed grants ({req.failed.length})
-          </button>
-        )}
-
-        {canUndo && (
-          <button
-            type="button"
-            data-testid={`access-undo-${req.id}`}
-            aria-label={`Undo request ${req.id} for ${personName}`}
-            disabled={busy}
-            onClick={() => void onManage({ action: "undo", request: req.id })}
-          >
-            <Undo2 aria-hidden="true" />
-            Undo
-          </button>
-        )}
-      </div>
+          {canUndo && (
+            <button
+              type="button"
+              data-testid={`access-undo-${req.id}`}
+              aria-label={`Undo request ${req.id} for ${personName}`}
+              disabled={busy}
+              onClick={() => void onManage({ action: "undo", request: req.id })}
+            >
+              Undo
+            </button>
+          )}
+        </footer>
+      )}
     </article>
   );
 }
@@ -249,13 +244,13 @@ export function AccessRequests({ data, busy, simulateFailure, onManage }: Props)
 
   return (
     <section className="card access-panel" data-testid="access-requests">
-      <div className="access-panel-head">
-        <h2>Access requests</h2>
-        <small aria-live="polite">
-          {actionable.length} active · {resolved.length} past
-        </small>
-      </div>
+      <h2>Access requests</h2>
 
+      {data.requests.length > 0 && (
+        <p className="access-hint" aria-live="polite">
+          {actionable.length} active · {resolved.length} past
+        </p>
+      )}
       {data.requests.length === 0 ? (
         <p className="access-hint">
           {data.role === "employee"

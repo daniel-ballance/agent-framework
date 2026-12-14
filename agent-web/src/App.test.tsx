@@ -632,7 +632,7 @@ test("closing and reopening the drawer preserves reading position when scrolled 
   expect(reopenedLog.scrollTop).toBe(120);
 });
 
-test("context chip, location markers, activity actors, branch marker reopening, and inline rename work", async () => {
+test("context line, location markers, activity actors, branch marker reopening, and inline rename work", async () => {
   const filteredView = makeView({
     revision: 4,
     pageContext: {
@@ -718,7 +718,7 @@ test("context chip, location markers, activity actors, branch marker reopening, 
   render(<App />);
   const aside = await screen.findByRole("complementary", { name: "Agent" });
 
-  // Point 1: Live context chip above composer.
+  // Point 1: Live context line above composer.
   expect(
     within(aside).getByText("Stack Overview › Overview · Web · React 19 selected"),
   ).toBeTruthy();
@@ -738,7 +738,7 @@ test("context chip, location markers, activity actors, branch marker reopening, 
   expect(await within(aside).findByText(/Branched from/)).toBeTruthy();
   expect(aside.querySelector(".thread-origin")?.textContent).toContain("MCP Form Demos");
 
-  // Point 5: Inline rename in drawer header calls renameConversation and updates the title.
+  // Point 5: Inline rename in drawer footer calls renameConversation and updates the title.
   fireEvent.click(within(aside).getByRole("button", { name: "Rename Explore React 19" }));
   const renameInput = within(aside).getByLabelText("Conversation title") as HTMLInputElement;
   fireEvent.change(renameInput, { target: { value: "React 19 deep dive" } });

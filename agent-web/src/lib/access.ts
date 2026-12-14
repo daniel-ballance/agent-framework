@@ -116,7 +116,7 @@ export const STATUS_INFO: Record<RequestStatus, { label: string; tone: StatusTon
   undone: { label: "Undone", tone: "muted" },
 };
 
-export function isDirectVia(via: string): boolean {
+function isDirectVia(via: string): boolean {
   return via.trim().toLowerCase() === "direct";
 }
 

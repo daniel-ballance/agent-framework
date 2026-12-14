@@ -1,15 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
-import {
-  AlertTriangle,
-  CalendarClock,
-  Clock,
-  FastForward,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldOff,
-} from "lucide-react";
+import { Clock } from "lucide-react";
 import { ApplicationContext } from "../ApplicationContext";
 import {
   accessRoles,
@@ -54,6 +45,7 @@ function AccessWorkspace({
   ask: () => void;
 }) {
   const simFailId = useId();
+  const roleHeadingId = useId();
   const [busy, setBusy] = useState(false);
   const [simulateFailure, setSimulateFailure] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -117,22 +109,19 @@ function AccessWorkspace({
   return (
     <div ref={rootRef} className="access" data-testid="access-review" aria-busy={busy}>
       <section className="access-intro">
-        <div className="access-intro-copy">
-          <h2>Prepare Maya Chen’s departure</h2>
-          <p>
-            Maya’s contract ends Friday. Which permissions look unusual? Decide what she still needs
-            to finish her handover.
-          </p>
-        </div>
-        <div className="access-clock-bar">
-          <div className="access-clock-pill" data-testid="access-clock">
-            <Clock aria-hidden="true" />
-            <span>
-              <small>Practice clock</small>
-              <strong>{data.now}</strong>
-            </span>
-          </div>
-          {data.can_approve && (
+        <h2>Prepare Maya Chen’s departure</h2>
+        <p>
+          Maya’s contract ends Friday. Which permissions look unusual? Decide what she still needs
+          to finish her handover.
+        </p>
+        <p className="access-clock" data-testid="access-clock">
+          <Clock aria-hidden="true" />
+          <span>
+            Practice clock · <strong>{data.now}</strong>
+          </span>
+        </p>
+        {data.can_approve && (
+          <footer className="panel-actions">
             <button
               type="button"
               className={scheduledCount > 0 && !atFriday ? "primary" : undefined}
@@ -140,89 +129,76 @@ function AccessWorkspace({
               disabled={busy || atFriday}
               onClick={() => void advanceClock()}
             >
-              <FastForward aria-hidden="true" />
               {atFriday
                 ? "Clock at Friday"
                 : `Step clock to Friday${scheduledCount > 0 ? ` (${scheduledCount} scheduled)` : ""}`}
             </button>
-          )}
-        </div>
+          </footer>
+        )}
       </section>
 
-      <section className="card access-role-bar">
-        <div className="access-role-top">
-          <div className="access-role-label">
-            <strong>View this tab as</strong>
-            <small>Try another role in a second tab</small>
-          </div>
-          <div
-            role="group"
-            aria-label="View this tab as"
-            className="access-role-group"
-            data-testid="access-role-switcher"
-          >
-            {accessRoles.map((role) => (
-              <button
-                key={role}
-                type="button"
-                data-testid={`access-role-${role}`}
-                aria-pressed={data.role === role}
-                disabled={busy}
-                onClick={() => void switchRole(role)}
-              >
-                <span>{ROLE_INFO[role].label}</span>
-                <small>{ROLE_INFO[role].short}</small>
-              </button>
-            ))}
-          </div>
+      <section className="card access-panel">
+        <h2 id={roleHeadingId}>View this tab as</h2>
+        <div
+          role="group"
+          aria-labelledby={roleHeadingId}
+          className="access-role-group"
+          data-testid="access-role-switcher"
+        >
+          {accessRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              data-testid={`access-role-${role}`}
+              aria-pressed={data.role === role}
+              disabled={busy}
+              onClick={() => void switchRole(role)}
+            >
+              <span>{ROLE_INFO[role].label}</span>
+              <small>{ROLE_INFO[role].short}</small>
+            </button>
+          ))}
         </div>
-        <div className="access-role-foot">
-          <p className="access-role-summary" aria-live="polite">
-            <strong>{ROLE_INFO[data.role].label}:</strong> {ROLE_INFO[data.role].summary}
-          </p>
-          <div className="access-status-pills">
+        <p className="access-hint" aria-live="polite">
+          <strong>{ROLE_INFO[data.role].label}:</strong> {ROLE_INFO[data.role].summary}
+        </p>
+        {(!data.operator_enabled || (data.can_approve && simulateFailure)) && (
+          <p className="access-states">
             {!data.operator_enabled && (
-              <span className="access-pill is-risk">
-                <ShieldOff aria-hidden="true" />
-                Operator authority suspended
-              </span>
+              <span className="access-pill is-risk">Operator authority suspended</span>
             )}
             {data.can_approve && simulateFailure && (
-              <span className="access-pill is-warn">
-                <AlertTriangle aria-hidden="true" />
-                Simulated failure on
-              </span>
+              <span className="access-pill is-warn">Simulated failure on</span>
             )}
-            {data.role === "operator" && pendingCount > 0 && (
-              <span className="access-pill is-info">
-                A manager needs to review {pendingCount}{" "}
-                {pendingCount === 1 ? "request" : "requests"}
-              </span>
-            )}
-            {data.role === "operator" && scheduledCount > 0 && (
-              <span className="access-pill is-info">A manager can move the clock to Friday</span>
-            )}
-          </div>
-        </div>
+          </p>
+        )}
+        <p className="access-hint">
+          {data.role === "operator" &&
+            pendingCount > 0 &&
+            `A manager needs to review ${pendingCount} ${pendingCount === 1 ? "request" : "requests"}. `}
+          {data.role === "operator" &&
+            scheduledCount > 0 &&
+            "A manager can move the clock to Friday. "}
+          Try another role in a second tab.
+        </p>
       </section>
 
       <div className="access-layout">
         <div className="access-primary">
           <section className="card access-panel" data-testid="access-people-list">
-            <div className="access-panel-head">
-              <h2>People</h2>
-              <small aria-live="polite">
-                {data.people.length} {data.people.length === 1 ? "person" : "people"} visible
-              </small>
-            </div>
-
-            {data.role === "employee" && (
-              <p className="access-hint">You can only see your own record.</p>
+            <h2>People</h2>
+            {data.people.length === 0 ? (
+              <p className="access-hint" aria-live="polite">
+                No people are visible for this role.
+              </p>
+            ) : (
+              <p className="access-hint" aria-live="polite">
+                {data.people.length} {data.people.length === 1 ? "person" : "people"} visible.
+                {data.role === "employee" && " You can only see your own record."}
+              </p>
             )}
 
-            {data.people.length === 0 ? (
-              <p className="access-hint">No people are visible for this role.</p>
-            ) : (
+            {data.people.length > 0 && (
               <div className="access-people">
                 {data.people.map((person) => {
                   const summary = summarizePerson(person, data.requests);
@@ -240,22 +216,13 @@ function AccessWorkspace({
                         <strong>{person.name}</strong>
                         <small>{person.job}</small>
                       </span>
-                      <span className="access-person-tags">
-                        {person.departure && (
-                          <span className="access-pill is-warn">
-                            <CalendarClock aria-hidden="true" />
-                            Leaves {person.departure}
-                          </span>
-                        )}
-                        <span className="access-pill is-good">{summary.active} active</span>
-                        {summary.unusualActive > 0 && (
-                          <span className="access-pill is-warn">
-                            {summary.unusualActive} unusual
-                          </span>
-                        )}
-                        {summary.openRequests > 0 && (
-                          <span className="access-pill is-info">{summary.openRequests} open</span>
-                        )}
+                      <span className="access-person-meta">
+                        {person.departure && <small>Leaves {person.departure}</small>}
+                        <small>
+                          {summary.active} active
+                          {summary.unusualActive > 0 && ` · ${summary.unusualActive} unusual`}
+                          {summary.openRequests > 0 && ` · ${summary.openRequests} open`}
+                        </small>
                       </span>
                     </button>
                   );
@@ -320,7 +287,7 @@ function AccessWorkspace({
                   </p>
                 </div>
 
-                <div className="access-sim-block">
+                <section className="access-sim-block">
                   <div className="access-sim-row">
                     <div>
                       <strong>
@@ -332,32 +299,31 @@ function AccessWorkspace({
                           : "Operators cannot submit requests until authority is restored."}
                       </p>
                     </div>
-                    {data.operator_enabled ? (
-                      <button
-                        type="button"
-                        data-testid="access-revoke-operator"
-                        disabled={busy}
-                        onClick={() => void runAction("manage_access", { action: "revoke" })}
-                      >
-                        <ShieldAlert aria-hidden="true" />
-                        Revoke operator authority
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="primary"
-                        data-testid="access-restore-operator"
-                        disabled={busy}
-                        onClick={() => void runAction("manage_access", { action: "restore" })}
-                      >
-                        <ShieldCheck aria-hidden="true" />
-                        Restore operator authority
-                      </button>
-                    )}
+                    <footer className="panel-actions">
+                      {data.operator_enabled ? (
+                        <button
+                          type="button"
+                          data-testid="access-revoke-operator"
+                          disabled={busy}
+                          onClick={() => void runAction("manage_access", { action: "revoke" })}
+                        >
+                          Revoke operator authority
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="access-restore-operator"
+                          disabled={busy}
+                          onClick={() => void runAction("manage_access", { action: "restore" })}
+                        >
+                          Restore operator authority
+                        </button>
+                      )}
+                    </footer>
                   </div>
-                </div>
+                </section>
 
-                <div className="access-sim-block">
+                <section className="access-sim-block">
                   <div className="access-sim-row">
                     <div>
                       <strong>Reset practice scenario</strong>
@@ -366,17 +332,18 @@ function AccessWorkspace({
                         starting permissions and clock.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      data-testid="access-reset-scenario"
-                      disabled={busy}
-                      onClick={() => void resetScenario()}
-                    >
-                      <RotateCcw aria-hidden="true" />
-                      Reset scenario
-                    </button>
+                    <footer className="panel-actions">
+                      <button
+                        type="button"
+                        data-testid="access-reset-scenario"
+                        disabled={busy}
+                        onClick={() => void resetScenario()}
+                      >
+                        Reset scenario
+                      </button>
+                    </footer>
                   </div>
-                </div>
+                </section>
               </div>
             </details>
           )}

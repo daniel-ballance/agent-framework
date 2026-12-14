@@ -1,14 +1,6 @@
 import { useContext } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
-import {
-  CircleSlash,
-  FileCode2,
-  FlaskConical,
-  Hammer,
-  KeyRound,
-  TriangleAlert,
-} from "lucide-react";
 import { AgentLevel, blockProps } from "./shared";
 
 /** Mirrors agent_core.domain.ladder.Rung. */
@@ -63,10 +55,7 @@ export const ladderBlock = createComponentImplementation(
             <p className="rung-summary">{item.summary}</p>
             <div className="rung-grid">
               <section className="rung-forces">
-                <h3>
-                  <Hammer aria-hidden="true" />
-                  What it forces you to build
-                </h3>
+                <h3>What it forces you to build</h3>
                 <p>{item.forces}</p>
                 <ul>
                   {item.builds.map((line) => (
@@ -76,19 +65,13 @@ export const ladderBlock = createComponentImplementation(
               </section>
               <div className="rung-side">
                 <section>
-                  <h3>
-                    <CircleSlash aria-hidden="true" />
-                    Without it
-                  </h3>
+                  <h3>Without it</h3>
                   <p>{item.without}</p>
                 </section>
                 <section>
-                  <h3>
-                    <KeyRound aria-hidden="true" />
-                    Tools at this level
-                  </h3>
+                  <h3>Tools at this level</h3>
                   {item.unlocks.length ? (
-                    <ul className="chips">
+                    <ul className="references">
                       {item.unlocks.map((tool) => (
                         <li key={tool}>
                           <code>{tool}</code>
@@ -118,27 +101,18 @@ export const ladderBlock = createComponentImplementation(
                   )}
                 </section>
                 <section>
-                  <h3>
-                    <FlaskConical aria-hidden="true" />
-                    See it here
-                  </h3>
+                  <h3>See it here</h3>
                   <p>{item.try_it}</p>
                 </section>
               </div>
             </div>
             <section className="rung-gap">
-              <h3>
-                <TriangleAlert aria-hidden="true" />
-                Still missing here
-              </h3>
+              <h3>Still missing here</h3>
               <p>{item.gap}</p>
             </section>
             <section className="rung-proof">
-              <h3>
-                <FileCode2 aria-hidden="true" />
-                Rests on
-              </h3>
-              <ul className="chips">
+              <h3>Rests on</h3>
+              <ul className="references">
                 {item.bets.map((title) => (
                   <li key={title}>{title}</li>
                 ))}

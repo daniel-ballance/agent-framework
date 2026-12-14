@@ -1,17 +1,6 @@
 import { Experience, TaskHome, LessonStrip } from "./Modes";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Copy,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Trash2, X } from "lucide-react";
 import { BlockGallery } from "./catalog/BlockGallery";
 import { GroupActions } from "./GroupActions";
 import { PageLink } from "./PageLink";
@@ -50,31 +39,27 @@ function EmptyWorkbench({
       >
         <label htmlFor={promptId}>Describe what you want</label>
         <p className="field-hint">
-          Tell the Agent what this workbench should track and it will build live blocks onto this
-          page.
+          {agentBuilds
+            ? "The agent can add live blocks to this page."
+            : "Pick blocks below to build this page."}
         </p>
-        <div className="describe-row">
-          <input
-            id={promptId}
-            type="text"
-            placeholder={
-              agentBuilds
-                ? "e.g. Show a summary and a Python stack table…"
-                : "The agent does not build pages here. Pick blocks below."
-            }
-            disabled={!agentBuilds || agentRunning}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-          <button
-            type="submit"
-            className="primary"
-            disabled={!agentBuilds || agentRunning || !prompt.trim()}
-          >
-            <Sparkles aria-hidden="true" />
+        <input
+          id={promptId}
+          type="text"
+          placeholder={
+            agentBuilds
+              ? "e.g. Show a summary and a Python stack table…"
+              : "The agent does not build pages here. Pick blocks below."
+          }
+          disabled={!agentBuilds || agentRunning}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+        <footer className="panel-actions">
+          <button type="submit" disabled={!agentBuilds || agentRunning || !prompt.trim()}>
             Ask Agent
           </button>
-        </div>
+        </footer>
       </form>
       <div className="empty-gallery">
         <h2>Or start with a block</h2>
@@ -96,18 +81,12 @@ function EditPageBar({
   busy,
   onSelect,
   onRename,
-  onMove,
-  onRemove,
-  onAdd,
 }: {
   pages: Group["pages"];
   activePage: number;
   busy: boolean;
   onSelect: (index: number) => void;
   onRename: (index: number, title: string) => void;
-  onMove: (index: number, delta: -1 | 1) => void;
-  onRemove: (index: number) => void;
-  onAdd: () => void;
 }) {
   const pageTitleId = useId();
   const current = pages[activePage];
@@ -158,37 +137,6 @@ function EditPageBar({
                 }
               }}
             />
-            {pages.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  className="tab-icon-btn"
-                  aria-label={`Move page ${page.title} left`}
-                  disabled={busy || i === 0}
-                  onClick={() => onMove(i, -1)}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="tab-icon-btn"
-                  aria-label={`Move page ${page.title} right`}
-                  disabled={busy || i === pages.length - 1}
-                  onClick={() => onMove(i, 1)}
-                >
-                  <ArrowRight aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="tab-icon-btn"
-                  aria-label={`Remove page ${page.title}`}
-                  disabled={busy}
-                  onClick={() => onRemove(i)}
-                >
-                  <Trash2 aria-hidden="true" />
-                </button>
-              </>
-            )}
           </div>
         ) : (
           <button
@@ -202,15 +150,6 @@ function EditPageBar({
           </button>
         ),
       )}
-      <button
-        type="button"
-        className="add-page-btn"
-        disabled={busy || pages.length >= 10}
-        onClick={onAdd}
-      >
-        <Plus aria-hidden="true" />
-        Add page
-      </button>
     </nav>
   );
 }
@@ -308,10 +247,12 @@ export function WorkbenchView({
   const discardTitle = useRef(false);
   const currentPage = group.pages[view.page];
   useEffect(() => {
-    if (wb.galleryOpen) galleryRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (!wb.galleryOpen) return;
+    galleryRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    galleryRef.current?.scrollIntoView?.({ block: "start" });
   }, [wb.galleryOpen]);
   // A new destination starts at the top. Editing and reveals keep their place.
-  const mainRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
   const destination = group.title + "\0" + view.page;
   const keepPlace = wb.isEditing || !!placement;
   useLayoutEffect(() => {
@@ -323,29 +264,18 @@ export function WorkbenchView({
   if (simple && group.title === "The Bets" && view.page === 0)
     return <TaskHome view={view} open={open} />;
   return (
-    <main ref={mainRef}>
-      {wb.visibleUndo && (
-        <div className="archive-receipt" role="status">
-          <span>{wb.visibleUndo.message}</span>
-          <button type="button" disabled={wb.editBusy} onClick={() => void wb.runUndo()}>
-            Undo
-          </button>
-          <button type="button" aria-label="Dismiss notice" onClick={wb.dismissUndo}>
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      )}
-      {simple && locked ? (
-        <PageLink group="The Bets" className="tasks-back" navigate={() => open("The Bets", 0)}>
-          ← All practice tasks
-        </PageLink>
-      ) : (
-        <span className="section-name">
-          {view.sections.find((section) => section.groups.includes(group.title))?.title ??
-            "Workbenches"}
-        </span>
-      )}
-      <div className={wb.isEditing ? "toolbar editing-toolbar" : "toolbar"}>
+    <main className="workbench">
+      <div ref={mainRef} className="workbench-page">
+        {simple && locked ? (
+          <PageLink group="The Bets" className="tasks-back" navigate={() => open("The Bets", 0)}>
+            ← All practice tasks
+          </PageLink>
+        ) : (
+          <span className="section-name">
+            {view.sections.find((section) => section.groups.includes(group.title))?.title ??
+              "Workbenches"}
+          </span>
+        )}
         {wb.isEditing ? (
           <div className="workbench-title-edit">
             <h1 id="content" tabIndex={-1} className="sr-only">
@@ -384,26 +314,154 @@ export function WorkbenchView({
             {group.title}
           </h1>
         )}
-        {locked && (
-          <small>
-            <LockKeyhole aria-hidden="true" />
-            Built-in
-          </small>
+        {wb.isEditing ? (
+          <EditPageBar
+            pages={group.pages}
+            activePage={view.page}
+            busy={wb.editBusy}
+            onSelect={(i) => open(group.title, i)}
+            onRename={(i, title) => void wb.renamePage(i, title)}
+          />
+        ) : (
+          !(simple && view.page === 0 && view.examples?.some((e) => e.title === group.title)) &&
+          group.pages.length > 1 && (
+            <nav aria-label="Pages" className="tabs">
+              {group.pages.map((page, i) => (
+                <PageLink
+                  group={group.title}
+                  page={i}
+                  key={i}
+                  aria-current={view.page === i ? "page" : undefined}
+                  navigate={() => open(group.title, i)}
+                >
+                  {page.title}
+                </PageLink>
+              ))}
+            </nav>
+          )
         )}
-        {group.title === "The Bets" &&
-          view.page === 0 &&
-          view.examples?.map(({ title, label }, index) => (
-            <button
-              key={title}
-              className={index ? "try-lab" : "primary try-lab"}
-              type="button"
-              onClick={() => open(title, 0)}
-            >
-              {label}
-            </button>
-          ))}
-        <div className="toolbar-actions">
-          {wb.saveReceipt && (
+        <LessonStrip view={view} open={open} mode={mode} />
+        {!locked && currentPage && currentPage.blocks.length === 0 ? (
+          <EmptyWorkbench
+            sources={view.sources}
+            busy={wb.editBusy}
+            // Building a page takes the compose tools, which the agent has at level 3.
+            agentBuilds={view.level.number >= 3}
+            agentRunning={agentRunning}
+            onAdd={(block) => void wb.addBlock(block)}
+            onDescribe={onDescribe}
+          />
+        ) : (
+          <>
+            {view.surface && (
+              <Surface
+                message={view.surface}
+                act={act}
+                placement={placement}
+                editMode={wb.surfaceEditMode}
+              />
+            )}
+            {wb.isEditing && currentPage && (
+              <section className="add-block-area">
+                {wb.galleryOpen && (
+                  <div
+                    id={galleryId}
+                    ref={galleryRef}
+                    className="add-block-panel"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        wb.setGalleryOpen(false);
+                        addBlockBtnRef.current?.focus();
+                      }
+                    }}
+                  >
+                    <BlockGallery
+                      sources={view.sources}
+                      existingBlocks={currentPage.blocks}
+                      busy={wb.editBusy}
+                      full={currentPage.blocks.length >= 12}
+                      onAdd={(block) => void wb.addBlock(block)}
+                    />
+                  </div>
+                )}
+                <footer className="panel-actions">
+                  <button
+                    ref={addBlockBtnRef}
+                    type="button"
+                    className="add-block-toggle"
+                    aria-expanded={wb.galleryOpen}
+                    aria-controls={galleryId}
+                    disabled={wb.editBusy || currentPage.blocks.length >= 12}
+                    onClick={() => wb.setGalleryOpen((o) => !o)}
+                  >
+                    {currentPage.blocks.length >= 12
+                      ? "Page full (12 blocks)"
+                      : wb.galleryOpen
+                        ? "Hide block gallery"
+                        : "Add block"}
+                  </button>
+                </footer>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+      {mode === "Build it" && (
+        <footer className="workbench-actions panel-actions">
+          {wb.visibleUndo && (
+            <div className="archive-receipt" role="status">
+              <span>{wb.visibleUndo.message}</span>
+              <button type="button" disabled={wb.editBusy} onClick={() => void wb.runUndo()}>
+                Undo
+              </button>
+              <button type="button" aria-label="Dismiss notice" onClick={wb.dismissUndo}>
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {locked && <small>Built-in</small>}
+          {wb.isEditing && currentPage && (
+            <div className="page-actions" role="group" aria-label="Page actions">
+              {group.pages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label={`Move page ${currentPage.title} left`}
+                    disabled={wb.editBusy || view.page === 0}
+                    onClick={() => void wb.movePage(view.page, -1)}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move page ${currentPage.title} right`}
+                    disabled={wb.editBusy || view.page === group.pages.length - 1}
+                    onClick={() => void wb.movePage(view.page, 1)}
+                  >
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove page ${currentPage.title}`}
+                    disabled={wb.editBusy}
+                    onClick={() => void wb.removePage(view.page)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={wb.editBusy || group.pages.length >= 10}
+                onClick={() => void wb.addPage()}
+              >
+                Add page
+              </button>
+            </div>
+          )}
+          {!wb.visibleUndo && wb.saveReceipt && (
             <span key={wb.saveReceipt.key} className="save-receipt" role="status">
               <Check aria-hidden="true" />
               {wb.saveReceipt.text}
@@ -411,124 +469,21 @@ export function WorkbenchView({
           )}
           {locked ? (
             <button type="button" disabled={wb.editBusy} onClick={() => void wb.duplicateBuiltIn()}>
-              <Copy aria-hidden="true" />
               Duplicate to edit
             </button>
           ) : wb.isEditing ? (
-            <button
-              type="button"
-              className="primary"
-              disabled={wb.editBusy}
-              onClick={() => void wb.finishEditing()}
-            >
-              <Check aria-hidden="true" />
+            <button type="button" disabled={wb.editBusy} onClick={() => void wb.finishEditing()}>
               Done
             </button>
           ) : (
             <button type="button" onClick={wb.startEditing}>
-              <Pencil aria-hidden="true" />
               Edit
             </button>
           )}
           {!locked && (
             <GroupActions key={group.title} group={group} archive={() => void wb.archiveActive()} />
           )}
-        </div>
-      </div>
-      {wb.isEditing ? (
-        <EditPageBar
-          pages={group.pages}
-          activePage={view.page}
-          busy={wb.editBusy}
-          onSelect={(i) => open(group.title, i)}
-          onRename={(i, title) => void wb.renamePage(i, title)}
-          onMove={(i, delta) => void wb.movePage(i, delta)}
-          onRemove={(i) => void wb.removePage(i)}
-          onAdd={() => void wb.addPage()}
-        />
-      ) : (
-        !(simple && view.page === 0 && view.examples?.some((e) => e.title === group.title)) &&
-        group.pages.length > 1 && (
-          <nav aria-label="Pages" className="tabs">
-            {group.pages.map((page, i) => (
-              <PageLink
-                group={group.title}
-                page={i}
-                key={i}
-                aria-current={view.page === i ? "page" : undefined}
-                navigate={() => open(group.title, i)}
-              >
-                {page.title}
-              </PageLink>
-            ))}
-          </nav>
-        )
-      )}
-      <LessonStrip view={view} open={open} mode={mode} />
-      {!locked && currentPage && currentPage.blocks.length === 0 ? (
-        <EmptyWorkbench
-          sources={view.sources}
-          busy={wb.editBusy}
-          // Building a page takes the compose tools, which the agent has at level 3.
-          agentBuilds={view.level.number >= 3}
-          agentRunning={agentRunning}
-          onAdd={(block) => void wb.addBlock(block)}
-          onDescribe={onDescribe}
-        />
-      ) : (
-        <>
-          {view.surface && (
-            <Surface
-              message={view.surface}
-              act={act}
-              placement={placement}
-              editMode={wb.surfaceEditMode}
-            />
-          )}
-          {wb.isEditing && currentPage && (
-            <div className="add-block-area">
-              <button
-                ref={addBlockBtnRef}
-                type="button"
-                className="add-block-toggle"
-                aria-expanded={wb.galleryOpen}
-                aria-controls={galleryId}
-                disabled={wb.editBusy || currentPage.blocks.length >= 12}
-                onClick={() => wb.setGalleryOpen((o) => !o)}
-              >
-                <Plus aria-hidden="true" />
-                {currentPage.blocks.length >= 12
-                  ? "Page full (12 blocks)"
-                  : wb.galleryOpen
-                    ? "Hide block gallery"
-                    : "Add block"}
-              </button>
-              {wb.galleryOpen && (
-                <div
-                  id={galleryId}
-                  ref={galleryRef}
-                  className="add-block-panel"
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      wb.setGalleryOpen(false);
-                      addBlockBtnRef.current?.focus();
-                    }
-                  }}
-                >
-                  <BlockGallery
-                    sources={view.sources}
-                    existingBlocks={currentPage.blocks}
-                    busy={wb.editBusy}
-                    full={currentPage.blocks.length >= 12}
-                    onAdd={(block) => void wb.addBlock(block)}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </>
+        </footer>
       )}
     </main>
   );

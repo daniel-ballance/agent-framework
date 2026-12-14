@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Action, View } from "./lib/console";
 import "./styles/study.css";
 
@@ -17,22 +18,27 @@ export function FinishTask({ act, busy }: { act: Action; busy: boolean }) {
       >
         Finish task
       </button>
-      <dialog ref={dialog} className="study-dialog" aria-label="Finish task">
-        <p>
-          Ready to stop? You can finish even if you got stuck. Once you continue, you won’t be able
-          to go back to the task.
-        </p>
-        <form method="dialog">
-          <button type="submit">Keep working</button>
-          <button
-            type="submit"
-            className="primary"
-            onClick={() => void act("study_step", { step: "finish" })}
-          >
-            Continue to questions
-          </button>
-        </form>
-      </dialog>
+      {createPortal(
+        <dialog ref={dialog} className="study-dialog" aria-label="Finish task">
+          <p>
+            Ready to stop? You can finish even if you got stuck. Once you continue, you won’t be
+            able to go back to the task.
+          </p>
+          <form method="dialog">
+            <footer className="panel-actions">
+              <button type="submit">Keep working</button>
+              <button
+                type="submit"
+                className="primary"
+                onClick={() => void act("study_step", { step: "finish" })}
+              >
+                Continue to questions
+              </button>
+            </footer>
+          </form>
+        </dialog>,
+        document.body,
+      )}
     </>
   );
 }
@@ -85,9 +91,16 @@ export function StudyScreen({
           </p>
           <strong>{task}</strong>
           <p>Choose Finish task when you’re done or if you get stuck.</p>
-          <button type="button" className="primary" disabled={busy} onClick={() => void advance()}>
-            Start task
-          </button>
+          <footer className="panel-actions">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void advance()}
+            >
+              Start task
+            </button>
+          </footer>
         </>
       )}
       {phase === "feedback" && (
@@ -129,9 +142,11 @@ export function StudyScreen({
               <option value="stopped">I stopped before finishing</option>
             </select>
           </label>
-          <button type="submit" disabled={busy} className="primary">
-            Submit answers
-          </button>
+          <footer className="panel-actions">
+            <button type="submit" disabled={busy} className="primary">
+              Submit answers
+            </button>
+          </footer>
         </form>
       )}
       {phase === "done" && <p>Your answers are saved. You can close this window.</p>}

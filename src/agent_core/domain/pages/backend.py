@@ -137,7 +137,7 @@ HTTP = workbench(
             the gate fails if another one does, and importing the package
             itself must not pull in a web framework at all.
 
-            ## The definitions do the guarding
+            ### The definitions do the guarding
 
             Anything a person imports or an agent sends is parsed by these
             models before it can reach storage. Unknown fields are refused, so
