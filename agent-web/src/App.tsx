@@ -354,7 +354,7 @@ export function App() {
           Fieldwork
         </strong>
         <span>{group ? (locked ? "Built-in" : "Workbench") : "Conversations"}</span>
-        <small>Sample inventory</small>
+        <small>Tech showcase</small>
         <button
           type="button"
           aria-label="Refresh"

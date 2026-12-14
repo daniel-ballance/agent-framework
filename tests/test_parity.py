@@ -63,22 +63,18 @@ async def same_view(command: Command) -> bool:
 def test_parity() -> None:
     commands = [
         Command(name="open_page", arguments={"revision": 0, "title": None}),
-        Command(
-            name="filter_endpoints", arguments={"revision": 0, "platform": "macOS"}
-        ),
-        Command(name="select_endpoint", arguments={"revision": 0, "name": "NYC-032"}),
+        Command(name="filter_stack", arguments={"revision": 0, "layer": "Python"}),
+        Command(name="select_technology", arguments={"revision": 0, "name": "FastMCP"}),
         Command(
             name="save_group",
             arguments={
                 "revision": 0,
                 "group": {
-                    "title": "Triage",
+                    "title": "Stack Lab",
                     "pages": [
                         {
-                            "title": "Devices",
-                            "blocks": [
-                                {"component": "EndpointTable", "notify": "wake"}
-                            ],
+                            "title": "Catalog",
+                            "blocks": [{"component": "StackTable", "notify": "wake"}],
                         }
                     ],
                 },

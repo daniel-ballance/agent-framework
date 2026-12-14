@@ -19,14 +19,14 @@ function setup(mobile = false) {
   }));
   const view: View = {
     revision: 1,
-    groups: ["Inventory", "Fleet"],
+    groups: ["Stack Overview", "Custom Lab"],
     datasets: [],
     ongoingId: "ongoing",
-    sections: { "Endpoint Management": ["Inventory"] },
-    builtIns: { Inventory: ["Overview", "Endpoints"] },
-    destinations: { Fleet: ["Overview", "Summary"] },
+    sections: { "Protocols & Streaming": ["Stack Overview"] },
+    builtIns: { "Stack Overview": ["Overview", "Catalog"] },
+    destinations: { "Custom Lab": ["Overview", "Summary"] },
     group: {
-      title: "Fleet",
+      title: "Custom Lab",
       version: 1,
       pages: [{ title: "Overview", blocks: [{ component: "Summary", notify: "stage", text: "" }] }],
     },
@@ -66,11 +66,11 @@ test("hover and crossing into a submenu are local, leaving collapses both levels
   fireEvent.pointerOver(workbenches, { pointerType: "mouse" });
   expect(rail.dataset.expanded).toBe("true");
   act(() => vi.advanceTimersByTime(160));
-  const pages = within(screen.getByRole("region", { name: "Fleet" }));
+  const pages = within(screen.getByRole("region", { name: "Custom Lab" }));
   expect(pages.getByText("Overview").getAttribute("aria-current")).toBe("page");
   fireEvent.click(workbenches);
   expect(workbenches.getAttribute("aria-expanded")).toBe("true");
-  fireEvent.pointerOver(screen.getByRole("button", { name: "Endpoint Management" }), {
+  fireEvent.pointerOver(screen.getByRole("button", { name: "Protocols & Streaming" }), {
     pointerType: "mouse",
   });
   fireEvent.pointerOver(pages.getByText("Summary"), { pointerType: "mouse" });
@@ -89,9 +89,9 @@ test("keyboard dismissal restores the trigger and selection opens the correct gr
   fireEvent.keyDown(document, { key: "Escape" });
   expect(document.activeElement).toBe(workbenches);
   expect(workbenches.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(screen.getByRole("button", { name: "Endpoint Management" }));
-  fireEvent.click(screen.getByRole("link", { name: "Endpoints" }));
-  expect(open).toHaveBeenCalledExactlyOnceWith("Inventory", 1);
+  fireEvent.click(screen.getByRole("button", { name: "Protocols & Streaming" }));
+  fireEvent.click(screen.getByRole("link", { name: "Catalog" }));
+  expect(open).toHaveBeenCalledExactlyOnceWith("Stack Overview", 1);
 });
 
 test("archived workbenches expose restore and permanent delete controls", () => {
@@ -109,6 +109,6 @@ test("the narrow drawer uses tap disclosures and closes after selecting a saved 
   drawer.current.close = close;
   fireEvent.click(workbenches);
   fireEvent.click(screen.getByRole("link", { name: "Summary" }));
-  expect(open).toHaveBeenCalledExactlyOnceWith("Fleet", 1);
+  expect(open).toHaveBeenCalledExactlyOnceWith("Custom Lab", 1);
   expect(close).toHaveBeenCalledOnce();
 });

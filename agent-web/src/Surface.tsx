@@ -15,22 +15,22 @@ import {
   ArrowDown,
   ArrowUp,
   CircleCheck,
-  CircleDashed,
-  Monitor,
+  Layers as LayersIcon,
   SlidersHorizontal,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { Report } from "./Report";
 import { blockLabel, type Action, type Block, type View } from "./lib/console";
 
 const Actions = createContext<Action>(async () => false);
-const inventory = z.object({
+const stack = z.object({
   rows: z.array(
-    z.object({ name: z.string(), platform: z.string(), status: z.string(), team: z.string() }),
+    z.object({ name: z.string(), layer: z.string(), role: z.string(), stage: z.string() }),
   ),
   selected: z.string().nullable(),
-  online: z.number(),
-  platform: z.string(),
+  runtime: z.number(),
+  layer: z.string(),
   counts: z.record(z.number()),
 });
 const schema = z.object({
@@ -100,9 +100,9 @@ function BlockSettings({
           <textarea
             id={fieldId}
             data-edit-focus={`block-${index}-note`}
-            rows={3}
-            maxLength={500}
-            placeholder="Write a note for this workbench…"
+            rows={4}
+            maxLength={1000}
+            placeholder="Write an explanation or note for this workbench…"
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
             onBlur={commitNote}
@@ -114,7 +114,7 @@ function BlockSettings({
             }}
           />
           <div className="block-config-note-bar">
-            <small>{noteText.length}/500</small>
+            <small>{noteText.length}/1000</small>
             <button
               type="button"
               disabled={editMode.busy}
@@ -153,28 +153,28 @@ function BlockSettings({
           <label htmlFor={fieldId}>Starting filter</label>
           <select
             id={fieldId}
-            name="platform"
-            data-edit-focus={`block-${index}-platform`}
+            name="layer"
+            data-edit-focus={`block-${index}-layer`}
             disabled={editMode.busy}
-            value={block.platform ?? ""}
+            value={block.layer ?? ""}
             onChange={(e) =>
               editMode.onUpdate(
                 index,
-                { platform: (e.target.value || null) as Block["platform"] },
-                `block-${index}-platform`,
+                { layer: (e.target.value || null) as Block["layer"] },
+                `block-${index}-layer`,
               )
             }
           >
             <option value="">Follow page</option>
-            <option value="All">All platforms</option>
-            <option value="Windows">Windows</option>
-            <option value="macOS">macOS</option>
-            <option value="Linux">Linux</option>
+            <option value="All">All layers</option>
+            <option value="Protocols">Protocols</option>
+            <option value="Python">Python</option>
+            <option value="Web">Web</option>
           </select>
         </div>
       )}
-      {(block.component === "EndpointTable" ||
-        block.component === "Platforms" ||
+      {(block.component === "StackTable" ||
+        block.component === "Layers" ||
         block.component === "Records") && (
         <details
           className="advanced-disclosure"
@@ -252,7 +252,7 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
       {block && editMode && (
         <div className="block-bar">
           <span className="block-title">{label}</span>
-          {block.platform && <small className="block-badge">{block.platform}</small>}
+          {block.layer && <small className="block-badge">{block.layer}</small>}
           {block.notify === "wake" && <small className="block-badge wake">Wake</small>}
           <div className="block-bar-actions">
             <button
@@ -325,47 +325,46 @@ const column = createComponentImplementation(
 );
 
 const summary = createComponentImplementation({ name: "Summary", schema }, ({ props }) => {
-  const { rows, online, platform } = inventory.parse(props.data);
+  const { rows, runtime, layer } = stack.parse(props.data);
   return (
     <>
-      {platform !== "All" && <small className="scope-label">{platform} endpoints</small>}
+      {layer !== "All" && <small className="scope-label">{layer} stack</small>}
       <section className="metrics">
         <div>
-          <Monitor />
-          Endpoints<strong>{rows.length}</strong>
+          <LayersIcon aria-hidden="true" />
+          Technologies<strong>{rows.length}</strong>
         </div>
         <div>
-          <CircleCheck color="#00876b" />
-          Online<strong>{online}</strong>
+          <CircleCheck color="#00876b" aria-hidden="true" />
+          Runtime<strong>{runtime}</strong>
         </div>
         <div>
-          <CircleDashed color="#c87918" />
-          Offline<strong>{rows.length - online}</strong>
+          <Wrench color="#c87918" aria-hidden="true" />
+          Tooling<strong>{rows.length - runtime}</strong>
         </div>
       </section>
     </>
   );
 });
-const platforms = createComponentImplementation({ name: "Platforms", schema }, ({ props }) => {
+const layers = createComponentImplementation({ name: "Layers", schema }, ({ props }) => {
   const scope = props.scope === undefined ? {} : { scope: props.scope };
-  const { counts, platform } = inventory.parse(props.data);
+  const { counts, layer } = stack.parse(props.data);
   const act = useContext(Actions);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
     <section className="card">
       <h2>
-        Operating systems{" "}
-        <small>{platform === "All" ? "All endpoints" : platform + " selected"}</small>
+        Stack layers <small>{layer === "All" ? "All technologies" : layer + " selected"}</small>
       </h2>
       <div className="platforms">
         {Object.entries(counts).map(([name, count]) => (
           <button
             key={name}
-            aria-pressed={name === platform}
+            aria-pressed={name === layer}
             onClick={() =>
               void act(
-                "filter_endpoints",
-                { ...scope, platform: platform === name ? "All" : name },
+                "filter_stack",
+                { ...scope, layer: layer === name ? "All" : name },
                 props.notify,
               )
             }
@@ -381,25 +380,25 @@ const platforms = createComponentImplementation({ name: "Platforms", schema }, (
     </section>
   );
 });
-const table = createComponentImplementation({ name: "EndpointTable", schema }, ({ props }) => {
+const table = createComponentImplementation({ name: "StackTable", schema }, ({ props }) => {
   const captionId = useId();
   const scope = props.scope === undefined ? {} : { scope: props.scope };
-  const { rows, selected, platform } = inventory.parse(props.data);
+  const { rows, selected, layer } = stack.parse(props.data);
   const act = useContext(Actions);
   return (
     <section className="card grid">
       <h2>
-        Endpoints <small role="status">{rows.length} results</small>
+        Technology catalog <small role="status">{rows.length} results</small>
         <select
-          aria-label="Operating system"
-          value={platform}
+          aria-label="Stack layer"
+          value={layer}
           onChange={(e) =>
-            void act("filter_endpoints", { ...scope, platform: e.target.value }, props.notify)
+            void act("filter_stack", { ...scope, layer: e.target.value }, props.notify)
           }
         >
-          {["All", "Windows", "macOS", "Linux"].map((os) => (
-            <option key={os} value={os}>
-              {os === "All" ? "All platforms" : os}
+          {["All", "Protocols", "Python", "Web"].map((item) => (
+            <option key={item} value={item}>
+              {item === "All" ? "All layers" : item}
             </option>
           ))}
         </select>
@@ -407,14 +406,14 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
       <div className="table-scroll" role="region" tabIndex={0} aria-labelledby={captionId}>
         <table>
           <caption className="sr-only" id={captionId}>
-            {platform} endpoints by device
+            {layer} stack technologies
           </caption>
           <thead>
             <tr>
-              <th scope="col">Device</th>
-              <th scope="col">Platform</th>
-              <th scope="col">Team</th>
-              <th scope="col">Status</th>
+              <th scope="col">Technology</th>
+              <th scope="col">Layer</th>
+              <th scope="col">Role</th>
+              <th scope="col">Stage</th>
             </tr>
           </thead>
           <tbody>
@@ -425,7 +424,7 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
                     aria-pressed={row.name === selected}
                     onClick={() =>
                       void act(
-                        "select_endpoint",
+                        "select_technology",
                         { ...scope, name: row.name === selected ? null : row.name },
                         props.notify,
                       )
@@ -434,10 +433,10 @@ const table = createComponentImplementation({ name: "EndpointTable", schema }, (
                     {row.name}
                   </button>
                 </th>
-                <td>{row.platform}</td>
-                <td>{row.team}</td>
-                <td>
-                  <span className={row.status}>{row.status}</span>
+                <td data-label="Layer">{row.layer}</td>
+                <td data-label="Role">{row.role}</td>
+                <td data-label="Stage">
+                  <span className={row.stage}>{row.stage}</span>
                 </td>
               </tr>
             ))}
@@ -458,7 +457,7 @@ const note = createComponentImplementation({ name: "Note", schema }, ({ props })
 const catalog = new Catalog(
   "urn:agent-core:console:v1",
   "1.0",
-  [column, summary, platforms, table, note, records],
+  [column, summary, layers, table, note, records],
   [],
 );
 

@@ -31,27 +31,27 @@ vi.mock("./lib/conversation", async (importOriginal) => {
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
-    groups: ["Asset Inventory & Visibility", "Alert Triage"],
+    groups: ["Stack Overview", "Demo Walkthroughs"],
     builtIns: {
-      "Asset Inventory & Visibility": ["Overview", "Endpoints"],
-      "Alert Triage": ["Alert Triage"],
+      "Stack Overview": ["Overview", "Catalog"],
+      "Demo Walkthroughs": ["Hands-on demo checklist"],
     },
     sections: {
-      "Endpoint Management": ["Asset Inventory & Visibility"],
-      "Security Operations": ["Alert Triage"],
+      "Protocols & Streaming": ["Stack Overview"],
+      "Demos & Tooling": ["Demo Walkthroughs"],
     },
     destinations: {},
-    datasets: ["Alert Triage"],
+    datasets: ["Demo Walkthroughs"],
     locked: true,
     agentEnabled: true,
     agentLabel: "GPT-6.1 Terra · Low",
     ongoingId: "ongoing",
     group: {
-      title: "Asset Inventory & Visibility",
+      title: "Stack Overview",
       version: 1,
       pages: [
         { title: "Overview", blocks: [{ component: "Summary", notify: "stage", text: "" }] },
-        { title: "Endpoints", blocks: [{ component: "EndpointTable", notify: "stage", text: "" }] },
+        { title: "Catalog", blocks: [{ component: "StackTable", notify: "stage", text: "" }] },
       ],
     },
     page: 0,
@@ -85,7 +85,7 @@ beforeEach(() => {
   vi.mocked(listConversations).mockResolvedValue([
     {
       id: "chat-1",
-      title: "Linux audit",
+      title: "Python stack review",
       updated: "2026-12-13T10:00:00Z",
       source: null,
     },
@@ -93,12 +93,12 @@ beforeEach(() => {
   vi.mocked(readConversation).mockImplementation(async (id) => {
     if (id === "chat-1") {
       return {
-        title: "Linux audit",
+        title: "Python stack review",
         version: "1:|",
         content_version: "1:",
         contentVersion: "1:",
         messages: [],
-        lines: [{ id: "m1", role: "You", text: "Audit Linux hosts" }],
+        lines: [{ id: "m1", role: "You", text: "Explain the Python stack" }],
         changes: {},
         turns: [],
         branches: [],
@@ -220,7 +220,7 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   const pageAfterNewTopic = makeView({ revision: 3, ongoingId: "ongoing-2" });
   let current = directory;
   vi.mocked(call).mockImplementation(async (name, args) => {
-    if (name === "open_page" && args?.title === "Asset Inventory & Visibility") {
+    if (name === "open_page" && args?.title === "Stack Overview") {
       current = page1;
       return page1;
     }
@@ -247,19 +247,19 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   await screen.findByRole("heading", { name: "Conversations" });
 
   // Open a conversation from directory: opens expanded without leaving directory.
-  const convBtn = await screen.findByRole("button", { name: /^Linux audit/ });
+  const convBtn = await screen.findByRole("button", { name: /^Python stack review/ });
   fireEvent.click(convBtn);
   const aside = await screen.findByRole("complementary", { name: "Assistant" });
   expect(aside.className).toContain("expanded");
-  expect(await screen.findByText("Audit Linux hosts")).toBeTruthy();
+  expect(await screen.findByText("Explain the Python stack")).toBeTruthy();
 
   // Navigate to a page: conversation stays open and docks beside the page.
-  fireEvent.click(screen.getByRole("button", { name: "Endpoint Management" }));
-  fireEvent.click(screen.getByRole("link", { name: "Asset Inventory & Visibility" }));
-  await screen.findByRole("heading", { name: "Asset Inventory & Visibility" });
+  fireEvent.click(screen.getByRole("button", { name: "Protocols & Streaming" }));
+  fireEvent.click(screen.getByRole("link", { name: "Stack Overview" }));
+  await screen.findByRole("heading", { name: "Stack Overview" });
   const dockedAside = screen.getByRole("complementary", { name: "Assistant" });
   expect(dockedAside.className).not.toContain("expanded");
-  expect(screen.getByText("Audit Linux hosts")).toBeTruthy();
+  expect(screen.getByText("Explain the Python stack")).toBeTruthy();
 
   // One-click return to Ongoing.
   fireEvent.click(within(dockedAside).getByRole("button", { name: "Ongoing" }));
@@ -273,7 +273,7 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   await waitFor(() =>
     expect(within(dockedAside).getByRole("button", { name: "Ongoing" })).toBeTruthy(),
   );
-  expect(screen.getByRole("heading", { name: "Asset Inventory & Visibility" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Stack Overview" })).toBeTruthy();
 
   // Return to Ongoing, load legacy earlier topic, and start a New topic.
   fireEvent.click(within(dockedAside).getByRole("button", { name: "Ongoing" }));
@@ -403,14 +403,14 @@ test("New topic reveals divider, focuses composer, and fork passes expectedVersi
   await screen.findByText("Current ongoing prompt");
   fireEvent.click(screen.getByRole("button", { name: "Branch off" }));
   const purposeField = screen.getByLabelText("Purpose") as HTMLInputElement;
-  fireEvent.change(purposeField, { target: { value: "Investigate Linux hosts" } });
+  fireEvent.change(purposeField, { target: { value: "Explore FastMCP tools" } });
   fireEvent.submit(purposeField.form!);
-  expect(forkConversation).toHaveBeenCalledWith("ongoing", "1:", "Investigate Linux hosts");
+  expect(forkConversation).toHaveBeenCalledWith("ongoing", "1:", "Explore FastMCP tools");
 
   // Switch to another conversation before fork resolves: stale fork result must not hijack selection.
   fireEvent.click(screen.getByRole("link", { name: "Conversations" }));
-  fireEvent.click(await screen.findByRole("button", { name: /^Linux audit/ }));
-  expect(await screen.findByText("Audit Linux hosts")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /^Python stack review/ }));
+  expect(await screen.findByText("Explain the Python stack")).toBeTruthy();
 
   resolveFork({
     id: "chat-forked",
@@ -418,7 +418,7 @@ test("New topic reveals divider, focuses composer, and fork passes expectedVersi
     updated: "2026-12-13T12:00:00Z",
     source: "ongoing",
   });
-  await waitFor(() => expect(screen.getByText("Audit Linux hosts")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("Explain the Python stack")).toBeTruthy());
   expect(screen.queryByText("Forked title")).toBeNull();
 });
 
@@ -439,7 +439,7 @@ test("mobile auto-dismiss does not overwrite saved drawer preference in localSto
   await screen.findByRole("complementary", { name: "Assistant" });
 
   // Navigating on a phone hides the drawer temporarily without writing open: false.
-  fireEvent.click(screen.getByRole("link", { name: "Endpoints" }));
+  fireEvent.click(screen.getByRole("link", { name: "Catalog" }));
   await waitFor(() =>
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull(),
   );
@@ -479,20 +479,20 @@ test("opening a saved conversation carries its directory title immediately durin
   });
 
   render(<App />);
-  const convBtn = await screen.findByRole("button", { name: /^Linux audit/ });
+  const convBtn = await screen.findByRole("button", { name: /^Python stack review/ });
   fireEvent.click(convBtn);
 
   const aside = await screen.findByRole("complementary", { name: "Assistant" });
-  expect(within(aside).getByText("Linux audit")).toBeTruthy();
+  expect(within(aside).getByText("Python stack review")).toBeTruthy();
   expect(within(aside).queryByText("New conversation")).toBeNull();
 
   resolveChat({
-    title: "Linux audit",
+    title: "Python stack review",
     version: "1:|",
     content_version: "1:",
     contentVersion: "1:",
     messages: [],
-    lines: [{ id: "m1", role: "You", text: "Audit Linux hosts" }],
+    lines: [{ id: "m1", role: "You", text: "Explain the Python stack" }],
     changes: {},
     turns: [],
     branches: [],
@@ -504,7 +504,7 @@ test("opening a saved conversation carries its directory title immediately durin
     earlier: [],
     exists: true,
   });
-  expect(await screen.findByText("Audit Linux hosts")).toBeTruthy();
+  expect(await screen.findByText("Explain the Python stack")).toBeTruthy();
 });
 
 test("earlier topic refreshes when its server version changes and stays chronological across remote New topic", async () => {
@@ -513,7 +513,7 @@ test("earlier topic refreshes when its server version changes and stays chronolo
     let currentView = makeView({ revision: 1 });
     vi.mocked(call).mockImplementation(async () => currentView);
     let earlierVersion = "0:";
-    let earlierText = "Linux preview v0";
+    let earlierText = "Web preview v0";
     vi.mocked(readConversation).mockImplementation(async (id) => {
       if (id === "console") {
         return {
@@ -597,20 +597,20 @@ test("earlier topic refreshes when its server version changes and stays chronolo
 
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Show earlier topic" }));
-    expect(await screen.findByText("Linux preview v0")).toBeTruthy();
+    expect(await screen.findByText("Web preview v0")).toBeTruthy();
 
     // Another tab updates the earlier topic's preview version -> next poll refreshes it.
     earlierVersion = "0:change-2";
-    earlierText = "Windows preview v2";
+    earlierText = "Protocols preview v2";
     await vi.advanceTimersByTimeAsync(4100);
-    expect(await screen.findByText("Windows preview v2")).toBeTruthy();
+    expect(await screen.findByText("Protocols preview v2")).toBeTruthy();
 
     // Another tab starts a new topic while console is already revealed -> middle topic stays chronological.
     currentView = makeView({ revision: 2, ongoingId: "ongoing-remote" });
     await vi.advanceTimersByTimeAsync(3100);
     expect(await screen.findByText("Topic middle prompt")).toBeTruthy();
     const text = screen.getByRole("log", { name: "Conversation" }).textContent ?? "";
-    expect(text.indexOf("Windows preview v2")).toBeLessThan(text.indexOf("Topic middle prompt"));
+    expect(text.indexOf("Protocols preview v2")).toBeLessThan(text.indexOf("Topic middle prompt"));
   } finally {
     vi.useRealTimers();
   }
@@ -639,8 +639,8 @@ test("context chip, location markers, activity actors, branch marker reopening, 
     revision: 4,
     pageContext: {
       layout: "abc",
-      platform: "Linux",
-      selected: "LON-006",
+      layer: "Web",
+      selected: "React 19",
       filters: {},
     },
     recent: [
@@ -648,24 +648,24 @@ test("context chip, location markers, activity actors, branch marker reopening, 
         seq: 2,
         actor: "person",
         at: "2026-12-13T10:01:00Z",
-        text: "Filtered to Linux (2 endpoints)",
+        text: "Filtered to Web (3 technologies)",
       },
-      { seq: 3, actor: "assistant", at: "2026-12-13T10:02:00Z", text: "Selected LON-006" },
+      { seq: 3, actor: "assistant", at: "2026-12-13T10:02:00Z", text: "Selected React 19" },
     ],
   });
   vi.mocked(call).mockResolvedValue(filteredView);
   vi.mocked(renameConversation).mockResolvedValue({
     id: "chat-branch-1",
-    title: "LON-006 check-in",
+    title: "React 19 deep dive",
     updated: "2026-12-13T12:00:00Z",
     source: "ongoing",
     source_label: "Ongoing",
-    origin_location: "Alert Triage",
+    origin_location: "Demo Walkthroughs",
   });
   vi.mocked(readConversation).mockImplementation(async (id) => {
     if (id === "chat-branch-1") {
       return {
-        title: "Investigate LON-006",
+        title: "Explore React 19",
         version: "2:|",
         content_version: "2:",
         contentVersion: "2:",
@@ -673,19 +673,19 @@ test("context chip, location markers, activity actors, branch marker reopening, 
         lines: [
           { id: "b1", role: "You", text: "First prompt" },
           { id: "b2", role: "Assistant", text: "Reply 1" },
-          { id: "b3", role: "You", text: "Now on triage" },
+          { id: "b3", role: "You", text: "Now on demos" },
         ],
         changes: {},
         turns: [
-          { index: 0, location: "Asset Inventory & Visibility › Overview" },
-          { index: 1, location: "Alert Triage" },
+          { index: 0, location: "Stack Overview › Overview" },
+          { index: 1, location: "Demo Walkthroughs" },
         ],
         branches: [],
         source: "ongoing",
         source_label: "Ongoing",
         sourceLabel: "Ongoing",
-        origin_location: "Alert Triage",
-        originLocation: "Alert Triage",
+        origin_location: "Demo Walkthroughs",
+        originLocation: "Demo Walkthroughs",
         earlier: [],
         exists: true,
       };
@@ -699,14 +699,14 @@ test("context chip, location markers, activity actors, branch marker reopening, 
       lines: [
         { id: "u1", role: "You", text: "First prompt" },
         { id: "a1", role: "Assistant", text: "Reply 1" },
-        { id: "u2", role: "You", text: "Now on triage" },
+        { id: "u2", role: "You", text: "Now on demos" },
       ],
       changes: {},
       turns: [
-        { index: 0, location: "Asset Inventory & Visibility › Overview" },
-        { index: 1, location: "Alert Triage" },
+        { index: 0, location: "Stack Overview › Overview" },
+        { index: 1, location: "Demo Walkthroughs" },
       ],
-      branches: [{ id: "chat-branch-1", title: "Investigate LON-006", after_turn: 2 }],
+      branches: [{ id: "chat-branch-1", title: "Explore React 19", after_turn: 2 }],
       source: null,
       source_label: null,
       sourceLabel: null,
@@ -722,29 +722,29 @@ test("context chip, location markers, activity actors, branch marker reopening, 
 
   // Point 1: Live context chip above composer.
   expect(
-    within(aside).getByText("Asset Inventory & Visibility › Overview · Linux · LON-006 selected"),
+    within(aside).getByText("Stack Overview › Overview · Web · React 19 selected"),
   ).toBeTruthy();
 
   // Point 2: Durable location marker before the user message where location changed.
-  expect(await within(aside).findByText("On Alert Triage")).toBeTruthy();
+  expect(await within(aside).findByText("On Demo Walkthroughs")).toBeTruthy();
 
   // Point 3: Recent activity shows actor ("You" and "Assistant").
-  expect(within(aside).getByText("Filtered to Linux (2 endpoints)")).toBeTruthy();
-  expect(within(aside).getByText("Selected LON-006")).toBeTruthy();
+  expect(within(aside).getByText("Filtered to Web (3 technologies)")).toBeTruthy();
+  expect(within(aside).getByText("Selected React 19")).toBeTruthy();
   const activity = aside.querySelector(".activity")!;
   expect(within(activity as HTMLElement).getByText("You")).toBeTruthy();
   expect(within(activity as HTMLElement).getByText("Assistant")).toBeTruthy();
 
   // Point 4: Clicking "Branched off: ..." marker in Ongoing reopens the branch, which shows origin + way back.
-  fireEvent.click(within(aside).getByRole("button", { name: /Branched off: Investigate LON-006/ }));
+  fireEvent.click(within(aside).getByRole("button", { name: /Branched off: Explore React 19/ }));
   expect(await within(aside).findByText(/Branched from/)).toBeTruthy();
-  expect(aside.querySelector(".thread-origin")?.textContent).toContain("Alert Triage");
+  expect(aside.querySelector(".thread-origin")?.textContent).toContain("Demo Walkthroughs");
 
   // Point 5: Inline rename in drawer header calls renameConversation and updates the title.
-  fireEvent.click(within(aside).getByRole("button", { name: "Rename Investigate LON-006" }));
+  fireEvent.click(within(aside).getByRole("button", { name: "Rename Explore React 19" }));
   const renameInput = within(aside).getByLabelText("Conversation title") as HTMLInputElement;
-  fireEvent.change(renameInput, { target: { value: "LON-006 check-in" } });
+  fireEvent.change(renameInput, { target: { value: "React 19 deep dive" } });
   fireEvent.submit(renameInput.form!);
-  expect(renameConversation).toHaveBeenCalledWith("chat-branch-1", "LON-006 check-in");
-  expect(await within(aside).findByText("LON-006 check-in")).toBeTruthy();
+  expect(renameConversation).toHaveBeenCalledWith("chat-branch-1", "React 19 deep dive");
+  expect(await within(aside).findByText("React 19 deep dive")).toBeTruthy();
 });

@@ -32,7 +32,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
       [
         "from agent_core.surface import preview, snapshot",
         "from agent_core.workbench import Block, Workspace",
-        "print(preview(Block(component='EndpointTable', platform='Linux'),None).model_dump_json())",
+        "print(preview(Block(component='StackTable', layer='Web'),None).model_dump_json())",
         "print(snapshot(Workspace(), True).model_dump_json())",
       ].join("\n"),
     ],
@@ -70,7 +70,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
     },
   });
   let lines: ChatLine[] = [];
-  await runTurn(agent, "Show Linux", 0, {
+  await runTurn(agent, "Show Web", 0, {
     setLines: (next) => {
       lines = next;
     },
@@ -99,8 +99,8 @@ test("only a matched inline MCP result becomes an interactive card across both c
   };
   const block = JSON.parse(payload).block;
   const { rerender } = render(<Conversation {...props} />);
-  expect(await screen.findByText("SEA-019")).toBeTruthy();
-  expect(screen.queryByText("SEA-014")).toBeNull();
+  expect(await screen.findByText("React 19")).toBeTruthy();
+  expect(screen.queryByText("FastMCP")).toBeNull();
   expect(screen.getByText(/couldn’t be displayed/)).toBeTruthy();
 
   // On a built-in page: primary action is "Duplicate & add" (immediate, no modal).
@@ -119,7 +119,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
     locked: false,
     group: null,
     surface: null,
-    destinations: { Fleet: ["Overview", "Devices"] },
+    destinations: { "Stack Tour": ["Overview", "Catalog"] },
   };
   rerender(<Conversation {...props} view={solo} />);
   fireEvent.click(screen.getByRole("button", { name: /New workbench/ }));
@@ -130,8 +130,8 @@ test("only a matched inline MCP result becomes an interactive card across both c
     ).toBe(false),
   );
   fireEvent.click(screen.getByRole("button", { name: /Other destinations/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Fleet › Devices" }));
-  expect(act).toHaveBeenCalledWith("add_component", { title: "Fleet", page: 1, block });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stack Tour › Catalog" }));
+  expect(act).toHaveBeenCalledWith("add_component", { title: "Stack Tour", page: 1, block });
   await waitFor(() =>
     expect(screen.getByRole("button", { name: /New workbench/ }).hasAttribute("disabled")).toBe(
       false,

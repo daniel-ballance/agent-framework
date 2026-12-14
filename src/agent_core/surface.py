@@ -12,42 +12,44 @@ from agent_core.workbench import (
     Activity,
     Block,
     Group,
+    Layer,
     PageContext,
-    Platform,
     Workspace,
 )
 
 CATALOG = "urn:agent-core:console:v1"
-# Synthetic inventory for the local example.
-ENDPOINTS = [
-    {"name": name, "platform": platform, "team": team, "status": status}
-    for name, platform, team, status in [
-        ("SEA-014", "Windows", "Finance", "Online"),
-        ("NYC-032", "macOS", "Design", "Online"),
-        ("LON-006", "Linux", "Engineering", "Offline"),
-        ("NYC-018", "Windows", "Operations", "Online"),
-        ("SEA-024", "macOS", "Engineering", "Online"),
-        ("LON-011", "Windows", "Finance", "Offline"),
-        ("SEA-019", "Linux", "Engineering", "Online"),
-        ("NYC-056", "Windows", "Operations", "Online"),
+# Technologies actually used in this repository, grouped by architectural layer.
+TECHNOLOGIES = [
+    {"name": name, "layer": layer, "role": role, "stage": stage}
+    for name, layer, role, stage in [
+        ("FastMCP", "Protocols", "Shared MCP tool server", "Runtime"),
+        ("A2UI 1.0", "Protocols", "Declarative UI surfaces", "Runtime"),
+        ("AG-UI", "Protocols", "SSE chat & state stream", "Runtime"),
+        ("Pydantic AI", "Python", "Agent & capabilities", "Runtime"),
+        ("FastAPI", "Python", "ASGI HTTP & lifespan", "Runtime"),
+        ("SQLite", "Python", "Revisioned state store", "Runtime"),
+        ("Pydantic Evals", "Python", "Tool parity & pytest", "Tooling"),
+        ("React 19", "Web", "Custom catalog & editor", "Runtime"),
+        ("Web Platform", "Web", "Dialog, @container, ARIA", "Runtime"),
+        ("Vite & Oxc", "Web", "Proxy, Vitest & checks", "Tooling"),
     ]
 ]
 
 
-def visible(platform: Platform) -> list[dict[str, str]]:
-    return [r for r in ENDPOINTS if platform in ("All", r["platform"])]
+def visible(layer: Layer) -> list[dict[str, str]]:
+    return [row for row in TECHNOLOGIES if layer in ("All", row["layer"])]
 
 
-def inventory(platform: Platform, selected: str | None) -> dict[str, Any]:
-    rows = visible(platform)
+def stack_model(layer: Layer, selected: str | None) -> dict[str, Any]:
+    rows = visible(layer)
     return {
         "rows": rows,
-        "online": sum(row["status"] == "Online" for row in rows),
+        "runtime": sum(row["stage"] == "Runtime" for row in rows),
         "selected": selected,
-        "platform": platform,
+        "layer": layer,
         "counts": {
-            os: sum(row["platform"] == os for row in ENDPOINTS)
-            for os in ("Windows", "macOS", "Linux")
+            name: sum(row["layer"] == name for row in TECHNOLOGIES)
+            for name in ("Protocols", "Python", "Web")
         },
     }
 
@@ -55,10 +57,10 @@ def inventory(platform: Platform, selected: str | None) -> dict[str, Any]:
 def project(
     surface_id: str, blocks: list[Block], state: Workspace
 ) -> CreateSurfaceMessage:
-    data = {"inventory": inventory(state.platform, state.selected)}
+    data = {"stack": stack_model(state.layer, state.selected)}
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
-        key = "inventory"
+        key = "stack"
         if block.dataset is not None:
             key = f"records{index}"
             report = state.reports.get(block.dataset, REPORTS[block.dataset])
@@ -67,9 +69,9 @@ def project(
                 "dataset": block.dataset,
                 "revision": state.revision if state.group else None,
             }
-        elif block.platform is not None and state.group is not None:
+        elif block.layer is not None and state.group is not None:
             key = f"scope{index}"
-            data[key] = inventory(state.scope(index), state.selected)
+            data[key] = stack_model(state.scope(index), state.selected)
         components.append(
             {
                 "id": f"b{index}",
@@ -115,12 +117,10 @@ class Preview(SurfacePayload):
 def preview(
     block: Block, selected: str | None, source: Workspace | None = None
 ) -> Preview:
-    platform = block.platform or "All"
-    if selected is not None and not any(
-        r["name"] == selected for r in visible(platform)
-    ):
-        raise ValueError("Endpoint is not visible")
-    state = Workspace(active=None, platform=platform, selected=selected)
+    layer = block.layer or "All"
+    if selected is not None and not any(r["name"] == selected for r in visible(layer)):
+        raise ValueError("Technology is not visible")
+    state = Workspace(active=None, layer=layer, selected=selected)
     if source is not None:
         state.reports = source.reports
     return Preview(

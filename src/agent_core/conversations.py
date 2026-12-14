@@ -14,7 +14,7 @@ from pydantic_ai.messages import UserPromptPart
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 
 from agent_core.surface import Preview, Snapshot, preview, snapshot
-from agent_core.workbench import Platform, Store, Workspace
+from agent_core.workbench import Layer, Store, Workspace
 
 
 def is_ongoing(conversation_id: str) -> bool:
@@ -355,7 +355,7 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
     async def update_preview(
         thread_id: str,
         call_id: str,
-        platform: Platform | None = None,
+        layer: Layer | None = None,
         selected: str | None = None,
         reset: bool = False,
     ) -> Preview:
@@ -364,18 +364,18 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
         for message in current.messages or []:
             if message.get("toolCallId") == call_id:
                 card = Preview.model_validate_json(message["content"])
-                if card.block.component not in ("EndpointTable", "Platforms"):
+                if card.block.component not in ("StackTable", "Layers"):
                     raise ValueError("This component has no filter")
                 changed = (
                     card
                     if reset
                     else preview(
-                        card.block.model_copy(update={"platform": platform}), selected
+                        card.block.model_copy(update={"layer": layer}), selected
                     )
                 )
                 current.changes.pop(call_id, None)
-                if (changed.block.platform or "All", changed.selected) != (
-                    card.block.platform or "All",
+                if (changed.block.layer or "All", changed.selected) != (
+                    card.block.layer or "All",
                     card.selected,
                 ):
                     current.changes[call_id] = changed
@@ -388,7 +388,7 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
                         **(record.metadata or {} if record else {}),
                         "change_id": str(uuid4()),
                         "filters": {
-                            key: [value.block.platform, value.selected]
+                            key: [value.block.layer, value.selected]
                             for key, value in current.changes.items()
                         },
                     },
@@ -447,9 +447,9 @@ def project_messages(
                 continue
             if (key := item["toolCallId"]) in filters:
                 card = Preview.model_validate_json(item["content"])
-                platform, selected = filters[key]
+                layer, selected = filters[key]
                 changes[key] = preview(
-                    card.block.model_copy(update={"platform": platform}), selected
+                    card.block.model_copy(update={"layer": layer}), selected
                 )
         elif item["role"] != "user":
             continue

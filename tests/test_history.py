@@ -33,7 +33,7 @@ def run_turn(path: Path, thread: str, prompt: str, expected: int) -> None:
             yield {
                 0: DeltaToolCall(
                     name="render_inline",
-                    json_args='{"block":{"component":"EndpointTable","platform":"Linux"}}',
+                    json_args='{"block":{"component":"StackTable","layer":"Web"}}',
                 )
             }
         else:
@@ -106,10 +106,10 @@ def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
         "update_preview",
         thread_id="ongoing",
         call_id=key,
-        platform="macOS",
-        selected="SEA-024",
+        layer="Python",
+        selected="FastAPI",
     )
-    assert load("ongoing").changes[key].selected == "SEA-024"
+    assert load("ongoing").changes[key].selected == "FastAPI"
 
     # Fork opens a purpose-driven conversation without changing location.
     updated_ongoing = load("ongoing")
@@ -122,7 +122,7 @@ def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
             expected_version=original.content_version,
         )
     # Unrelated workspace filter edits do not invalidate a valid fork.
-    call("filter_endpoints", revision=0, platform="Linux")
+    call("filter_stack", revision=0, layer="Web")
     fork = Thread.model_validate(
         call(
             "fork_conversation",
@@ -132,15 +132,15 @@ def test_ongoing_fork_in_place_and_previews(tmp_path: Path) -> None:
     )
     assert fork.id.startswith("chat-") and fork.source == "ongoing"
     assert Store(path).read().active == start_page
-    assert load(fork.id).changes[key].block.platform == "macOS"
-    call("update_preview", thread_id=fork.id, call_id=key, platform="Windows")
+    assert load(fork.id).changes[key].block.layer == "Python"
+    call("update_preview", thread_id=fork.id, call_id=key, layer="Protocols")
     run_turn(path, fork.id, "Chat follow-up", 5)
     assert len(load(fork.id).messages or []) == 6
     assert len(load("ongoing").messages or []) == 4
-    assert load("ongoing").changes[key].block.platform == "macOS"
+    assert load("ongoing").changes[key].block.layer == "Python"
     call("update_preview", thread_id=fork.id, call_id=key, reset=True)
     assert not load(fork.id).changes
-    assert load("ongoing").changes[key].selected == "SEA-024"
+    assert load("ongoing").changes[key].selected == "FastAPI"
 
 
 def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
@@ -179,7 +179,7 @@ def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
         "update_preview",
         thread_id="ongoing",
         call_id=preview_call_id,
-        platform="Windows",
+        layer="Protocols",
     )
     refreshed = History.model_validate(
         call(
@@ -190,7 +190,7 @@ def test_new_topic_and_purpose_driven_directory(tmp_path: Path) -> None:
     )
     assert refreshed.version != fresh_history.version
     assert refreshed.earlier[0].version != fresh_history.earlier[0].version
-    assert load("ongoing").changes[preview_call_id].block.platform == "Windows"
+    assert load("ongoing").changes[preview_call_id].block.layer == "Protocols"
     run_turn(path, fresh.ongoing_id, "New topic prompt", 1)
 
     # Start a purpose-driven conversation without changing location.
@@ -241,7 +241,7 @@ def test_legacy_database_upgrades_end_to_end(tmp_path: Path) -> None:
     # Reading the upgraded database via MCP maps active & ongoing_id seamlessly.
     snap = Snapshot.model_validate(call("read_console"))
     assert snap.ongoing_id == "console-2"
-    assert snap.group is not None and snap.group.title == "Asset Inventory & Visibility"
+    assert snap.group is not None and snap.group.title == "Stack Overview"
 
     active_history = History.model_validate(
         call("read_conversation", thread_id=snap.ongoing_id)
@@ -278,7 +278,7 @@ def test_any_thread_sees_active_page_and_can_act_on_it(tmp_path: Path) -> None:
     store = Store(path)
     group = Group(
         title="Ops",
-        pages=[Page(title="Overview", blocks=[Block(component="EndpointTable")])],
+        pages=[Page(title="Overview", blocks=[Block(component="StackTable")])],
     )
     store.transact(0, lambda ws: ws.save(group, None))
 
@@ -323,7 +323,7 @@ def test_any_thread_sees_active_page_and_can_act_on_it(tmp_path: Path) -> None:
     updated = store.read().group
     assert updated and updated.title == "Ops"
     assert [b.component for b in updated.pages[0].blocks] == [
-        "EndpointTable",
+        "StackTable",
         "Summary",
     ]
 
@@ -373,46 +373,44 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
 
-    # Turn 0 on Asset Inventory & Visibility > Overview.
-    send_simple_turn(
-        path, "ongoing", "Can you help me check why LON-006 is offline?", "t0"
-    )
+    # Turn 0 on Stack Overview > Overview.
+    send_simple_turn(path, "ongoing", "Can you explain how FastMCP works here?", "t0")
     # Run > 8 actions so a short log would evict the navigation trail.
     rev = 0
-    call("open_page", revision=rev, title="Alert Triage")
+    call("open_page", revision=rev, title="Demo Walkthroughs")
     rev += 1
-    call("open_page", revision=rev, title="Asset Inventory & Visibility", page=0)
+    call("open_page", revision=rev, title="Stack Overview", page=0)
     rev += 1
-    for platform in (
-        "Linux",
-        "macOS",
-        "Windows",
+    for layer in (
+        "Web",
+        "Python",
+        "Protocols",
         "All",
-        "Linux",
-        "macOS",
-        "Windows",
-        "Linux",
+        "Web",
+        "Python",
+        "Protocols",
+        "Web",
     ):
-        call("filter_endpoints", revision=rev, platform=platform)
+        call("filter_stack", revision=rev, layer=layer)
         rev += 1
-    call("select_endpoint", revision=rev, name="LON-006")
+    call("select_technology", revision=rev, name="React 19")
     rev += 1
-    call("open_page", revision=rev, title="Alert Triage")
+    call("open_page", revision=rev, title="Demo Walkthroughs")
 
-    # Turn 1 on Alert Triage gets the full trail since Turn 0 with actor + time.
+    # Turn 1 on Demo Walkthroughs gets the full trail since Turn 0 with actor + time.
     inst = send_simple_turn(
         path, "ongoing", "What have I been doing since we last spoke?", "t1"
     )
-    assert "Opened Alert Triage" in inst
-    assert "Filtered to Linux" in inst
-    assert "Selected LON-006" in inst
+    assert "Opened Demo Walkthroughs" in inst
+    assert "Filtered to Web" in inst
+    assert "Selected React 19" in inst
     assert "'person'" in inst
     assert "UTC" in inst
 
     ongoing = load("ongoing")
     assert [(t.index, t.location) for t in ongoing.turns] == [
-        (0, "Asset Inventory & Visibility \u203a Overview"),
-        (1, "Alert Triage"),
+        (0, "Stack Overview \u203a Overview"),
+        (1, "Demo Walkthroughs"),
     ]
 
 
@@ -425,9 +423,9 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
     def load(thread: str) -> History:
         return History.model_validate(call("read_conversation", thread_id=thread))
 
-    send_simple_turn(path, "ongoing", "Check LON-006 status", "b0")
-    call("open_page", revision=0, title="Alert Triage")
-    send_simple_turn(path, "ongoing", "Review the open alert", "b1")
+    send_simple_turn(path, "ongoing", "Check FastMCP setup", "b0")
+    call("open_page", revision=0, title="Demo Walkthroughs")
+    send_simple_turn(path, "ongoing", "Review the open demos", "b1")
     ongoing = load("ongoing")
 
     branched = Thread.model_validate(
@@ -435,24 +433,24 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
             "fork_conversation",
             thread_id="ongoing",
             expected_version=ongoing.content_version,
-            title="Investigate LON-006 offline alert",
+            title="Explore FastMCP form demos",
         )
     )
-    assert branched.title == "Investigate LON-006 offline alert"
+    assert branched.title == "Explore FastMCP form demos"
     assert branched.source == "ongoing"
     assert branched.source_label == "Ongoing"
-    assert branched.origin_location == "Alert Triage"
-    assert Store(path).read().active == "Alert Triage"
+    assert branched.origin_location == "Demo Walkthroughs"
+    assert Store(path).read().active == "Demo Walkthroughs"
 
     ongoing_after = load("ongoing")
     assert len(ongoing_after.branches) == 1
     assert ongoing_after.branches[0].id == branched.id
-    assert ongoing_after.branches[0].title == "Investigate LON-006 offline alert"
+    assert ongoing_after.branches[0].title == "Explore FastMCP form demos"
     assert ongoing_after.branches[0].after_turn == 2
 
     branch_history = load(branched.id)
     assert branch_history.source_label == "Ongoing"
-    assert branch_history.origin_location == "Alert Triage"
+    assert branch_history.origin_location == "Demo Walkthroughs"
     assert len(branch_history.turns) == 2
 
     # Rename updates both the branch and Ongoing's marker; Ongoing cannot rename.
@@ -460,27 +458,27 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
         call(
             "rename_conversation",
             thread_id=branched.id,
-            title="LON-006 London check-in",
+            title="FastMCP form notes",
         )
     )
-    assert renamed.title == "LON-006 London check-in"
-    assert load("ongoing").branches[0].title == "LON-006 London check-in"
+    assert renamed.title == "FastMCP form notes"
+    assert load("ongoing").branches[0].title == "FastMCP form notes"
     with pytest.raises(ToolError, match="Ongoing"):
         call("rename_conversation", thread_id="ongoing", title="Nope")
 
     # New conversations derive a clean title or preserve an explicit draft title.
     send_simple_turn(
-        path, "chat-auto", "Could you please check the Linux fleet status?", "c0"
+        path, "chat-auto", "Could you please check the Python stack?", "c0"
     )
-    assert load("chat-auto").title == "Check the Linux fleet status"
+    assert load("chat-auto").title == "Check the Python stack"
     send_simple_turn(
         path,
         "chat-explicit",
         "Let's begin",
         "c1",
-        state={"title": "Q4 compliance audit"},
+        state={"title": "A2UI catalog review"},
     )
-    assert load("chat-explicit").title == "Q4 compliance audit"
+    assert load("chat-explicit").title == "A2UI catalog review"
 
 
 def test_each_turn_gets_its_own_request_budget(tmp_path: Path) -> None:

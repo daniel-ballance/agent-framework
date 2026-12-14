@@ -6,7 +6,7 @@ from pydantic_ai_harness.conversation_store import SqliteConversationStore
 from agent_core.conversations import register_conversations
 from agent_core.operations import register_operations
 from agent_core.surface import Preview, Snapshot, preview, snapshot, visible
-from agent_core.workbench import Block, Group, PageContext, Platform, Store, Workspace
+from agent_core.workbench import Block, Group, Layer, PageContext, Store, Workspace
 
 
 def restore_context(ws: Workspace, context: PageContext) -> None:
@@ -16,24 +16,24 @@ def restore_context(ws: Workspace, context: PageContext) -> None:
         return
     for index in context.filters:
         ws.scope(index)
-    ws.platform = context.platform
+    ws.layer = context.layer
     ws.filters = context.filters
     if context.selected is not None and any(
         row["name"] == context.selected
-        for platform in (ws.platform, *pinned_platforms(ws))
-        for row in visible(platform)
+        for layer in (ws.layer, *pinned_layers(ws))
+        for row in visible(layer)
     ):
         ws.selected = context.selected
 
 
-def pinned_platforms(ws: Workspace) -> list[Platform]:
+def pinned_layers(ws: Workspace) -> list[Layer]:
     group = ws.group
     if not group:
         return []
     return [
         ws.scope(i)
         for i, block in enumerate(group.pages[ws.page].blocks)
-        if block.platform is not None
+        if block.layer is not None
     ]
 
 
@@ -124,45 +124,43 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
         state = store.transact(revision, apply)
         return snapshot(state, enabled, label)
 
-    register_inventory(server, store, enabled, label)
+    register_stack(server, store, enabled, label)
     return server
 
 
-def register_inventory(
+def register_stack(
     server: FastMCP, store: Store, enabled: bool, label: str | None
 ) -> None:
     @server.tool
-    def filter_endpoints(
-        revision: int, platform: Platform, scope: int | None = None
-    ) -> Snapshot:
-        """Filter a page or use the scope index of a pinned component."""
+    def filter_stack(revision: int, layer: Layer, scope: int | None = None) -> Snapshot:
+        """Filter the stack catalog by layer, or target a pinned block scope."""
 
         def apply(ws: Workspace) -> str:
             if ws.group is None:
                 raise ValueError("Open a page first")
             if scope is None:
-                ws.platform = platform
+                ws.layer = layer
             else:
                 ws.scope(scope)
-                ws.filters[scope] = platform
+                ws.filters[scope] = layer
             ws.selected = None
-            return f"Filtered to {platform} ({len(visible(platform))} endpoints)"
+            return f"Filtered to {layer} ({len(visible(layer))} technologies)"
 
         return snapshot(store.transact(revision, apply), enabled, label)
 
     @server.tool
-    def select_endpoint(
+    def select_technology(
         revision: int, name: str | None, scope: int | None = None
     ) -> Snapshot:
-        """Select a visible endpoint by name, or null to clear the selection."""
+        """Select a visible technology by name, or null to clear the selection."""
 
         def apply(ws: Workspace) -> str:
-            platform = ws.platform if scope is None else ws.scope(scope)
+            layer = ws.layer if scope is None else ws.scope(scope)
             if ws.group is None or (
                 name is not None
-                and not any(row["name"] == name for row in visible(platform))
+                and not any(row["name"] == name for row in visible(layer))
             ):
-                raise ValueError("Endpoint is not visible")
+                raise ValueError("Technology is not visible")
             ws.selected = name
             return f"Selected {name}" if name is not None else "Cleared selection"
 

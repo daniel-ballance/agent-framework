@@ -28,31 +28,31 @@ const GALLERY_ITEMS: GalleryItem[] = [
   {
     component: "Summary",
     title: "Summary",
-    description: "Total, online, and offline endpoint counts.",
+    description: "Total, Runtime, and Tooling technology counts.",
     thumb: "summary",
   },
   {
-    component: "Platforms",
-    title: "Operating systems",
-    description: "Platform breakdown bars that filter the page.",
+    component: "Layers",
+    title: "Stack layers",
+    description: "Layer breakdown bars that filter the page.",
     thumb: "platforms",
   },
   {
-    component: "EndpointTable",
-    title: "Endpoint table",
-    description: "Filterable device list with selectable rows.",
+    component: "StackTable",
+    title: "Technology catalog",
+    description: "Filterable project tech stack with selectable rows.",
     thumb: "table",
   },
   {
     component: "Records",
     title: "Records",
-    description: "Live report table from any dataset with row actions.",
+    description: "Live dataset table with optional MCP row actions.",
     thumb: "records",
   },
   {
     component: "Note",
     title: "Note",
-    description: "Freeform note or investigation context.",
+    description: "Explanatory prose or demo walkthrough note.",
     thumb: "note",
   },
 ];
@@ -110,10 +110,10 @@ function BlockGallery({
   function defaultBlock(component: Block["component"]): Block {
     if (component === "Records") {
       const used = new Set(existingBlocks.map((b) => b.dataset).filter(Boolean));
-      const dataset = datasets.find((d) => !used.has(d)) ?? datasets[0] ?? "Alert Triage";
-      return { component: "Records", dataset, notify: "stage", platform: null, text: "" };
+      const dataset = datasets.find((d) => !used.has(d)) ?? datasets[0] ?? "Demo Walkthroughs";
+      return { component: "Records", dataset, notify: "stage", layer: null, text: "" };
     }
-    return { component, dataset: null, notify: "stage", platform: null, text: "" };
+    return { component, dataset: null, notify: "stage", layer: null, text: "" };
   }
 
   return (
@@ -177,7 +177,7 @@ function EmptyWorkbench({
             type="text"
             placeholder={
               agentEnabled
-                ? "e.g. Show a summary and a Linux endpoints table…"
+                ? "e.g. Show a summary and a Python stack table…"
                 : "Assistant is off — pick blocks below"
             }
             disabled={!agentEnabled || assistantRunning}

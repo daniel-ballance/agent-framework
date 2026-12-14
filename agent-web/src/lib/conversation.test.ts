@@ -13,7 +13,7 @@ test("AG-UI renders the entire first chunk and sends the last seen revision", as
       const stream = [
         { type: "RUN_STARTED", runId, threadId },
         { type: "TEXT_MESSAGE_START", messageId, role: "assistant" },
-        { type: "TEXT_MESSAGE_CONTENT", messageId, delta: "Showing Linux." },
+        { type: "TEXT_MESSAGE_CONTENT", messageId, delta: "Showing Web stack." },
         { type: "TEXT_MESSAGE_END", messageId },
         { type: "RUN_FINISHED", runId, threadId },
       ]
@@ -23,10 +23,10 @@ test("AG-UI renders the entire first chunk and sends the last seen revision", as
     },
   });
   const handlers = { setLines: vi.fn(), accept: vi.fn() };
-  await runTurn(agent, "Show Linux", 5, handlers);
+  await runTurn(agent, "Show Web", 5, handlers);
   expect(handlers.setLines).toHaveBeenLastCalledWith([
-    expect.objectContaining({ role: "You", text: "Show Linux" }),
-    { id: "reply", role: "Assistant", text: "Showing Linux." },
+    expect.objectContaining({ role: "You", text: "Show Web" }),
+    { id: "reply", role: "Assistant", text: "Showing Web stack." },
   ]);
 });
 
@@ -46,6 +46,6 @@ test.each([
     },
   });
   await expect(
-    runTurn(agent, "Show Linux", 5, { accept: vi.fn(), setLines: vi.fn() }),
+    runTurn(agent, "Show Web", 5, { accept: vi.fn(), setLines: vi.fn() }),
   ).rejects.toThrow(reason);
 });

@@ -1,4 +1,4 @@
-"""Row operations on the shared sample environment, exposed through MCP."""
+"""Schema-driven row operations on shared demo datasets, exposed through MCP."""
 
 from typing import Annotated, Literal, TypedDict
 
@@ -21,16 +21,16 @@ def binding(dataset: Dataset, key: str, **columns: str) -> Binding:
     return {"dataset": dataset, "key": key, "columns": columns}
 
 
-ALERT = binding(
-    "Alert Triage", "device", device="Device", priority="Priority", state="State"
+DEMO = binding("Demo Walkthroughs", "demo", demo="Demo", focus="Focus", status="Status")
+SCENARIO = binding(
+    "Testing & Evals", "scenario", scenario="Scenario", runner="Runner", state="State"
 )
-CASE = binding("Incident Response", "case", case="Case", owner="Owner", state="State")
-PROFILE = binding(
-    "Client Configuration",
-    "profile",
-    profile="Profile",
+SYNC = binding(
+    "Sync & Polling Sandbox",
+    "channel",
     channel="Channel",
-    minutes="Check-in (min)",
+    mode="Mode",
+    seconds="Interval (sec)",
 )
 
 
@@ -64,41 +64,41 @@ def register_operations(
 
         return snapshot(store.transact(revision, apply), enabled, label)
 
-    @server.tool(title="Triage alert", meta={"agent-core/form": ALERT})
-    def triage_alert(
+    @server.tool(title="Update demo", meta={"agent-core/form": DEMO})
+    def update_demo_status(
         revision: int,
-        device: Literal["LON-006", "SEA-014", "LON-011"],
-        priority: Literal["Low", "Medium", "High"],
-        state: Literal["New", "In review", "Assigned", "Resolved"],
+        demo: Literal[
+            "Layer filter", "Inline preview", "Branch topic", "In-place edit"
+        ],
+        focus: Literal["Direct UI", "Assistant", "Conversations", "Workbenches"],
+        status: Literal["Try next", "In progress", "Explored"],
     ) -> Snapshot:
-        """Set the priority and review state of a sample alert."""
-        return update(revision, ALERT, device=device, priority=priority, state=state)
+        """Update the focus area and walkthrough status for a hands-on demo."""
+        return update(revision, DEMO, demo=demo, focus=focus, status=status)
 
-    @server.tool(title="Update case", meta={"agent-core/form": CASE})
-    def update_case(
+    @server.tool(title="Update scenario", meta={"agent-core/form": SCENARIO})
+    def update_eval_scenario(
         revision: int,
-        case: Literal["IR-104", "IR-103", "IR-098"],
-        owner: Literal["Operations", "Finance", "Engineering", "Security"],
-        state: Literal["Investigating", "Monitoring", "Resolved"],
+        scenario: Literal["EVAL-01", "EVAL-02", "EVAL-03", "EVAL-04"],
+        runner: Literal["Pydantic Evals", "Vitest", "Pytest", "Hypragent"],
+        state: Literal["Queued", "Running", "Verified"],
     ) -> Snapshot:
-        """Change the responsible team and status of a sample case."""
-        return update(revision, CASE, case=case, owner=owner, state=state)
+        """Change the runner and verification state of a sample eval scenario."""
+        return update(revision, SCENARIO, scenario=scenario, runner=runner, state=state)
 
-    @server.tool(title="Edit profile", meta={"agent-core/form": PROFILE})
-    def update_client_profile(
+    @server.tool(title="Tune sandbox", meta={"agent-core/form": SYNC})
+    def update_sync_demo(
         revision: int,
-        profile: Literal["Office", "Studio", "Development"],
-        channel: Literal["Stable", "Preview"],
-        minutes: Annotated[
+        channel: Literal["Workspace sync", "Active thread", "Directory poll"],
+        mode: Literal["Auto", "On focus", "Manual"],
+        seconds: Annotated[
             int,
             Field(
-                ge=5,
-                le=120,
-                description="Time between check-ins, from 5 to 120 minutes.",
+                ge=1,
+                le=60,
+                description="Sample polling interval in seconds, from 1 to 60.",
             ),
         ],
     ) -> Snapshot:
-        """Change the release channel and check-in interval for a sample profile."""
-        return update(
-            revision, PROFILE, profile=profile, channel=channel, minutes=str(minutes)
-        )
+        """Change the sample sync mode and polling interval in the SQLite sandbox."""
+        return update(revision, SYNC, channel=channel, mode=mode, seconds=str(seconds))

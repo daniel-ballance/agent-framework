@@ -281,18 +281,18 @@ th {
   color: var(--action);
   font-weight: 600;
 }
-.Online,
-.Offline {
+.Runtime,
+.Tooling {
   color: #006a51;
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.Offline {
+.Tooling {
   color: #915416;
 }
-.Online:before,
-.Offline:before {
+.Runtime:before,
+.Tooling:before {
   content: "";
   width: 7px;
   height: 7px;
@@ -348,6 +348,10 @@ h2 button:first-of-type {
 .note {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.note {
+  line-height: 1.65;
+  color: #24384d;
 }
 .bubble {
   margin-bottom: 12px;
@@ -493,8 +497,8 @@ footer {
     max-width: 125px;
     padding: 6px;
   }
-  .grid .Online:before,
-  .grid .Offline:before {
+  .grid .Runtime:before,
+  .grid .Tooling:before {
     display: none;
   }
   .platforms {
@@ -608,8 +612,8 @@ tr.selected th {
   thead th {
     font-size: 12px;
   }
-  .Online:before,
-  .Offline:before {
+  .Runtime:before,
+  .Tooling:before {
     display: none;
   }
 }
@@ -633,14 +637,9 @@ tr.selected th {
     justify-content: space-between;
     padding: 6px 12px;
   }
-  td:nth-child(2)::before {
-    content: "Platform";
-  }
-  td:nth-child(3)::before {
-    content: "Team";
-  }
-  td:nth-child(4)::before {
-    content: "Status";
+  td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
   }
 }
 

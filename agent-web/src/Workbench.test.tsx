@@ -25,27 +25,27 @@ vi.mock("./lib/conversation", async (importOriginal) => {
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
-    groups: ["Asset Inventory & Visibility", "Alert Triage"],
+    groups: ["Stack Overview", "Demo Walkthroughs"],
     builtIns: {
-      "Asset Inventory & Visibility": ["Overview", "Endpoints"],
-      "Alert Triage": ["Alert Triage"],
+      "Stack Overview": ["Overview", "Catalog"],
+      "Demo Walkthroughs": ["Hands-on demo checklist"],
     },
     sections: {
-      "Endpoint Management": ["Asset Inventory & Visibility"],
-      "Security Operations": ["Alert Triage"],
+      "Protocols & Streaming": ["Stack Overview"],
+      "Demos & Tooling": ["Demo Walkthroughs"],
     },
     destinations: {},
-    datasets: ["Alert Triage"],
+    datasets: ["Demo Walkthroughs"],
     locked: true,
     agentEnabled: true,
     agentLabel: "GPT-6.1 Terra · Low",
     ongoingId: "ongoing",
     group: {
-      title: "Asset Inventory & Visibility",
+      title: "Stack Overview",
       version: 1,
       pages: [
         { title: "Overview", blocks: [{ component: "Summary", notify: "stage", text: "" }] },
-        { title: "Endpoints", blocks: [{ component: "EndpointTable", notify: "stage", text: "" }] },
+        { title: "Catalog", blocks: [{ component: "StackTable", notify: "stage", text: "" }] },
       ],
     },
     page: 0,
@@ -59,19 +59,19 @@ function makeSurface(
   surfaceId: string,
   blocks: NonNullable<View["group"]>["pages"][number]["blocks"],
 ) {
-  const inventory = {
-    rows: [{ name: "LON-006", platform: "Linux", team: "Engineering", status: "Offline" }],
-    online: 0,
+  const stack = {
+    rows: [{ name: "React 19", layer: "Web", role: "Custom catalog & editor", stage: "Runtime" }],
+    runtime: 1,
     selected: null,
-    platform: "All",
-    counts: { Windows: 4, macOS: 2, Linux: 2 },
+    layer: "All",
+    counts: { Protocols: 3, Python: 4, Web: 3 },
   };
   const components = blocks.map((b, i) => ({
     id: `b${i}`,
     component: b.component,
     notify: b.notify,
     text: b.text,
-    data: { "@path": "/inventory" },
+    data: { "@path": "/stack" },
   }));
   return {
     version: "1.0" as const,
@@ -82,7 +82,7 @@ function makeSurface(
         { id: "root", component: "Column", children: components.map((c) => c.id) },
         ...components,
       ],
-      dataModel: { inventory },
+      dataModel: { stack },
     },
   };
 }
@@ -171,7 +171,7 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   vi.mocked(runTurn).mockResolvedValue(undefined);
 
   render(<App />);
-  await screen.findByRole("heading", { name: "Asset Inventory & Visibility" });
+  await screen.findByRole("heading", { name: "Stack Overview" });
 
   // Point 1: "New workbench" creates immediately without modal, lands in edit mode with title focused.
   fireEvent.click(screen.getByRole("button", { name: "New workbench" }));
@@ -181,13 +181,13 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   expect(screen.queryByRole("dialog")).toBeNull();
 
   // Rename inline and press Enter.
-  fireEvent.change(titleInput, { target: { value: "Linux desk" } });
+  fireEvent.change(titleInput, { target: { value: "Python tour" } });
   fireEvent.keyDown(titleInput, { key: "Enter" });
-  await waitFor(() => expect(state.group?.title).toBe("Linux desk"));
+  await waitFor(() => expect(state.group?.title).toBe("Python tour"));
 
   // Point 3: Empty workbench shows "Describe what you want" which opens drawer and sends in active thread.
   const describeInput = screen.getByLabelText("Describe what you want") as HTMLInputElement;
-  fireEvent.change(describeInput, { target: { value: "Track Linux hosts" } });
+  fireEvent.change(describeInput, { target: { value: "Show Python stack" } });
   fireEvent.submit(describeInput.form!);
   expect(await screen.findByRole("complementary", { name: "Assistant" })).toBeTruthy();
   await waitFor(() => expect(runTurn).toHaveBeenCalled());
@@ -197,22 +197,22 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   await waitFor(() => expect(state.group?.pages[0]?.blocks).toHaveLength(1));
 
   fireEvent.click(screen.getByRole("button", { name: "Add block" }));
-  fireEvent.click(screen.getByRole("button", { name: /Endpoint table/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Technology catalog/ }));
   await waitFor(() => expect(state.group?.pages[0]?.blocks).toHaveLength(2));
 
-  // Open Settings on Endpoint table and verify Assistant notification is under "Advanced" disclosure.
-  fireEvent.click(await screen.findByRole("button", { name: "Settings for Endpoint table" }));
+  // Open Settings on Technology catalog and verify Assistant notification is under "Advanced" disclosure.
+  fireEvent.click(await screen.findByRole("button", { name: "Settings for Technology catalog" }));
   const notifySelect = screen.getByLabelText("Assistant notification");
   expect(notifySelect.closest("details")?.querySelector("summary")?.textContent).toBe("Advanced");
   fireEvent.change(notifySelect, { target: { value: "wake" } });
   expect(await screen.findByText("Wake")).toBeTruthy();
   expect(state.group?.pages[0]?.blocks[1]?.notify).toBe("wake");
 
-  // Move Endpoint table up and remove Summary with Undo.
-  const moveUp = await screen.findByRole("button", { name: "Move Endpoint table up" });
+  // Move Technology catalog up and remove Summary with Undo.
+  const moveUp = await screen.findByRole("button", { name: "Move Technology catalog up" });
   await waitFor(() => expect(moveUp.hasAttribute("disabled")).toBe(false));
   fireEvent.click(moveUp);
-  await waitFor(() => expect(state.group?.pages[0]?.blocks[0]?.component).toBe("EndpointTable"));
+  await waitFor(() => expect(state.group?.pages[0]?.blocks[0]?.component).toBe("StackTable"));
 
   const removeSummary = await screen.findByRole("button", { name: "Remove Summary" });
   await waitFor(() => expect(removeSummary.hasAttribute("disabled")).toBe(false));
@@ -329,18 +329,18 @@ test("Duplicate to edit works in one click with Undo, and archived workbenches d
   });
 
   render(<App />);
-  await screen.findByRole("heading", { name: "Asset Inventory & Visibility" });
+  await screen.findByRole("heading", { name: "Stack Overview" });
 
   // Point 4: One-click "Duplicate to edit" on built-in page creates uniquely named copy in edit mode + Undo.
   fireEvent.click(screen.getByRole("button", { name: "Duplicate to edit" }));
   const titleInput = (await screen.findByLabelText("Workbench name")) as HTMLInputElement;
-  expect(titleInput.value).toBe("Asset Inventory & Visibility copy");
+  expect(titleInput.value).toBe("Stack Overview copy");
   expect(screen.getByText(/Duplicated/)).toBeTruthy();
 
   // Undo removes the copy and returns to the built-in page.
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(state.locked).toBe(true));
-  expect(state.archived).not.toContain("Asset Inventory & Visibility copy");
+  expect(state.archived).not.toContain("Stack Overview copy");
 
   // Point 6: Permanent delete of archived workbench with confirmation dialog.
   fireEvent.click(screen.getByRole("button", { name: "Workbenches" }));

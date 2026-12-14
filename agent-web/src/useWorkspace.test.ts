@@ -47,9 +47,9 @@ test("Back and Forward navigate via MCP with fresh revisions, without replaying 
   expect(location.search).toBe(pageUrl("Cases"));
   const context = {
     layout: "test",
-    platform: "Linux",
-    filters: { "1": "Windows" },
-    selected: "LON-006",
+    layer: "Web",
+    filters: { "1": "Protocols" },
+    selected: "React 19",
   };
   mcp
     .mockResolvedValueOnce(page(1, fleet, 1))
@@ -58,7 +58,7 @@ test("Back and Forward navigate via MCP with fresh revisions, without replaying 
     await result.current.change("open_page", { title: fleet, page: 1 });
   });
   await act(async () => {
-    await result.current.change("filter_endpoints", { platform: "Linux" });
+    await result.current.change("filter_stack", { layer: "Web" });
   });
   expect(history.length).toBe(start + 1);
   expect(new URLSearchParams(location.search).get("group")).toBe(fleet);

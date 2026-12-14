@@ -1,4 +1,4 @@
-"""Exercise every built-in group through the same public tools as the browser."""
+"""Exercise every built-in tech-showcase group through the shared MCP tools."""
 
 import asyncio
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from agent_core.catalog import ASSETS
+from agent_core.catalog import OVERVIEW
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
 from agent_core.workbench import Store, Workspace
@@ -16,8 +16,20 @@ from agent_core.workbench import Store, Workspace
 def test_catalog(tmp_path: Path) -> None:
     store = Store(tmp_path / "workspace.db")
     asyncio.run(visit(store))
-    assert Workspace.model_validate({"active": "Inventory"}).active == ASSETS
-    assert store.read().active == "Saved report"
+    assert Workspace.model_validate({"active": "Inventory"}).active == OVERVIEW
+    migrated = Workspace.model_validate(
+        {
+            "active": "Asset Inventory & Visibility",
+            "platform": "Linux",
+            "filters": {"0": "macOS"},
+            "reports": {"Alert Triage": {"title": "Old", "columns": [], "rows": []}},
+        }
+    )
+    assert migrated.active == OVERVIEW
+    assert migrated.layer == "All"
+    assert migrated.filters == {}
+    assert migrated.reports == {}
+    assert store.read().active == "Saved showcase"
 
 
 async def visit(store: Store) -> None:
@@ -25,10 +37,10 @@ async def visit(store: Store) -> None:
         result = await client.call_tool("read_console")
         initial = Snapshot.model_validate(result.structured_content)
         assert list(initial.sections) == [
-            "Endpoint Management",
-            "Exposure Management",
-            "Security Operations",
-            "Platform Management",
+            "Protocols & Streaming",
+            "UI & Web Platform",
+            "Agent & Backend",
+            "Demos & Tooling",
         ]
         assert initial.datasets == initial.groups[1:]
         assert all(len(names) == 3 for names in initial.sections.values())
@@ -40,10 +52,12 @@ async def visit(store: Store) -> None:
             page = Snapshot.model_validate(opened.structured_content)
             assert page.locked and page.group and page.group.title == name
             assert page.surface and not page.destinations
-            if name != ASSETS:
+            first_block = page.group.pages[0].blocks[0]
+            assert first_block.component == "Note" and first_block.text
+            if name != OVERVIEW:
                 assert page.surface.model_dump(by_alias=True)["createSurface"][
                     "dataModel"
-                ]["records0"]["rows"]
+                ]["records1"]["rows"]
             with pytest.raises(ToolError, match="locked"):
                 await client.call_tool(
                     "save_group",
@@ -55,10 +69,10 @@ async def visit(store: Store) -> None:
                 )
         group = store.read().group
         assert group
-        group.title = "Saved report"
+        group.title = "Saved showcase"
         result = await client.call_tool(
             "save_group", {"revision": 12, "group": group.model_dump()}
         )
         custom = Snapshot.model_validate(result.structured_content)
-        assert not custom.locked and list(custom.destinations) == ["Saved report"]
+        assert not custom.locked and list(custom.destinations) == ["Saved showcase"]
         assert custom.group == group

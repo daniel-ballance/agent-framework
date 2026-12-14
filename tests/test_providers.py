@@ -21,12 +21,12 @@ payload = sys.stdin.read()
 if "--input-format" in sys.argv:
     payload = json.loads(payload)["message"]["content"]
 context = json.loads(payload.split("\\n", 1)[1])
-assert "filter_endpoints" in context["tools"]
+assert "filter_stack" in context["tools"]
 done = any(p["part_kind"]=="tool-return" for m in context["history"]
            for p in m["parts"])
-answer = ({"tool":"","arguments":"{}","answer":"Linux selected."} if done else
-    {"tool":"filter_endpoints","arguments":json.dumps(
-        {"revision":0,"platform":"Linux"}),"answer":""})
+answer = ({"tool":"","arguments":"{}","answer":"Web selected."} if done else
+    {"tool":"filter_stack","arguments":json.dumps(
+        {"revision":0,"layer":"Web"}),"answer":""})
 if "--input-format" in sys.argv:
     print(json.dumps({"event":"result","result":{"structured_output":answer}}))
 elif "--prompt-file" in sys.argv:
@@ -52,7 +52,7 @@ def test_subscription_loop(
             json={
                 "threadId": "session",
                 "runId": "turn",
-                "messages": [{"id": "msg", "role": "user", "content": "Show Linux"}],
+                "messages": [{"id": "msg", "role": "user", "content": "Show Web"}],
                 "state": {"revision": 0},
                 "tools": [],
                 "context": [],
@@ -60,9 +60,9 @@ def test_subscription_loop(
             },
             headers={"accept": "text/event-stream"},
         )
-    assert "Linux selected." in response.text, response.text
+    assert "Web selected." in response.text, response.text
     assert "TOOL_CALL_RESULT" in response.text
-    assert Store(settings.database).read().platform == "Linux"
+    assert Store(settings.database).read().layer == "Web"
 
 
 def test_model_routing() -> None:

@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import {
   ArchiveRestore,
-  MessagesSquare,
-  ShieldCheck,
-  Radar,
-  Settings2,
+  Cable,
   Check,
   ChevronRight,
+  Cpu,
   LayoutDashboard,
+  MessagesSquare,
   Monitor,
   Plus,
   Trash2,
   Upload,
+  Wrench,
   X,
 } from "lucide-react";
 import { PageLink } from "./PageLink";
@@ -70,10 +70,10 @@ function Rail({
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<{ title: string; preview: boolean } | null>(null);
   const icons: Record<string, typeof Monitor> = {
-    "Endpoint Management": Monitor,
-    "Exposure Management": Radar,
-    "Security Operations": ShieldCheck,
-    "Platform Management": Settings2,
+    "Protocols & Streaming": Cable,
+    "UI & Web Platform": Monitor,
+    "Agent & Backend": Cpu,
+    "Demos & Tooling": Wrench,
   };
   const categories = [
     ...Object.entries(view.sections).map(([title, names]) => ({

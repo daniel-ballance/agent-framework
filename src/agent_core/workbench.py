@@ -7,7 +7,7 @@ from contextlib import closing
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, get_args
 
 from pydantic import (
     BaseModel,
@@ -18,12 +18,14 @@ from pydantic import (
     model_validator,
 )
 
-from agent_core.catalog import ASSETS, REPORTS, Dataset, Report
+from agent_core.catalog import NOTES, OVERVIEW, OVERVIEW_NOTES, REPORTS, Dataset, Report
 
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
 ]
-Platform = Literal["All", "Windows", "macOS", "Linux"]
+Layer = Literal["All", "Protocols", "Python", "Web"]
+_VALID_LAYERS = frozenset(get_args(Layer))
+_LEGACY_OVERVIEW_NAMES = frozenset({"Inventory", "Asset Inventory & Visibility"})
 Actor = Literal["person", "assistant"]
 CURRENT_ACTOR: ContextVar[Actor] = ContextVar("fieldwork_actor", default="person")
 MAX_ACTIVITY = 50
@@ -41,11 +43,11 @@ class Definition(BaseModel):
 
 
 class Block(Definition):
-    component: Literal["Summary", "Platforms", "EndpointTable", "Note", "Records"]
+    component: Literal["Summary", "Layers", "StackTable", "Note", "Records"]
     dataset: Dataset | None = None
     notify: Literal["stage", "wake"] = "stage"
-    platform: Platform | None = None
-    text: str = Field(default="", max_length=500)
+    layer: Layer | None = None
+    text: str = Field(default="", max_length=1000)
 
     @model_validator(mode="after")
     def check_dataset(self) -> Self:
@@ -65,31 +67,41 @@ class Group(Definition):
     pages: list[Page] = Field(min_length=1, max_length=10)
 
 
-INVENTORY = Group(
-    title=ASSETS,
+STACK_OVERVIEW = Group(
+    title=OVERVIEW,
     pages=[
         Page(
             title="Overview",
             blocks=[
+                Block(component="Note", text=OVERVIEW_NOTES["Overview"]),
                 Block(component="Summary"),
-                Block(component="Platforms"),
-                Block(component="EndpointTable"),
+                Block(component="Layers"),
+                Block(component="StackTable"),
             ],
         ),
-        Page(title="Endpoints", blocks=[Block(component="EndpointTable")]),
+        Page(
+            title="Catalog",
+            blocks=[
+                Block(component="Note", text=OVERVIEW_NOTES["Catalog"]),
+                Block(component="StackTable"),
+            ],
+        ),
     ],
 )
 
 
 BUILT_INS = {
-    ASSETS: INVENTORY,
+    OVERVIEW: STACK_OVERVIEW,
     **{
         name: Group(
             title=name,
             pages=[
                 Page(
                     title=dataset.title,
-                    blocks=[Block(component="Records", dataset=name)],
+                    blocks=[
+                        Block(component="Note", text=NOTES[name]),
+                        Block(component="Records", dataset=name),
+                    ],
                 )
             ],
         )
@@ -100,9 +112,9 @@ BUILT_INS = {
 
 class PageContext(Definition):
     layout: str
-    platform: Platform
+    layer: Layer
     selected: str | None
-    filters: dict[int, Platform]
+    filters: dict[int, Layer]
 
 
 class Workspace(BaseModel):
@@ -111,12 +123,12 @@ class Workspace(BaseModel):
     reports: dict[Dataset, Report] = Field(default_factory=dict)
     archived: dict[str, Group] = Field(default_factory=dict)
     saved: dict[str, Group] = Field(default_factory=dict)
-    active: str | None = INVENTORY.title
+    active: str | None = STACK_OVERVIEW.title
     ongoing_id: str = "ongoing"
     page: int = 0
-    platform: Platform = "All"
+    layer: Layer = "All"
     selected: str | None = None
-    filters: dict[int, Platform] = Field(default_factory=dict)
+    filters: dict[int, Layer] = Field(default_factory=dict)
     recent: list[Activity] = Field(default_factory=list)
 
     @field_validator("recent", mode="before")
@@ -135,16 +147,43 @@ class Workspace(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def migrate_legacy(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "ongoing_id" not in data:
-            console_id = data.get("console_id")
+        if not isinstance(data, dict):
+            return data
+        migrated = dict(data)
+        if "ongoing_id" not in migrated:
+            console_id = migrated.get("console_id")
             if isinstance(console_id, str) and console_id:
-                return {**data, "ongoing_id": console_id}
-        return data
+                migrated["ongoing_id"] = console_id
+        if "layer" not in migrated and "platform" in migrated:
+            raw_layer = migrated.pop("platform")
+            migrated["layer"] = raw_layer if raw_layer in _VALID_LAYERS else "All"
+        if isinstance(migrated.get("filters"), dict):
+            migrated["filters"] = {
+                k: v for k, v in migrated["filters"].items() if v in _VALID_LAYERS
+            }
+        if isinstance(migrated.get("reports"), dict):
+            migrated["reports"] = {
+                k: v for k, v in migrated["reports"].items() if k in REPORTS
+            }
+        saved = migrated.get("saved")
+        saved_keys = set(saved) if isinstance(saved, dict) else set()
+        active = migrated.get("active")
+        if (
+            isinstance(active, str)
+            and active not in BUILT_INS
+            and active not in saved_keys
+        ):
+            migrated["active"] = OVERVIEW
+            migrated["page"] = 0
+            migrated["layer"] = "All"
+            migrated["selected"] = None
+            migrated["filters"] = {}
+        return migrated
 
     @field_validator("active")
     @classmethod
-    def upgrade_inventory(cls, title: str | None) -> str | None:
-        return ASSETS if title == "Inventory" else title
+    def upgrade_overview(cls, title: str | None) -> str | None:
+        return OVERVIEW if title in _LEGACY_OVERVIEW_NAMES else title
 
     @property
     def group(self) -> Group | None:
@@ -165,11 +204,13 @@ class Workspace(BaseModel):
     def location_summary(self) -> str:
         parts = [self.location_label]
         if self.group is not None:
-            if self.platform != "All":
-                parts.append(self.platform)
+            if self.layer != "All":
+                parts.append(self.layer)
             else:
                 scoped = list(
-                    dict.fromkeys(p for p in self.filters.values() if p != "All")
+                    dict.fromkeys(
+                        layer for layer in self.filters.values() if layer != "All"
+                    )
                 )
                 if scoped:
                     parts.append(", ".join(scoped))
@@ -185,7 +226,7 @@ class Workspace(BaseModel):
         layout = group.pages[self.page].model_dump_json().encode()
         return PageContext(
             layout=hashlib.sha256(layout).hexdigest(),
-            platform=self.platform,
+            layer=self.layer,
             selected=self.selected,
             filters=self.filters,
         )
@@ -195,7 +236,7 @@ class Workspace(BaseModel):
             raise ValueError("Only saved workbenches can be archived")
         self.archived[title] = self.saved.pop(title)
         if self.active == title:
-            self.navigate(ASSETS, 0)
+            self.navigate(OVERVIEW, 0)
         return f"Archived {title}"
 
     def restore(self, title: str) -> str:
@@ -212,8 +253,8 @@ class Workspace(BaseModel):
         return f"Deleted {title}"
 
     def navigate(self, title: str | None, page: int) -> str:
-        if title == "Inventory":
-            title = ASSETS
+        if title in _LEGACY_OVERVIEW_NAMES:
+            title = OVERVIEW
         if title is not None and title not in BUILT_INS and title not in self.saved:
             raise ValueError("Unknown workbench")
         self.active = title
@@ -222,12 +263,13 @@ class Workspace(BaseModel):
             raise ValueError("Unknown page")
         self.surface_revision = self.revision + 1
         self.filters.clear()
-        self.page, self.platform, self.selected = page, "All", None
+        self.page, self.layer, self.selected = page, "All", None
         return f"Opened {self.location_label}"
 
     def save(self, group: Group, replace: str | None) -> str:
         if any(
-            name in BUILT_INS or name == "Inventory" for name in (group.title, replace)
+            name in BUILT_INS or name in _LEGACY_OVERVIEW_NAMES
+            for name in (group.title, replace)
         ):
             raise ValueError(
                 "This built-in workbench is locked. "
@@ -265,14 +307,14 @@ class Workspace(BaseModel):
         self.surface_revision = self.revision + 1
         return f"Added {block.component} to {self.active} / {page.title}"
 
-    def scope(self, index: int) -> Platform:
+    def scope(self, index: int) -> Layer:
         group = self.group
         if group is None or not 0 <= index < len(group.pages[self.page].blocks):
             raise ValueError("Unknown component")
         block = group.pages[self.page].blocks[index]
-        if block.platform is None:
+        if block.layer is None:
             raise ValueError("Component follows the page filter")
-        return self.filters.get(index, block.platform)
+        return self.filters.get(index, block.layer)
 
 
 class Store:

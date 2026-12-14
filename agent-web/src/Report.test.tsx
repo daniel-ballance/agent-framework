@@ -6,28 +6,28 @@ import { Report } from "./Report";
 import type { Group } from "./lib/console";
 
 vi.mock("./lib/console", () => ({
-  operationNames: ["update_client_profile"],
+  operationNames: ["update_sync_demo"],
   getClient: async () => ({
     listTools: async () => ({
       tools: [
         {
-          name: "update_client_profile",
-          title: "Change schedule",
-          description: "Sample profile changes",
+          name: "update_sync_demo",
+          title: "Tune sandbox",
+          description: "Sample polling interval changes",
           _meta: {
             "agent-core/form": {
-              dataset: "Profiles",
-              key: "profile",
-              columns: { profile: "Name", minutes: "Delay", channel: "Track" },
+              dataset: "Sync & Polling Sandbox",
+              key: "channel",
+              columns: { channel: "Channel", seconds: "Interval (sec)", mode: "Mode" },
             },
           },
           inputSchema: {
-            required: ["revision", "profile", "minutes", "channel"],
+            required: ["revision", "channel", "seconds", "mode"],
             properties: {
               revision: { type: "integer" },
-              profile: { type: "string", enum: ["Studio"] },
-              minutes: { type: "integer", minimum: 7, maximum: 42 },
-              channel: { type: "string", enum: ["A", "B"] },
+              channel: { type: "string", enum: ["Active thread"] },
+              seconds: { type: "integer", minimum: 1, maximum: 60 },
+              mode: { type: "string", enum: ["Auto", "Manual"] },
             },
           },
         },
@@ -50,36 +50,36 @@ Object.assign(HTMLDialogElement.prototype, {
 
 test("MCP metadata supplies labels, limits, choices and the original row revision", async () => {
   const data = {
-    title: "Profiles",
-    dataset: "Profiles",
+    title: "Polling sandbox records",
+    dataset: "Sync & Polling Sandbox",
     revision: 9,
-    columns: ["Name", "Delay", "Track"],
-    rows: [["Studio", "14", "B"]],
+    columns: ["Channel", "Interval (sec)", "Mode"],
+    rows: [["Active thread", "4", "Manual"]],
   };
   const act = vi.fn(async () => true);
   const { rerender } = render(<Report data={data} act={act} notify="wake" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Change schedule · Studio" }));
-  const input = screen.getByLabelText(/Delay/);
-  expect(input.getAttribute("min")).toBe("7");
-  expect(input.getAttribute("max")).toBe("42");
-  expect(screen.getByDisplayValue("B")).toBeTruthy();
-  fireEvent.change(input, { target: { value: "5" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Tune sandbox · Active thread" }));
+  const input = screen.getByLabelText(/Interval \(sec\)/);
+  expect(input.getAttribute("min")).toBe("1");
+  expect(input.getAttribute("max")).toBe("60");
+  expect(screen.getByDisplayValue("Manual")).toBeTruthy();
+  fireEvent.change(input, { target: { value: "0" } });
   fireEvent.click(screen.getByText("Save changes"));
   expect(act).not.toHaveBeenCalled();
   rerender(<Report data={{ ...data, revision: 10 }} act={act} notify="wake" />);
   fireEvent.change(input, { target: { value: "15" } });
   fireEvent.click(screen.getByText("Save changes"));
   expect(act).toHaveBeenCalledWith(
-    "update_client_profile",
-    { revision: 9, profile: "Studio", minutes: 15, channel: "B" },
+    "update_sync_demo",
+    { revision: 9, channel: "Active thread", seconds: 15, mode: "Manual" },
     "wake",
   );
-  expect(await screen.findByText(/Studio · Delay → 15/)).toBeTruthy();
+  expect(await screen.findByText(/Active thread · Interval \(sec\) → 15/)).toBeTruthy();
 });
 
 test("custom workbenches can be exported and archived from the actions menu", () => {
   const group: Group = {
-    title: "Fleet",
+    title: "Custom tour",
     version: 1,
     pages: [{ title: "Overview", blocks: [{ component: "Summary", text: "", notify: "stage" }] }],
   };

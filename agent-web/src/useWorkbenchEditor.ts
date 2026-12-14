@@ -519,7 +519,7 @@ export function useWorkbenchEditor({
     const archivedView = await change("archive_group", { title: workbench });
     if (archivedView) {
       await change("delete_group", { title: workbench });
-      if (fromTitle !== "Asset Inventory & Visibility" || fromPage !== 0) {
+      if (fromTitle !== "Stack Overview" || fromPage !== 0) {
         await change("open_page", { title: fromTitle, page: fromPage });
       }
       setEditing(false);

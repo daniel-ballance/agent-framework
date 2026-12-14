@@ -341,20 +341,20 @@ export function Conversation({
                 <h3>{view.group ? "Ask about this view" : "How can I help?"}</h3>
                 {view.agentEnabled ? (
                   <>
-                    <p>Explore a preview or ask me to build a workbench.</p>
+                    <p>Explore a live preview or ask me to build a workbench.</p>
                     <button
                       type="button"
                       disabled={running}
-                      onClick={() => void send("Show me Linux endpoints in a preview.")}
+                      onClick={() => void send("Show the Python stack technologies in a preview.")}
                     >
-                      Show Linux endpoints
+                      Preview Python stack
                     </button>
                     <button
                       type="button"
                       disabled={running}
-                      onClick={() => void send("Show the operating system breakdown in a preview.")}
+                      onClick={() => void send("Show the stack layer breakdown in a preview.")}
                     >
-                      Compare operating systems
+                      Compare stack layers
                     </button>
                     {view.group &&
                       !view.locked &&
@@ -372,7 +372,7 @@ export function Conversation({
                   </>
                 ) : (
                   <p>
-                    Assistant is off. You can explore the inventory and build workbenches without a
+                    Assistant is off. You can explore the tech demos and build workbenches without a
                     model.
                   </p>
                 )}

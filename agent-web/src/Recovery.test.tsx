@@ -59,11 +59,11 @@ test("a failed turn survives reload in its own conversation and retries at the c
   vi.mocked(runTurn).mockRejectedValueOnce(new Error("Exceeded maximum output retries (1)"));
   const clear = vi.fn();
   await act(async () => {
-    await first.result.current.send("Show Linux", { onStart: clear });
+    await first.result.current.send("Show Web", { onStart: clear });
   });
   expect(clear).toHaveBeenCalledOnce();
   expect(first.result.current.failed).toMatchObject([
-    { text: "Show Linux", reason: "The assistant couldn’t finish its answer." },
+    { text: "Show Web", reason: "The assistant couldn’t finish its answer." },
   ]);
   first.unmount();
 
@@ -74,13 +74,13 @@ test("a failed turn survives reload in its own conversation and retries at the c
   rerender("chat-1");
   await waitFor(() => expect(result.current.loading).toBe(false));
   const failed = result.current.failed[0]!;
-  expect(failed.text).toEqual("Show Linux");
+  expect(failed.text).toEqual("Show Web");
   await act(async () => {
-    await result.current.retry("Show Windows", failed.id);
+    await result.current.retry("Show Protocols", failed.id);
   });
   expect(runTurn).toHaveBeenLastCalledWith(
     expect.anything(),
-    "Show Windows",
+    "Show Protocols",
     11,
     expect.anything(),
     {},
@@ -130,7 +130,7 @@ test("reloading mid-turn recovers an interrupted prompt without auto-resending, 
   const first = renderHook(() => useThread(view, null, onMissing, accept, refresh, setError));
   await waitFor(() => expect(first.result.current.loading).toBe(false));
   act(() => {
-    void first.result.current.send("Check offline hosts");
+    void first.result.current.send("Inspect FastMCP tools");
   });
   // Unmount mid-turn (simulating browser reload before catch runs).
   first.unmount();
@@ -139,7 +139,7 @@ test("reloading mid-turn recovers an interrupted prompt without auto-resending, 
   const second = renderHook(() => useThread(view, null, onMissing, accept, refresh, setError));
   await waitFor(() => expect(second.result.current.failed).toHaveLength(1));
   expect(second.result.current.failed[0]).toMatchObject({
-    text: "Check offline hosts",
+    text: "Inspect FastMCP tools",
     reason: "This request was interrupted before finishing.",
   });
   expect(runTurn).toHaveBeenCalledTimes(1);

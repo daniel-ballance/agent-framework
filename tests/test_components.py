@@ -36,27 +36,27 @@ def test_promotion(tmp_path: Path) -> None:
 
 async def promotion(store: Store) -> None:
     async with Client(create_server(store, True, "Terra")) as client:
-        args = {"block": {"component": "EndpointTable", "platform": "Linux"}}
+        args = {"block": {"component": "StackTable", "layer": "Web"}}
         result = await client.call_tool("render_inline", args)
         card = Preview.model_validate(result.structured_content)
         assert card.kind == "inline"
-        assert card.block == Block(component="EndpointTable", platform="Linux")
+        assert card.block == Block(component="StackTable", layer="Web")
         assert (
             card.surface.model_dump(by_alias=True)["createSurface"]["dataModel"][
-                "inventory"
-            ]["online"]
-            == 1
+                "stack"
+            ]["runtime"]
+            == 2
         )
         assert store.read().revision == 0
         with pytest.raises(ToolError, match="visible"):
-            await client.call_tool("render_inline", {**args, "selected": "SEA-014"})
+            await client.call_tool("render_inline", {**args, "selected": "FastMCP"})
         with pytest.raises(ToolError, match="editable"):
             await client.call_tool("add_component", {**args, "revision": 0})
         await client.call_tool("open_page", {"title": None, "revision": 0})
         with pytest.raises(ToolError, match="editable"):
             await client.call_tool("add_component", {**args, "revision": 1})
         group = {
-            "title": "Analysis",
+            "title": "Architecture",
             "pages": [
                 {"title": title, "blocks": [{"component": "Summary"}]}
                 for title in ("First", "Second")
@@ -64,50 +64,54 @@ async def promotion(store: Store) -> None:
         }
         await client.call_tool("save_group", {"revision": 1, "group": group})
         await client.call_tool(
-            "open_page", {"revision": 2, "title": "Analysis", "page": 1}
+            "open_page", {"revision": 2, "title": "Architecture", "page": 1}
         )
-        await client.call_tool(
-            "filter_endpoints", {"revision": 3, "platform": "Windows"}
-        )
+        await client.call_tool("filter_stack", {"revision": 3, "layer": "Protocols"})
         add = {"block": card.block.model_dump()}
         with pytest.raises(ToolError, match="changed"):
             await client.call_tool("add_component", {**add, "revision": 3})
         response = await client.call_tool("add_component", {**add, "revision": 4})
         view = Snapshot.model_validate(response.structured_content)
         assert view.page == 1 and view.agent_label == "Terra"
-        assert view.destinations == {"Analysis": ["First", "Second"]}
+        assert view.destinations == {"Architecture": ["First", "Second"]}
         assert view.group and view.surface
         assert view.group.pages[1].blocks[-1] == card.block
         data = view.surface.model_dump(by_alias=True)["createSurface"]["dataModel"]
-        assert data["inventory"]["platform"] == "Windows"
-        assert data["scope1"]["platform"] == "Linux"
+        assert data["stack"]["layer"] == "Protocols"
+        assert data["scope1"]["layer"] == "Web"
         with pytest.raises(ToolError, match="already"):
             await client.call_tool("add_component", {**add, "revision": 5})
         await client.call_tool(
-            "filter_endpoints", {"revision": 5, "platform": "macOS", "scope": 1}
+            "filter_stack", {"revision": 5, "layer": "Python", "scope": 1}
         )
         await client.call_tool(
-            "select_endpoint", {"revision": 6, "name": "NYC-032", "scope": 1}
+            "select_technology", {"revision": 6, "name": "FastAPI", "scope": 1}
         )
-        assert store.read().platform == "Windows"
-        assert store.read().scope(1) == "macOS"
+        assert store.read().layer == "Protocols"
+        assert store.read().scope(1) == "Python"
         view.group.pages[1].title = "Renamed"
         await client.call_tool(
             "save_group",
-            {"revision": 7, "group": view.group.model_dump(), "replace": "Analysis"},
+            {
+                "revision": 7,
+                "group": view.group.model_dump(),
+                "replace": "Architecture",
+            },
         )
         state = store.read()
         assert state.page == 1 and state.group == view.group
-        assert state.scope(1) == "Linux"
-        assert state.platform == "Windows"
+        assert state.scope(1) == "Web"
+        assert state.layer == "Protocols"
         await client.call_tool("open_page", {"revision": 8, "title": None})
         with pytest.raises(ToolError, match="already"):
             await client.call_tool(
-                "add_component", {**add, "revision": 9, "title": "Analysis", "page": 1}
+                "add_component",
+                {**add, "revision": 9, "title": "Architecture", "page": 1},
             )
         assert store.read().active is None
         await client.call_tool(
-            "add_component", {**add, "revision": 9, "title": "Analysis", "page": 0}
+            "add_component",
+            {**add, "revision": 9, "title": "Architecture", "page": 0},
         )
-        assert store.read().active == "Analysis"
+        assert store.read().active == "Architecture"
         assert store.read().page == 0

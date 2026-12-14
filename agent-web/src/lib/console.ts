@@ -2,14 +2,14 @@ import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
 
-const components = ["Summary", "Platforms", "EndpointTable", "Note", "Records"] as const;
+const components = ["Summary", "Layers", "StackTable", "Note", "Records"] as const;
 const block = z
   .object({
     component: z.enum(components),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
     dataset: z.string().nullish(),
-    platform: z.enum(["All", "Windows", "macOS", "Linux"]).nullish(),
+    layer: z.enum(["All", "Protocols", "Python", "Web"]).nullish(),
   })
   .strict();
 const page = z.object({ title: z.string(), blocks: z.array(block) }).strict();
@@ -43,7 +43,7 @@ export const viewSchema = z.object({
   pageContext: z
     .object({
       layout: z.string(),
-      platform: z.string(),
+      layer: z.string(),
       selected: z.string().nullable(),
       filters: z.record(z.string()),
     })
@@ -72,9 +72,9 @@ export function formatLocation(view: View): string {
 export function formatContext(view: View): string {
   const parts = [formatLocation(view)];
   if (view.group && view.pageContext) {
-    const { platform, filters, selected } = view.pageContext;
-    if (platform && platform !== "All") {
-      parts.push(platform);
+    const { layer, filters, selected } = view.pageContext;
+    if (layer && layer !== "All") {
+      parts.push(layer);
     } else if (filters) {
       const scoped = [...new Set(Object.values(filters).filter((p) => p && p !== "All"))];
       if (scoped.length) parts.push(scoped.join(", "));
@@ -84,8 +84,8 @@ export function formatContext(view: View): string {
   return parts.join(" · ");
 }
 export function blockLabel(item: Block): string {
-  if (item.component === "EndpointTable") return "Endpoint table";
-  if (item.component === "Platforms") return "Operating systems";
+  if (item.component === "StackTable") return "Technology catalog";
+  if (item.component === "Layers") return "Stack layers";
   if (item.component === "Records" && item.dataset) return item.dataset;
   return item.component;
 }
@@ -94,7 +94,12 @@ export function uniqueWorkbenchTitle(
   base: string,
   view: Pick<View, "groups" | "archived">,
 ): string {
-  const taken = new Set([...view.groups, ...(view.archived ?? []), "Inventory"]);
+  const taken = new Set([
+    ...view.groups,
+    ...(view.archived ?? []),
+    "Inventory",
+    "Asset Inventory & Visibility",
+  ]);
   const clean = base.trim().slice(0, 64) || "Untitled workbench";
   if (!taken.has(clean)) return clean;
   for (let n = 2; n < 1000; n++) {
@@ -105,13 +110,17 @@ export function uniqueWorkbenchTitle(
   return clean.slice(0, 56) + " " + Date.now().toString().slice(-6);
 }
 
-export const operationNames = ["triage_alert", "update_case", "update_client_profile"] as const;
+export const operationNames = [
+  "update_demo_status",
+  "update_eval_scenario",
+  "update_sync_demo",
+] as const;
 
 export type Action = (
   name:
     | (typeof operationNames)[number]
-    | "filter_endpoints"
-    | "select_endpoint"
+    | "filter_stack"
+    | "select_technology"
     | "open_page"
     | "archive_group"
     | "restore_group"
@@ -173,11 +182,11 @@ export async function call(
 export async function changePreview(
   thread_id: string,
   call_id: string,
-  platform: Block["platform"],
+  layer: Block["layer"],
   selected: string | null,
   reset = false,
 ) {
   return previewSchema.parse(
-    await request("update_preview", { thread_id, call_id, platform, selected, reset }),
+    await request("update_preview", { thread_id, call_id, layer, selected, reset }),
   );
 }

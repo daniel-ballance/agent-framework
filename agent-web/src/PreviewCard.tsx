@@ -33,7 +33,7 @@ export function PreviewCard({
 }: PreviewContext & { id: string; threadId: string; original: Preview; changed?: Preview }) {
   if (
     changed &&
-    (changed.block.platform ?? "All") === (original.block.platform ?? "All") &&
+    (changed.block.layer ?? "All") === (original.block.layer ?? "All") &&
     changed.selected === original.selected
   )
     changed = undefined;
@@ -84,7 +84,7 @@ export function PreviewCard({
       b.text === block.text &&
       b.dataset === block.dataset &&
       b.notify === block.notify &&
-      b.platform === block.platform,
+      b.layer === block.layer,
   );
   const full = page?.blocks.length === 12;
   const title = blockLabel(block);
@@ -94,12 +94,12 @@ export function PreviewCard({
     setIssue("");
     try {
       const next =
-        name === "filter_endpoints"
-          ? await changePreview(threadId, id, args.platform as Block["platform"], null)
-          : await changePreview(threadId, id, block.platform, args.name as string | null);
+        name === "filter_stack"
+          ? await changePreview(threadId, id, args.layer as Block["layer"], null)
+          : await changePreview(threadId, id, block.layer, args.name as string | null);
       updatePreview(
         id,
-        next.block.platform === original.block.platform && next.selected === original.selected
+        next.block.layer === original.block.layer && next.selected === original.selected
           ? undefined
           : next,
         threadId,
@@ -185,10 +185,10 @@ export function PreviewCard({
       {changed && (
         <div className="preview-change">
           <span role="status">
-            Original · {original.block.platform ?? "All platforms"}
+            Original · {original.block.layer ?? "All layers"}
             {original.selected && " · " + original.selected}
             <br />
-            Showing · {block.platform ?? "All platforms"}
+            Showing · {block.layer ?? "All layers"}
             {preview.selected && " · " + preview.selected}
           </span>
           <button type="button" disabled={busy} onClick={() => void reset()}>
