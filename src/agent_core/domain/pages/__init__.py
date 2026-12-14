@@ -12,6 +12,8 @@ from pydantic import BaseModel
 
 from agent_core.definitions import Group
 from agent_core.domain.pages import backend, interaction, protocols, start, web
+from agent_core.domain.pages.access import ACCESS_REVIEW
+from agent_core.domain.scenarios import applications
 
 # Keys the client maps to icons (agent-web/src/Navigation.tsx).
 Icon = Literal["compass", "pointer", "cable", "cpu", "monitor", "flask", "wrench"]
@@ -27,12 +29,16 @@ def section(title: str, icon: Icon, *groups: Group) -> tuple[Section, list[Group
     return Section(title=title, icon=icon, groups=[g.title for g in groups]), [*groups]
 
 
+APPLICATIONS = applications(start.INCIDENT_LAB, ACCESS_REVIEW)
+BLOCKS = {app.component: app for app in APPLICATIONS if app.component is not None}
+EXAMPLES = [app for app in reversed(APPLICATIONS) if app.label]
+
 _SECTIONS = [
     section(
         "Start Here",
         "compass",
         start.THE_BETS,
-        start.INCIDENT_LAB,
+        *(app.group for app in EXAMPLES),
         start.FOUR_LEVELS,
         start.BUILD_ON_THIS,
     ),

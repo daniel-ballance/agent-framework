@@ -234,8 +234,8 @@ FLOWS: dict[str, Flow] = {
     ),
     "One write": Flow(
         title="One write",
-        caption="Every mutation, from either caller, goes through the same "
-        "few lines. This is the whole concurrency model.",
+        caption="A shared layout edit checks the whole workspace revision. "
+        "Record decisions check a narrower version inside the same transaction.",
         tracks=[
             track(
                 "Accepted",

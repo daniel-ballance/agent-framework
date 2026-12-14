@@ -54,6 +54,11 @@ export const GALLERY: Record<Block["component"], Entry> = {
     description: "Try six ways people and assistants work together on a sample incident.",
     thumb: "steps",
   },
+  Access: {
+    title: "Access review",
+    description: "Check who has access and practice a contractor’s departure.",
+    thumb: "table",
+  },
   Incidents: {
     title: "Incident queue",
     description: "Practice reviewing an assistant’s proposed changes to sample incidents.",

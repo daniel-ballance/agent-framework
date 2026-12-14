@@ -26,17 +26,17 @@ def require_person() -> None:
 
 
 def register_incidents(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "incident"})
+    @server.tool(tags={OBSERVE, "application"})
     def find_incidents(query: Query) -> Results:
         """Find incidents by exact filters. P1 is urgent. Search matches ID or title."""
         return Results(query=query, rows=console.store.read().desk.find(query))
 
-    @server.tool(tags={OBSERVE, "incident"})
+    @server.tool(tags={OBSERVE, "application"})
     def inspect_incident(record: str) -> Detail:
         """Read one incident and its notes by ID."""
         return Detail(row=console.store.read().desk.get(record))
 
-    @server.tool(tags={OPERATE, "incident"})
+    @server.tool(tags={OPERATE, "application"})
     def propose_incident(record: str, field: Action, value: Value) -> Review:
         """Preview one change. Owners Jo, Sam, Unassigned.
 
@@ -50,9 +50,9 @@ def register_incidents(server: FastMCP, console: Console) -> None:
         require_person()
 
         def apply(ws: Workspace) -> str:
-            return ws.desk.decide(proposal, confirm, revision + 1)
+            return ws.desk.decide(proposal, confirm, ws.revision + 1)
 
-        result = console.change(revision, apply)
+        result = console.change(revision, apply, record_versioned=True)
         if confirm and console.interrupt:
             raise ValueError("Practice interruption. Check the saved result.")
         return result
@@ -63,9 +63,9 @@ def register_incidents(server: FastMCP, console: Console) -> None:
         require_person()
 
         def apply(ws: Workspace) -> str:
-            return ws.desk.undo(operation, revision + 1)
+            return ws.desk.undo(operation, ws.revision + 1)
 
-        return console.change(revision, apply)
+        return console.change(revision, apply, record_versioned=True)
 
     @server.tool(tags={OPERATE, "person"})
     def reset_incidents(revision: int) -> Snapshot:

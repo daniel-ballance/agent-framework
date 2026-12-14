@@ -1,4 +1,5 @@
 import { tabHeaders } from "./lib/tab";
+import type { Target } from "./lib/conversation";
 import type { Selection } from "./lib/incidents";
 import { useEffect, useRef, useState } from "react";
 import { v4 } from "uuid";
@@ -140,6 +141,7 @@ export function useThread(
   refresh: () => Promise<void>,
   setError: (message: string) => void,
   options: {
+    application?: Target;
     incident?: Selection;
     record?: RecordRef;
     builder?: boolean;
@@ -179,7 +181,13 @@ export function useThread(
   useEffect(() => {
     if (!isOngoing || !id) return;
     const prev = prevOngoingSessionRef.current;
-    if (prev && prev.id !== id && prev.lines.length > 0) {
+    if (
+      prev &&
+      !prev.id.startsWith("ongoing-private-") &&
+      !id.startsWith("ongoing-private-") &&
+      prev.id !== id &&
+      prev.lines.length > 0
+    ) {
       setLoadedEarlier((map) =>
         map[prev.id]
           ? map
@@ -346,9 +354,16 @@ export function useThread(
           );
         },
       };
-      if (options.record || options.incident || sendOptions.explain || options.builder === false) {
+      if (
+        options.application ||
+        options.record ||
+        options.incident ||
+        sendOptions.explain ||
+        options.builder === false
+      ) {
         await runTurn(agent, text, revision, handlers, active.changes, titleForTurn, {
           builder: options.builder,
+          application: options.application,
           incident: options.incident,
           record: options.record,
           explain: sendOptions.explain,
@@ -454,7 +469,7 @@ export function useThread(
     running,
     progress,
     failed: failures.items.filter((f) => f.thread === id && f.id !== pending?.retryId),
-    allFailures: failures.items,
+    allFailures: failures.items.filter((f) => !f.thread.startsWith("ongoing-private-")),
     retry: (text: string, failedId: string) => send(text, { retryId: failedId }),
     dismiss: failures.dismiss,
     loading: !!id && !active,

@@ -49,6 +49,12 @@ class Activity(BaseModel):
     text: str
 
 
+class RecordedActivity(Activity):
+    """Document identity stays on the server. Snapshots only report relative origin."""
+
+    tab: str | None = None
+
+
 def _retire_blocks(group: Any) -> Any:
     """Swap blocks that no longer validate for a Note that says so."""
     if not isinstance(group, dict):
@@ -97,6 +103,8 @@ def _examples() -> dict[str, Automation]:
 class Workspace(BaseModel):
     study: Study | None = None
     desk: Desk = Field(default_factory=Desk)
+    applications: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    identities: dict[str, str] = Field(default_factory=dict)
     revision: int = 0
     # Changes only when the page or its layout changes. The client rebuilds the
     # surface when this moves and updates data in place when it does not.
@@ -118,7 +126,7 @@ class Workspace(BaseModel):
     # The revision at which each automation was last asked to run now. The
     # worker remembers the last one it served, so asking never needs it to write.
     automation_requests: dict[str, int] = Field(default_factory=dict)
-    recent: list[Activity] = Field(default_factory=list)
+    recent: list[RecordedActivity] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -171,15 +179,6 @@ class Workspace(BaseModel):
     def in_lab(self) -> bool:
         return self.group is not None and any(
             b.component == "Incidents" for b in self.group.pages[self.page].blocks
-        )
-
-    @property
-    def in_experiments(self) -> bool:
-        group = self.group
-        return bool(
-            group
-            and not self.in_lab
-            and any(b.component == "Experiments" for b in group.pages[self.page].blocks)
         )
 
     @property
@@ -404,6 +403,7 @@ class Visit(BaseModel):
     active: str | None = HOME
     page: int = 0
     surface_revision: int = 0
+    identities: dict[str, str] = Field(default_factory=dict)
     context: PageContext | None = None
 
     @classmethod
@@ -413,9 +413,11 @@ class Visit(BaseModel):
             page=ws.page,
             surface_revision=ws.surface_revision,
             context=ws.page_context,
+            identities=ws.identities.copy(),
         )
 
     def restore(self, ws: Workspace) -> None:
+        ws.identities = self.identities.copy()
         try:
             ws.navigate(self.active, self.page)
         except ValueError:
@@ -468,6 +470,8 @@ class Store:
         self,
         revision: int | None = None,
         change: Callable[[Workspace], str] | None = None,
+        *,
+        record_versioned: bool = False,
     ) -> Workspace:
         """Read the workspace, or apply ``change`` if ``revision`` is still current.
 
@@ -486,14 +490,21 @@ class Store:
             tab = CURRENT_TAB.get()
             original = visit_tab(db, state, tab) if tab is not None else None
             if change:
-                if state.revision != revision:
+                # A record command checks its own version under this same lock.
+                # Never allow a missing or future revision, even on that path.
+                if (
+                    revision is None
+                    or revision < 0
+                    or revision > state.revision
+                    or (not record_versioned and state.revision != revision)
+                ):
                     raise ValueError(
                         "Workspace changed. Read the latest view and retry."
                     )
                 event = change(state)
                 state.revision += 1
-                entry = Activity(
-                    seq=state.revision, actor=CURRENT_ACTOR.get(), text=event
+                entry = RecordedActivity(
+                    tab=tab, seq=state.revision, actor=CURRENT_ACTOR.get(), text=event
                 )
                 state.recent = [*state.recent[-(MAX_ACTIVITY - 1) :], entry]
                 shared = (

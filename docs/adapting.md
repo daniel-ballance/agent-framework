@@ -29,11 +29,26 @@ with actions and a selectable row. For a richer experience, follow
 panel, typed cards and context above the composer. Change the lesson in
 `domain/pages/start.py` along with the exercise. Run `make reset-demo` between trials.
 
-The sample stores one shared workspace. A tab ID selects navigation only. On a real
+The sample stores one shared workspace. A tab ID selects navigation and a fictional role. On a real
 system check identity, record access and approval inside the operation. Use the
 source's record version when saving and an idempotency key at the external system.
 A local receipt alone cannot make a remote write atomic. Polls compare the surface
 even if the workspace revision is unchanged.
+
+## Register a second or third application
+
+Use **Access review** for a worked example of several roles and a decision involving several systems. Each person has versioned permissions. A permission names a system, its source, what the person can do, any reason for concern and the impact of removal. Each request records the IDs under review. A manager's approval is a separate operation. The Friday clock moves only when an authorized person advances the exercise.
+
+Start with one task and one workbench. For a report-based application you can reuse the catalog, browser, transports and agent loop. [The extension test](../tests/test_applications.py) mounts a third workbench on an existing Records block.
+
+1. Define a group with the helpers in `domain/pages/blocks.py`. Use `Records` with a named dataset for a table. Add a catalog component only for interactions the existing blocks cannot express.
+2. Add an `Application` in [domain/scenarios.py](../src/agent_core/domain/scenarios.py). Pass the group, launch label, scope function, tool registration function, local model factory and a tuple of scripted examples. To scope by group title, omit `component`. To follow a block into copied pages, supply its name. The first matching application owns chat on a mixed page. The registry supplies the start section and launch buttons.
+3. Keep the typed business model in the domain package. Store its JSON under `ws.applications[app.key]`. [The access tools](../src/agent_core/domain/access_tools.py) validate that data on read and write it back inside `console.change`. Keep shared activity descriptions generic when people see different details.
+4. Build a `Scope` with a tool allowlist and instructions. Tag scoped tools with `application` plus exactly one level. Mark human decisions with `person`. Check authority again in the transaction. A role switch or suspension between reading and submitting must still be safe. Update the level ladder and tool report.
+5. For a custom selection, supply a `Panel` with visible target IDs, labels, default selection, questions, effective permissions and projected data. Set `Panel.dataset` to a Records dataset and use its first-column keys as targets to get selection with no browser edits. A custom renderer reads `ApplicationContext` and validates its own data. The browser sends only the ID, key and role as hints. Check each against the current scope and resolve record values on the server. `private_chat=True` keeps the conversation out of shared history and gives each document and role its own thread.
+6. Add `Example` turns with evidence, ordered tool calls and expected committed changes. Run `make evaluate-apps`. Use `make rehearse-access` as a model for testing two live windows.
+
+For an operation on a single record, opt into `record_versioned=True` **only** when the callback validates the reviewed version or a unique request and allowed transition under the same write lock. This accepts an older workspace revision when someone edited an unrelated record. Bulk actions, clock changes and layout edits keep the workspace check.
 
 ## What you keep and what you replace
 
@@ -59,7 +74,7 @@ changes the UI without frontend edits, until you want a block that looks differe
 3. Every action is an **MCP tool**. The browser calls it over HTTP and the agent calls it
    in process.
 4. A tool that changes anything takes the **revision** the caller last saw. The server
-   refuses a stale one, so nobody overwrites a change they have not seen.
+   checks the shared revision or the version of the record under review.
 5. Each successful change appends an **activity** entry with its actor, and the agent is
    told about the entries it has not seen at the start of its next turn.
 
@@ -309,17 +324,17 @@ The app shows this list live under **Start Here → Build on This → Before Pro
 The ones to settle before real use:
 
 - **Identity.** There is none. Anyone who reaches the port shares one workspace.
-- **Authorization.** Tools trust the caller. Every effect already passes through a tool,
-  so that is where checks go. Hiding a button protects nothing.
+- **Authorization.** The access exercise checks simulated roles in tools. Anyone can
+  switch roles. Replace the switch with authenticated identity and enforce scope at the data source.
 - **Unsupervised runs that act.** An automation checks a table on an interval and runs
   the agent when rows match, but the run can only read and report. There are no
   unattended edits, no budget per automation beyond six model requests a run, no times
   of day and no outside triggers. Level 3 still means the agent composes, within
   structural limits, while someone is present.
-- **One global revision.** Any change invalidates every in-flight change. Move to a
-  revision per workbench before many people share a workspace.
-- **Polling.** Tabs poll every three to five seconds. Replace it with change
-  notifications when that latency matters.
+- **Shared layouts.** Record decisions have independent versions. Layouts still share a
+  revision. Split these when unrelated workbenches start to conflict.
+- **Polling.** Tabs announce revision changes locally. Other browsers still poll.
+  Add resumable notifications when that latency matters.
 
 ## Before you call it done
 

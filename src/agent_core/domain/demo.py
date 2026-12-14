@@ -31,19 +31,25 @@ def answer(detail: Detail, question: str) -> str:
         f"**{row.id} · {row.title}** is {row.status.lower()} "
         f"({row.priority}), due at {row.due}. {owner}"
     )
-    evidence = " ".join(
-        f"At {n.time}, {n.author.split(' · ')[0]} reported “{n.text}”"
-        for n in row.notes[-2:]
-    )
-    if "who" in question:
-        summary += (
-            " Jo looks like a good choice based on Sam's note."
-            if row.id == "INC001"
-            else "Check with Jo or Sam about availability."
+    if re.search(r"\b(did it work|worked|saved|assigned|verified)\b", question):
+        return f"I checked the current record. {summary}"
+    if "will happen" in question or "what if" in question:
+        return (
+            f"Assigning {row.id} changes its owner after you approve. "
+            f"The status stays {row.status.lower()} and the deadline stays {row.due}."
+        )
+    if row.id == "INC001" and re.search(r"\b(who|should|recommend|why)\b", question):
+        return (
+            f"I'd ask Jo to take {row.id}. Sam's 09:42 note says Jo owns the "
+            f"payroll integration. It's due at {row.due}. {owner}"
         )
     if "handover" in question or "hand off" in question:
         summary = "**Handover draft**\n\n" + summary
-    return f"{summary}\n\n{evidence}"
+    if not row.notes:
+        return summary
+    latest = row.notes[-1]
+    author = latest.author.split(" · ")[0]
+    return f"{summary}\n\nAt {latest.time}, {author} reported “{latest.text}”"
 
 
 def requested_change(text: str, question: str) -> tuple[str, str] | None:
@@ -151,18 +157,33 @@ async def respond(
             else "I can't find a handover label in our conversation."
         )
         return
+    if question.rstrip(".!") in {"do it", "go ahead"}:
+        previous = next(
+            (p.content for p in reversed(parts[:index]) if isinstance(p, TextPart)), ""
+        )
+        if previous.startswith("I'd ask Jo to take INC001.") and (
+            selected_incident(info).selected == "INC001"
+        ):
+            question = "give this to jo"
+        else:
+            yield "Which incident and change should I prepare?"
+            return
     yield incident_request(text, question, tools, info)
+
+
+def selected_incident(info: AgentInfo) -> Selection:
+    match = re.search(
+        r"^Incident selection: (.+)$", str(info.instructions), re.MULTILINE
+    )
+    return (
+        Selection.model_validate_json(match[1]) if match else Selection(query=Query())
+    )
 
 
 def incident_request(
     text: str, question: str, tools: set[str], info: AgentInfo
 ) -> str | dict[int, DeltaToolCall]:
-    match = re.search(
-        r"^Incident selection: (.+)$", str(info.instructions), re.MULTILINE
-    )
-    selection = (
-        Selection.model_validate_json(match[1]) if match else Selection(query=Query())
-    )
+    selection = selected_incident(info)
     if re.search(
         r"\b(email|send|call|message|text)\b", question
     ) and not question.startswith(("add ", "leave ")):

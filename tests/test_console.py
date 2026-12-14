@@ -35,7 +35,8 @@ async def exercise_tools(store: Store) -> None:
         initial = result.structured_content
         view = Snapshot.model_validate(initial)
         assert view.locked and not view.agent_enabled
-        assert len(view.groups) == 16
+        assert view.groups == list(view.built_ins)
+        assert {"Incident lab", "Access review"} <= set(view.groups)
         assert view.built_ins["The Bets"] == ["Thesis", "The Stack"]
         assert view.sources["Bets"][0] == "All bets"
         assert view.layers == ["Protocols", "Python", "Web"]

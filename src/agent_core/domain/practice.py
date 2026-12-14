@@ -14,6 +14,7 @@ from agent_core.agent import Cursor, create_agent
 from agent_core.conversations import record_turn
 from agent_core.domain.demo import demo_model
 from agent_core.domain.incidents import Proposal, Query, Review, Selection
+from agent_core.domain.scenarios import incident_scope
 from agent_core.domain.trials import Call, Decision, Outcome, Turn
 from agent_core.levels import Level
 from agent_core.providers import resolve_model
@@ -56,7 +57,7 @@ class Practice:
             store=self.store,
             history=self.history,
             level=level,
-            incident=True,
+            scope=incident_scope(self.store.read(), level),
         )
         before = self.store.read()
         previous = await self.history.load("practice")

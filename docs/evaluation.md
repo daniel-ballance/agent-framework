@@ -41,7 +41,9 @@ pnpm --dir agent-web exec playwright install chromium
 make rehearse
 ```
 
-The rehearsal starts its own loopback processes, uses a temporary directory and creates a clean browser context per path. It checks the study answers and saved results after reload, then discards the databases. It leaves the participant report untouched.
+The first exercise uses two tabs on an isolated database. An operator asks for advice, then sends a Friday request. A manager approves, advances time with a failure, retries and undoes. The operator checks the partial result through chat and switches to Employee. The manager then suspends and restores the operator with a second request pending. The test checks cancellation, role visibility, history after reload, color contrast and phone-width overflow. Run just this part with `make rehearse-access`. It never starts a participant session.
+
+The payroll rehearsal starts its own loopback processes, uses a temporary directory and creates a clean browser context per path. It checks the study answers and saved results after reload, then discards the databases. It leaves the participant report untouched.
 
 | Scripted path | Expected result |
 | --- | --- |
@@ -76,5 +78,7 @@ The Grok CLI on this host used Cursor-managed inference and rejected the JSON sc
 ## Adapt the experiments
 
 Open **Incident lab → Experiments**. Every button runs against a disposable copy through `run_experiment`. The page's guide is local and read only. The permission selector cannot exceed the server level. Approving a draft replays its exact operation on a fresh copy, returns the resulting evidence and discards the copy. Use **Try it** for work that should persist.
+
+Run `make evaluate-apps` for a fast local check across applications. Each registered sequence starts with a fresh workspace. The runner keeps conversation history between turns, checks the ordered tool calls and number of committed writes, looks for the expected evidence and flags a reply over 60 words as a failure for these short scripts. Add an `Example` in [the application registry](../src/agent_core/domain/scenarios.py) to extend a sequence. These deterministic exercises cannot establish whether first-time users understand the product.
 
 Start with [the incident cases](../src/agent_core/evaluation.py), [the shared exercise runner](../src/agent_core/domain/practice.py) and [the study outcome capture](../src/agent_core/domain/study_tools.py). When adapting the app, change the sample records, define a verifiable saved result, and write cases for the costliest misunderstanding in that workflow. Keep the exercise data separate from any real connector. The [adaptation guide](adapting.md) covers the rest of the console.

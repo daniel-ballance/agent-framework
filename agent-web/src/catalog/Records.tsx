@@ -1,4 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
+import { ApplicationContext } from "../ApplicationContext";
 import { createComponentImplementation } from "@a2ui/react";
 import { Pencil } from "lucide-react";
 import { z } from "zod";
@@ -143,7 +144,16 @@ function OperationForm({
 
 export function Report({ data, act, notify }: Actions & { data: unknown }) {
   const { title, columns, rows, dataset, revision } = reportSchema.parse(data);
-  const focus = useContext(RecordFocus);
+  const application = useContext(ApplicationContext);
+  const shared = useContext(RecordFocus);
+  const panel = application?.view.application;
+  const focus =
+    application && application.view.agentEnabled && panel?.dataset && panel.dataset === dataset
+      ? {
+          record: application.selected ? { dataset, key: application.selected } : undefined,
+          select: (row: { key: string }) => application.select(row.key),
+        }
+      : shared;
   const caption = useId();
   const [available, setAvailable] = useState<Operation[]>([]);
   const [edit, setEdit] = useState<Edit>();
@@ -217,7 +227,11 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
                 return (
                   <tr key={target ?? JSON.stringify(row)}>
                     <th scope="row">
-                      {live && dataset && row[0] && focus ? (
+                      {live &&
+                      dataset &&
+                      row[0] &&
+                      focus &&
+                      (!panel || Object.hasOwn(panel.targets, row[0])) ? (
                         <button
                           type="button"
                           className="row-focus"

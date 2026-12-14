@@ -39,7 +39,8 @@ PYTHON = workbench(
 
             Conversation storage, forking, per-thread metadata and step
             checkpoints come from `pydantic-ai-harness` and share the
-            workspace's SQLite file. The project adds meaning on top (location
+            workspace's SQLite file for ordinary chats. Access review keeps its
+            role chats in a separate file. The project adds meaning on top (location
             markers, activity cursors, branch markers) as plain metadata in
             `src/agent_core/conversations.py`.
 
@@ -93,6 +94,11 @@ SQLITE = workbench(
             > **Try it:** open this page in two tabs. Open a row form on
             **Live Forms** in one, change anything in the other, then submit.
             The stale form is refused and tells you to reopen it.
+
+            **Now try two incidents.** Prepare an assignment on each and
+            approve both. Each decision checks its own record under the
+            same SQLite lock. Both can succeed. Try two assignments on the
+            same incident and the older proposal needs a fresh review.
             """,
         ),
         records("SQLite Concurrency Guards"),
@@ -101,19 +107,17 @@ SQLITE = workbench(
         "Why Polling",
         note(
             """
-            ## Pull now, push later
+            ## Two windows, two views of the same change
 
-            Tabs ask for the snapshot on a timer. Stateless requests survive
-            server reloads and proxies with nothing to reconnect, and the
-            revision makes an unchanged answer cheap to ignore.
+            Open Access review in two tabs. When a request is sent, the first
+            tab announces the new revision over BroadcastChannel. The other
+            tab asks the server for its own view. No names, roles or records
+            travel in the announcement.
 
-            The cost is plain: another tab's change takes up to three seconds
-            to appear, and idle tabs keep asking. The agent's own run is the
-            exception, because AG-UI already pushes the final snapshot.
-
-            Replacing the timer with change notifications does not alter the
-            rest of the design. Clients would still receive a snapshot and
-            still send a revision with each write.
+            The assistant's own window receives a snapshot at the end of
+            its turn. Visible tabs also check every three seconds and on
+            focus. That covers another browser, a missed announcement or a
+            restarted server. The cost is extra reads when nothing changed.
             """
         ),
         records("Sync Channels"),

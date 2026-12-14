@@ -40,9 +40,15 @@ class Console:
             self.study,
         )
 
-    def change(self, revision: int, apply: Callable[[Workspace], str]) -> Snapshot:
+    def change(
+        self,
+        revision: int,
+        apply: Callable[[Workspace], str],
+        *,
+        record_versioned: bool = False,
+    ) -> Snapshot:
         """Apply one revision-checked change and answer with the new snapshot."""
-        state = self.store.transact(revision, apply)
+        state = self.store.transact(revision, apply, record_versioned=record_versioned)
         return snapshot(
             state,
             self.level,

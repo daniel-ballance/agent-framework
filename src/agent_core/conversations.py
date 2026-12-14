@@ -17,6 +17,7 @@ directory. Branching copies a thread up to now into a new conversation.
 
 import re
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -27,13 +28,20 @@ from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
 from pydantic_ai.messages import UserPromptPart
 from pydantic_ai.ui.ag_ui import AGUIAdapter
+from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from agent_core.applications import active_application
 from agent_core.console import Console
 from agent_core.definitions import Block
 from agent_core.domain.stack import Layer
-from agent_core.levels import OBSERVE, OPERATE
+from agent_core.levels import OBSERVE, OPERATE, Level
 from agent_core.surface import Preview, Snapshot, preview
 from agent_core.workspace import Store, Workspace
+
+
+def private_path(store: Store) -> Path:
+    """Keep role chats out of normal search, forks, topics and exports."""
+    return store.path.with_name(store.path.name + ".private.db")
 
 
 def is_ongoing(conversation_id: str) -> bool:
@@ -428,9 +436,18 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
     @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
     async def read_conversation(thread_id: str, version: str | None = None) -> History:
         """Read public messages for a conversation, skipping unchanged versions."""
-        return await read_history(
-            history, thread_id, version, ongoing_id=store.read().ongoing_id
-        )
+        ws = store.read()
+        if thread_id.startswith("ongoing-private-"):
+            app = active_application(ws)
+            panel = app.scope(ws, Level.HUMAN).panel if app else None
+            if not panel or not panel.private_chat or thread_id != panel.thread_id():
+                raise ValueError("Open the chat for your current role.")
+            return await read_history(
+                SqliteConversationStore(database=private_path(store)),
+                thread_id,
+                version,
+            )
+        return await read_history(history, thread_id, version, ongoing_id=ws.ongoing_id)
 
 
 async def earlier_topics(

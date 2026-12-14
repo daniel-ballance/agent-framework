@@ -4,6 +4,7 @@ import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
 import { recordCall } from "./wire";
 
+export type Target = { key: string; role: string; selected: string | null };
 export type RecordRef = { dataset: string; key: string };
 export type ChatLine =
   | { id: string; role: "You" | "Agent"; text: string; automatic?: boolean; card?: Card }
@@ -91,7 +92,13 @@ export async function runTurn(
   },
   changes: Record<string, Preview> = {},
   title?: string,
-  context?: { record?: RecordRef; incident?: Selection; explain?: boolean; builder?: boolean },
+  context?: {
+    application?: Target;
+    record?: RecordRef;
+    incident?: Selection;
+    explain?: boolean;
+    builder?: boolean;
+  },
 ) {
   const previews = Object.entries(changes)
     .slice(-12)
@@ -124,6 +131,8 @@ export async function runTurn(
       // The agent's tool calls go in the same log as the browser's (wire.ts).
       onToolCallStartEvent({ event }) {
         const messages: Record<string, string> = {
+          inspect_access: "Checking current access…",
+          request_access_change: "Sending the request for review…",
           find_incidents: "Looking for matching incidents…",
           inspect_incident: "Reading the work notes…",
           propose_incident: "Preparing a change for review…",

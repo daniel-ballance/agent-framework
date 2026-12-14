@@ -379,11 +379,18 @@ export function WorkbenchView({
             Built-in
           </small>
         )}
-        {group.title === "The Bets" && view.page === 0 && view.builtIns["Incident lab"] && (
-          <button className="primary try-lab" type="button" onClick={() => open("Incident lab", 0)}>
-            Try the incident lab
-          </button>
-        )}
+        {group.title === "The Bets" &&
+          view.page === 0 &&
+          view.examples?.map(({ title, label }, index) => (
+            <button
+              key={title}
+              className={index ? "try-lab" : "primary try-lab"}
+              type="button"
+              onClick={() => open(title, 0)}
+            >
+              {label}
+            </button>
+          ))}
         <div className="toolbar-actions">
           {wb.saveReceipt && (
             <span key={wb.saveReceipt.key} className="save-receipt" role="status">

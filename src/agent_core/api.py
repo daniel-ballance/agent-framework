@@ -29,15 +29,16 @@ from pydantic_ai_harness.conversation_store import SqliteConversationStore
 from pydantic_ai_harness.step_persistence import SqliteStepStore, StepPersistence
 
 from agent_core.agent import Cursor, create_agent, create_automation_agent
+from agent_core.applications import Scope, Target, active_application
 from agent_core.automation_log import AutomationLog
 from agent_core.automation_runs import Worker, report
-from agent_core.conversations import record_turn
-from agent_core.domain.demo import demo_model, guide_model
+from agent_core.conversations import private_path, record_turn
+from agent_core.domain.demo import demo_model
 from agent_core.levels import Level
 from agent_core.providers import LOW_EFFORT_LABEL, LOW_EFFORT_MODEL, resolve_model
 from agent_core.settings import Settings, load_settings
 from agent_core.tools import create_server
-from agent_core.workspace import CURRENT_TAB, Store, Workspace
+from agent_core.workspace import CURRENT_TAB, Store
 
 TURN_REQUESTS = 10
 
@@ -84,27 +85,43 @@ async def bind_tab(
         return await call_next(request)
 
 
-async def turn_scope(request: Request, initial: Workspace) -> tuple[str | None, str]:
-    """Pick the agent from the server's page, never from a client tool list."""
+async def turn_scope(request: Request, scope: Scope | None) -> tuple[str | None, str]:
+    """Only the server's open application can grant access to its agent."""
     try:
         payload = await request.json()
         thread = payload.get("threadId")
         if not isinstance(thread, str):
             thread = None
         state = payload.get("state") or {}
-        if initial.in_experiments:
-            return thread, "guide"
+        target = state.get("application")
+        panel = scope.panel if scope else None
+        if panel:
+            panel.resolve(Target.model_validate(target))
+            if panel.private_chat and thread != panel.thread_id():
+                raise ValueError("Your role changed. Start from the current chat.")
+        elif target is not None or str(thread).startswith("ongoing-private-"):
+            raise ValueError("The page changed. Open the record and ask again.")
+        if (scope is None or panel is not None) and state.get("incident") is not None:
+            raise ValueError("The page changed. Open the incident before asking again.")
         if state.get("explain"):
             return thread, "observer"
-        if initial.in_lab:
-            return thread, "lab"
-        if state.get("incident") is not None:
-            raise HTTPException(
-                409, "The page changed. Open the incident before asking again."
-            )
         return thread, "simple" if state.get("builder") is False else "tour"
-    except ValueError, AttributeError:
-        return None, "tour"
+    except (ValueError, AttributeError) as exc:
+        raise HTTPException(
+            409, "Your page, role or selection changed. Check it and ask again."
+        ) from exc
+
+
+def chat_stores(
+    store: Store,
+    scope: Scope | None,
+    history: SqliteConversationStore,
+    steps: SqliteStepStore,
+) -> tuple[SqliteConversationStore, SqliteStepStore]:
+    if scope and scope.panel and scope.panel.private_chat:
+        path = private_path(store)
+        return SqliteConversationStore(database=path), SqliteStepStore(database=path)
+    return history, steps
 
 
 def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
@@ -122,15 +139,11 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     history = SqliteConversationStore(database=settings.database)
     steps = SqliteStepStore(database=settings.database)
     build = partial(create_agent, server, store=store, history=history)
-    agent = lab = observer = simple = guide = None
+    agent = observer = simple = None
     if provider is not None:
         agent = build(provider, level=settings.level)
         simple = build(provider, level=settings.level, simple=True)
-        lab = build(
-            demo_model() if local_lab else provider, level=settings.level, incident=True
-        )
         observer = build(provider, level=Level.ASSISTED)
-        guide = build(guide_model(), level=Level.ASSISTED)
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     worker = (
         Worker(
@@ -168,21 +181,30 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
 
     @api.post("/ag-ui")
     async def chat(request: Request) -> Response:
-        if agent is None:
+        if agent is None or provider is None:
             raise HTTPException(503, "Configure AGENT_CORE_MODEL to enable chat.")
         initial = store.read()
-        thread, scope = await turn_scope(request, initial)
-        chosen = {
-            "guide": guide,
-            "tour": agent,
-            "lab": lab,
-            "observer": observer,
-            "simple": simple,
-        }[scope]
+        app = active_application(initial)
+        policy = app.scope(initial, settings.level) if app else None
+        thread, mode = await turn_scope(request, policy)
+        turn_history, turn_steps = chat_stores(store, policy, history, steps)
+        chosen = {"tour": agent, "observer": observer, "simple": simple}[mode]
+        if app and policy:
+            level = (
+                Level.ASSISTED if mode == "observer" or app.guide else settings.level
+            )
+            chosen = create_agent(
+                server,
+                app.demo() if local_lab or app.guide else provider,
+                store=store,
+                history=turn_history,
+                level=level,
+                scope=app.scope(initial, level),
+            )
         assert chosen is not None
         deps = StateDeps(Cursor())
         # The harness counts usage per conversation. Budget each turn instead.
-        stored = await history.load(thread) if isinstance(thread, str) else None
+        stored = await turn_history.load(thread) if isinstance(thread, str) else None
         used = stored.usage.requests if stored is not None else 0
 
         async def publish(
@@ -191,13 +213,13 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             # End the run with the workspace as it now is, read through the same
             # tool the browser polls, so the page and the chat cannot disagree.
             await record_turn(
-                history,
+                turn_history,
                 store,
                 result,
                 initial.location_label,
                 deps.state.title,
                 initial.revision,
-                automatic=scope == "observer",
+                automatic=mode == "observer",
             )
             async with Client(server) as client:
                 snap = await client.call_tool("read_console")
@@ -207,8 +229,8 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
             request,
             agent=chosen,
             deps=deps,
-            conversation_store=history,
-            capabilities=[StepPersistence(store=steps)],
+            conversation_store=turn_history,
+            capabilities=[StepPersistence(store=turn_steps)],
             on_complete=publish,
             usage_limits=UsageLimits(request_limit=used + TURN_REQUESTS),
         )

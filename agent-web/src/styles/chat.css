@@ -499,3 +499,22 @@
     overflow: hidden;
   }
 }
+
+.app-questions[open] {
+  max-block-size: 30dvh;
+  overflow: auto;
+}
+.app-questions button {
+  display: block;
+  margin-block: 5px;
+  text-align: start;
+  color: var(--action);
+}
+.app-thread {
+  display: block;
+  padding: 8px 16px;
+}
+.answer-details summary {
+  color: var(--action);
+  cursor: pointer;
+}

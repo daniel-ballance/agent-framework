@@ -66,6 +66,7 @@ class Block(Definition):
         "Flow",
         "Ladder",
         "Automations",
+        "Access",
         "Incidents",
         "Experiments",
         "Note",

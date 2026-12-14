@@ -17,6 +17,7 @@ from agent_core.api import create_app
 from agent_core.definitions import Block
 from agent_core.domain.demo import demo_model
 from agent_core.domain.incidents import Desk, Query, Review, Selection
+from agent_core.domain.scenarios import incident_scope
 from agent_core.levels import Level, agent_view
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot, preview
@@ -32,7 +33,12 @@ def test_local_model_distinguishes_advice_ambiguity_and_a_request(
     store = Store(tmp_path / "demo.db")
     store.transact(0, lambda ws: ws.navigate("Incident lab", 0))
     server = create_server(store, True)
-    agent = create_agent(server, demo_model(), store=store, incident=True)
+    agent = create_agent(
+        server,
+        demo_model(),
+        store=store,
+        scope=incident_scope(store.read(), Level.AGENT),
+    )
 
     def ask(prompt: str, selected: str | None) -> tuple[str, list[str]]:
         state = Cursor(incident=Selection(selected=selected, query=URGENT))
@@ -196,7 +202,11 @@ def test_untagged_mounted_tool_and_person_only_decisions_stay_private(
             for unattended in [True, False]:
                 view = agent_view(server, level, unattended=unattended)
                 assert "untagged" not in {t.name for t in await view.list_tools()}
-            lab = agent_view(server, level, incident=True)
+            lab = agent_view(
+                server,
+                level,
+                tools=incident_scope(Store(tmp_path / "w.db").read(), level).tools,
+            )
             expected = set()
             if level >= 1:
                 expected.update(["inspect_incident", "find_incidents"])

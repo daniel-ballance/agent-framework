@@ -7,7 +7,7 @@ HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hyprage
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
-.PHONY: rehearse evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
+.PHONY: rehearse rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
 
 ##@ General
 help: ## Show available targets
@@ -41,8 +41,14 @@ study: ## Start one isolated usability session (SESSION=1 through 5)
 	@case "$(SESSION)" in [1-5]) ;; *) echo "Use make study SESSION=1 through SESSION=5"; exit 2;; esac
 	AGENT_CORE_STUDY="$(SESSION)" $(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888
 
-rehearse: ## Run five disposable Chromium sessions, including the experiments
+rehearse: ## Verify two-window access review and five disposable payroll sessions
 	$(UV) run --locked $(PNPM) --dir agent-web run rehearse
+
+rehearse-access: ## Verify one departure in two Chromium tabs on a disposable database
+	$(UV) run --locked $(PNPM) --dir agent-web run rehearse --access
+
+evaluate-apps: ## Check registered practice conversations, tool calls and writes
+	PYDANTIC_AI_NO_BANNER=1 $(UV) run --locked python -m agent_core.practice_checks
 
 study-report: ## Show recorded outcomes and answers for the five sessions
 	@$(UV) run --locked python -m agent_core.study_report

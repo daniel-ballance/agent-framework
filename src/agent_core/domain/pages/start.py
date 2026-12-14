@@ -30,6 +30,10 @@ THE_BETS = workbench(
             Read the work notes, ask for a handover and decide whether to approve
             a change. The example uses fictional records. You can reset it anytime.
 
+            **Try access review** to help a contractor leave on Friday. Find
+            unusual permissions, send a request and play the manager who decides.
+            Check what stays active if one system fails.
+
             **Explore the design.** Each page here uses the same tools and page
             format it explains. We call each design decision a **bet**. Read
             what it buys, what it costs and what would change our mind.
@@ -104,6 +108,11 @@ FOUR_LEVELS = workbench(
             agent only gets tools tagged for its level and task. The incident
             lab has two read tools and, from level 2, a proposal tool. Decision,
             undo and reset always belong to the person.
+
+            **Try a different role.** In Access review, switch from operator
+            to manager. The level stays the same. The assistant loses the
+            ability to send requests, even though you can now approve one.
+            This is how a role and the level work together.
             """,
             excerpt(
                 "src/agent_core/levels.py",
@@ -147,6 +156,12 @@ BUILD_ON_THIS = workbench(
             `src/agent_core/domain/incidents.py`. The queue is a catalog block.
             `agent-web/src/IncidentCard.tsx` shows how the form and the chat
             share the same approval controls.
+
+            For several roles, follow **Access review**. Look in
+            `src/agent_core/domain/scenarios.py` for the workbench, the tools
+            each assistant may use and a conversation you can replay with
+            `make evaluate-apps`. The role check lives inside the operation.
+            Try suspending the operator while a request is waiting.
 
             > **Read next:** `AGENTS.md` for the working rules, and
             `docs/adapting.md` for the same steps as this page with code.

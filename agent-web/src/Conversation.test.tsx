@@ -4,7 +4,7 @@ import { HttpAgent } from "@ag-ui/client";
 import { Builder } from "./LabContext";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Conversation } from "./Conversation";
+import { Conversation, Reply } from "./Conversation";
 import { viewSchema } from "./lib/console";
 import { runTurn, type ChatLine } from "./lib/conversation";
 import { readWire } from "./lib/wire";
@@ -183,4 +183,16 @@ test("only a matched inline MCP result becomes an interactive card across both c
   ]);
   expect(prose?.querySelector("b")).toBeNull();
   expect(screen.getByText("<b>not markup</b>")).toBeTruthy();
+});
+
+test("the decision stays visible and only explicitly optional evidence folds", () => {
+  const lead = "One change failed. Review payroll before retrying.";
+  const evidence = "The record still shows the earlier permission. ".repeat(10);
+  const { container, rerender } = render(<Reply text={lead + "\n\n## Details\n\n" + evidence} />);
+  const details = container.querySelector("details");
+  expect(details?.open).toBe(false);
+  expect(screen.getByText(lead).closest("details")).toBeNull();
+  expect(details?.textContent).toContain("earlier permission");
+  rerender(<Reply text={lead + "\n\n" + evidence} />);
+  expect(container.querySelector("details")).toBeNull();
 });

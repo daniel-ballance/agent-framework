@@ -19,18 +19,19 @@ from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from pydantic.alias_generators import to_camel
 
+from agent_core.applications import DELEGATED, Panel, active_application
 from agent_core.automation_log import Runs, Status
 from agent_core.automations import Automation, matching
 from agent_core.definitions import Block, Group, PageContext
-from agent_core.domain.incidents import Desk, Query
-from agent_core.domain.pages import BUILT_INS, SECTIONS, Section
+from agent_core.domain.incidents import Desk
+from agent_core.domain.pages import BLOCKS, BUILT_INS, EXAMPLES, SECTIONS, Section
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import LAYERS, stack_model, visible
 from agent_core.domain.starters import STARTERS
 from agent_core.domain.study import Phase
 from agent_core.domain.trials import Experiment
 from agent_core.levels import Autonomy, Level, Starter, autonomy
-from agent_core.workspace import Activity, Workspace
+from agent_core.workspace import CURRENT_ACTOR, CURRENT_TAB, Activity, Workspace
 
 CATALOG = "urn:agent-core:console:v1"
 
@@ -80,18 +81,16 @@ def project(
     surface_id: str, blocks: list[Block], state: Workspace, runs: Runs | None = None
 ) -> CreateSurfaceMessage:
     data: dict[str, Any] = {}
-    if any(block.component != "Incidents" for block in blocks):
+    if any(block.component not in BLOCKS for block in blocks):
         data["stack"] = stack_model(state.layer, state.selected)
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
         path = "stack"
-        if block.component == "Incidents":
+        if application := BLOCKS.get(block.component):
             path = f"data{index}"
-            data[path] = {
-                "query": (block.query or Query()).model_dump(),
-                "rows": [row.model_dump() for row in state.desk.rows],
-                "live": state.group is not None,
-            }
+            data[path] = (
+                application.project(state, block) if application.project else {}
+            )
         elif block.component == "Automations":
             path = f"data{index}"
             data[path] = watches(state, runs)
@@ -166,6 +165,10 @@ def preview(
     )
 
 
+class VisibleActivity(Activity):
+    elsewhere: bool
+
+
 class Snapshot(SurfacePayload):
     """Everything the client needs to draw the console at one revision."""
 
@@ -194,10 +197,12 @@ class Snapshot(SurfacePayload):
     surface: CreateSurfaceMessage | None
     study: Phase | None = None
     experiment: Experiment | None = None
+    application: Panel | None = None
+    examples: list[dict[str, str]] = []
     desk: Desk | None = None
     pending_checks: list[Watch] = []
     ongoing_id: str
-    recent: list[Activity]
+    recent: list[VisibleActivity]
     # Moves when a check or a run changes an Automations block. The revision
     # does not, so the client redraws on either (agent_core.automation_log).
     automations_version: int
@@ -215,16 +220,22 @@ def snapshot(
     if isinstance(level, bool):
         level = Level.AGENT if level else Level.HUMAN
     group = state.group
-    lab = state.in_lab
+    app = active_application(state)
+    panel = app.scope(state, level).panel if app else None
+    # A tour agent navigating here must not copy role-specific data into public chat.
+    if panel and panel.private_chat and CURRENT_ACTOR.get() == "agent":
+        target = DELEGATED.get()
+        if not target or (target.key, target.role) != (panel.key, panel.role):
+            panel = None
     return Snapshot(
         study=(state.study.phase if state.study else "ready") if study else None,
         revision=state.revision,
         level=autonomy(level),
         agent_enabled=level > Level.HUMAN,
         agent_label="Local guide"
-        if state.in_experiments and level > Level.HUMAN
+        if app and app.guide and level > Level.HUMAN
         else "Local demo"
-        if local_lab and lab
+        if local_lab and app and level > Level.HUMAN
         else label,
         starters=[starter for starter in STARTERS if starter.needs <= level],
         groups=[*BUILT_INS, *state.saved],
@@ -253,13 +264,26 @@ def snapshot(
         )
         if group is not None
         else None,
-        desk=state.desk if lab else None,
+        desk=state.desk if state.in_lab else None,
+        application=panel,
+        examples=[{"title": a.group.title, "label": a.label} for a in EXAMPLES],
         pending_checks=[
             Watch(automation=a, summary=a.words(), matching=[], status=None)
             for a in state.automations.values()
             if a.awaiting_approval
         ],
-        ongoing_id=state.ongoing_id,
-        recent=state.recent,
+        ongoing_id=panel.thread_id()
+        if panel and panel.private_chat
+        else state.ongoing_id,
+        recent=[
+            VisibleActivity(
+                seq=e.seq,
+                at=e.at,
+                actor=e.actor,
+                text=e.text,
+                elsewhere=e.tab != CURRENT_TAB.get(),
+            )
+            for e in state.recent
+        ],
         automations_version=runs.version if runs else 0,
     )

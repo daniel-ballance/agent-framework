@@ -77,6 +77,23 @@ function renderBranchMarkers(
   ));
 }
 
+// Only optional evidence may be folded. Keep unstructured replies intact.
+export function Reply({ text }: { text: string }) {
+  const marker = "\n## Details\n";
+  const index = text.indexOf(marker);
+  if (index <= 0 || text.includes("```") || text.trim().split(/\s+/).length <= 60)
+    return <Prose text={text} compact />;
+  return (
+    <>
+      <Prose text={text.slice(0, index)} compact />
+      <details className="answer-details">
+        <summary>More detail</summary>
+        <Prose text={text.slice(index + marker.length)} compact />
+      </details>
+    </>
+  );
+}
+
 function renderLines(
   lines: ChatLine[],
   threadId: string,
@@ -150,7 +167,7 @@ function renderLines(
           {/* The agent writes Markdown. What a person typed is shown as typed. */}
           {line.role === "Agent" ? (
             <div className="prose">
-              <Prose text={line.text} compact />
+              <Reply text={line.text} />
             </div>
           ) : (
             line.text
@@ -371,7 +388,22 @@ export function Conversation({
         )}
         {!lines.length && !failed.length && (
           <>
-            {view.agentLabel === "Local guide" ? (
+            {view.application ? (
+              <div className="intro">
+                <h3>Ask about {view.application.title.toLowerCase()}</h3>
+                <p>
+                  {view.agentLabel === "Local demo"
+                    ? "This practice assistant follows a script. "
+                    : ""}
+                  Choose a question, then edit or send it.
+                </p>
+                {view.application.questions.map((q) => (
+                  <button key={q} type="button" disabled={running} onClick={() => draftPrompt?.(q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            ) : view.agentLabel === "Local guide" ? (
               <div className="intro">
                 <h3>Ask about an experiment</h3>
                 <p>

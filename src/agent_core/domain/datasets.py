@@ -52,6 +52,22 @@ EDITABLE: dict[str, Report] = {
 }
 
 REFERENCE: dict[str, Report] = {
+    "Better answers": report(
+        "From a vague reply to a useful one",
+        "You ask|Unhelpful|Useful",
+        "What's happening?|I found several anomalies.|Maya leaves Friday. "
+        "She can still approve payments through a direct grant.",
+        "What should I do?|I've started the process.|I'd request removal on "
+        "Friday. Check that someone else can finish the handover.",
+        "Do it.|Done!|I sent the Friday request for a manager to review. "
+        "Maya still has access.",
+        "What will happen?|The workflow will execute.|After approval, Friday's "
+        "change ends payroll approval and access to the code repositories.",
+        "Did it work?|Success.|Payroll access ended. Repository administration "
+        "is still active. Retry just that permission.",
+        "Why?|Policy requires it.|Maya can approve payments. She was covering "
+        "a colleague's leave and kept the permission afterwards.",
+    ),
     "MCP vs. Separate API": report(
         "The usual shape, and this one",
         "Concern|REST API plus agent wrappers|One MCP server for both",
@@ -117,6 +133,7 @@ REFERENCE: dict[str, Report] = {
         "Records|/dataN|Any tool with a form binding|"
         "A named table with optional row actions",
         "Experiments|Local copy|Run an isolated exercise|Six interactive lessons",
+        "Access|Application|Review a departure with a manager|Access review",
         "Incidents|/dataN|Review, assign, update, save query|The practice queue",
         "Ladder|/dataN|None|What each level allows",
         "Bets|/dataN|open_page|One decision record, or the whole ledger",
@@ -200,6 +217,8 @@ REFERENCE: dict[str, Report] = {
         "Mechanism|Where|Guards against",
         "Revision check inside BEGIN IMMEDIATE|Store.transact|"
         "A stale tab, dialog or agent run overwriting newer work",
+        "Record version|Desk.decide and Access.command|"
+        "An older decision replacing a newer change to the same record",
         "surface_revision|Workspace.navigate, save, append|"
         "Rebuilding the page (and losing focus) when only data changed",
         "Layout hash in page context|Workspace.page_context|"
@@ -217,6 +236,8 @@ REFERENCE: dict[str, Report] = {
     "Sync Channels": report(
         "How a tab learns that something changed",
         "Channel|Interval|Skips work when|Code",
+        "Other tabs|BroadcastChannel on change|Revision is already visible|"
+        "agent-web/src/useWorkspace.ts",
         "Workspace|3 s and on focus|The tab is hidden or a write is in flight|"
         "agent-web/src/useWorkspace.ts",
         "Active thread|4 s|The version token is unchanged|agent-web/src/useThread.ts",
@@ -349,6 +370,10 @@ REFERENCE: dict[str, Report] = {
         "read_conversation|Level 1|Observe|The public messages of one conversation",
         "list_automations|Level 1|Observe|Automations, what matches now, recent runs",
         "render_inline|Level 1|Observe|Show a block in the conversation",
+        "inspect_access|Level 1|Observe|Access review · Check visible grants",
+        "request_access_change|Level 2|Operate|Operator · Submit a request for review",
+        "switch_access_role|Level 2|Operate|Person only · Try another role in this tab",
+        "manage_access|Level 2|Operate|Person only · Decide, retry or undo a request",
         "find_incidents|Level 1|Observe|Lab only · Search the sample queue",
         "inspect_incident|Level 1|Observe|Lab only · Read a record and its notes",
         "propose_incident|Level 2|Operate|Lab only · Draft an update for review",
@@ -381,16 +406,16 @@ REFERENCE: dict[str, Report] = {
         "Gap|Today|Before real use",
         "Identity|None. Whoever reaches the port shares one workspace.|"
         "Authenticated principals and a workspace per user or team",
-        "Authorization|Tools trust the caller|"
+        "Authorization|Anyone can switch practice roles|"
         "Check identity and scope inside each tool; approvals for consequential ones",
-        "Concurrency|One global revision|"
+        "Concurrency|Versioned records, shared layouts|"
         "A revision per workbench and stable ids for pages and blocks",
-        "Change delivery|Polling every 3 to 5 seconds|Resumable change notifications",
-        "Audit|Fifty prose activity entries|"
+        "Change delivery|Tab notices and polling|Resumable change notifications",
+        "Audit|Recent activity and practice history|"
         "A structured event log with operation and causation ids",
-        "Undo|Server checks the latest incident version. Layout undo is local.|"
+        "Undo|Latest record version checked. Layout undo is local.|"
         "History for all editable records",
-        "Model behaviour|Scripted models only|"
+        "Model behaviour|Scripts and opt-in live tests|"
         "A recorded set of live cases, run on a schedule",
         "Quotas|Ten model requests per turn|Per-user budgets",
         "Unattended work|Automations read and report on an interval, six model "

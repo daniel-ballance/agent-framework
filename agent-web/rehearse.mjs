@@ -1,5 +1,6 @@
 // Five synthetic browser sessions. Never start the participant API or reuse its data.
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -142,6 +143,86 @@ async function exercise(page, n) {
   await visible(page, "Your answers are saved");
 }
 
+async function contrast(page) {
+  const require = createRequire(import.meta.url);
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  const issues = await page.evaluate(async () => {
+    const result = await window.axe.run(".access", { runOnly: ["color-contrast"] });
+    return result.violations.flatMap((issue) =>
+      issue.nodes.map((n) => [n.target, n.failureSummary]),
+    );
+  });
+  assert.deepEqual(issues, []);
+}
+
+async function collaboration(page, errors) {
+  await click(page, "Try access review");
+  const operator = (id) => page.getByTestId("access-" + id);
+  await operator("person-maya").waitFor();
+  await contrast(page);
+  const second = await page.context().newPage();
+  second.on("pageerror", (e) => errors.push(e.message));
+  second.setDefaultTimeout(10000);
+  const manager = (id) => second.getByTestId("access-" + id);
+  await second.goto(page.url());
+  await manager("role-manager").click();
+  await manager("advance-clock").waitFor();
+  await operator("ask-assistant").click();
+  const chat = page.locator("aside");
+  const ask = async (text, expected) => {
+    const field = chat.getByRole("textbox", { name: "Message" });
+    await field.fill(text);
+    await click(chat, "Send");
+    await visible(chat, expected);
+  };
+  await ask("What should I do?", "I recommend requesting removal");
+  assert.equal(await manager("request-R1").count(), 0);
+  await ask("Do it.", "waiting for a manager");
+  await visible(manager("request-R1"), "Pending approval");
+  await manager("approve-R1").click();
+  await visible(operator("request-R1"), "Scheduled for Friday");
+  await visible(operator("person-maya"), "5 active");
+  await manager("simulation-summary").click();
+  await manager("simulate-failure").check();
+  await manager("advance-clock").click();
+  await visible(operator("request-R1"), "Partially applied");
+  await contrast(second);
+  await ask("Did it work?", "only removed 4 of 5");
+  await manager("retry-R1").click();
+  await visible(operator("person-maya"), "0 active");
+  await manager("undo-R1").click();
+  await visible(operator("person-maya"), "5 active");
+  await operator("select-unusual").click();
+  await operator("review-request").click();
+  await operator("submit-request").click();
+  await manager("approve-R2").waitFor();
+  await manager("revoke-operator").click();
+  await visible(operator("request-R2"), "Cancelled");
+  await visible(chat, "Requests are paused");
+  assert.equal(await manager("approve-R2").count(), 0);
+  await manager("restore-operator").click();
+  await operator("select-unusual").waitFor();
+  assert.equal(await manager("approve-R2").count(), 0);
+  await operator("role-employee").click();
+  await visible(operator("people-list"), "1 person visible");
+  await visible(chat, "Acting as employee");
+  assert.equal(await chat.getByText("Do it.").count(), 0);
+  assert.equal(await operator("person-omar").count(), 0);
+  await page.reload();
+  await visible(operator("history"), "Undid R1");
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const el of [page.locator("main"), operator("review"), operator("request-R1")]) {
+    assert.ok(
+      await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      "Access review overflows on mobile",
+    );
+  }
+  await second.close();
+  process.stdout.write(
+    "Two tabs verified review, Friday, partial failure, retry, undo, suspension, role privacy and contrast.\n",
+  );
+}
+
 async function session(browser, cwd, n) {
   const api = spawn(
     python,
@@ -150,14 +231,17 @@ async function session(browser, cwd, n) {
       cwd,
       env: {
         ...process.env,
-        AGENT_CORE_STUDY: String(n),
+        AGENT_CORE_STUDY: n ? String(n) : undefined,
+        AGENT_CORE_MODEL: "demo",
+        AGENT_CORE_DATABASE: join(cwd, "disposable.sqlite3"),
+        AGENT_CORE_AUTOMATIONS: "false",
         AGENT_CORE_LEVEL: "3",
         PYDANTIC_AI_NO_BANNER: "1",
       },
       stdio: ["ignore", "ignore", "pipe"],
     },
   );
-  let web, page;
+  let web, page, context;
   const errors = [];
   try {
     let port;
@@ -174,18 +258,20 @@ async function session(browser, cwd, n) {
       logLevel: "error",
     });
     await web.listen();
-    page = await browser.newPage({ viewport: { width: n === 5 ? 375 : 1380, height: 850 } });
+    context = await browser.newContext({ viewport: { width: n === 5 ? 375 : 1380, height: 850 } });
+    page = await context.newPage();
     page.setDefaultTimeout(10000);
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(web.resolvedUrls.local[0]);
-    await exercise(page, n);
+    if (n) await exercise(page, n);
+    else await collaboration(page, errors);
     assert.deepEqual(errors, []);
-    process.stdout.write(`Rehearsal ${n} finished\n`);
+    if (n) process.stdout.write(`Rehearsal ${n} finished\n`);
   } catch (err) {
     if (page) process.stderr.write((await page.locator("body").innerText()).slice(-1700) + "\n");
     throw err;
   } finally {
-    await page?.close();
+    await context?.close();
     await web?.close();
     if (api.exitCode === null && api.signalCode === null) {
       const done = once(api, "exit");
@@ -198,25 +284,28 @@ async function session(browser, cwd, n) {
 const browser = await chromium.launch();
 const cwd = await mkdtemp(join(tmpdir(), "fieldwork-rehearsal-"));
 try {
-  for (let n = 1; n <= 5; n++) await session(browser, cwd, n);
-  const report = JSON.parse(
-    execFileSync(python, ["-m", "agent_core.study_report"], { cwd, encoding: "utf8" }),
-  );
-  assert.equal(report.submitted, 5);
-  assert.equal(report.both_saved_without_reported_help, 3);
-  assert.deepEqual(
-    Object.values(report.sessions).map((s) => [s.owner, s.saved_unassigned_p1_view]),
-    [
-      ["Jo", true],
-      ["Jo", true],
-      ["Unassigned", false],
-      ["Jo", false],
-      ["Jo", true],
-    ],
-  );
-  assert.deepEqual(report.sessions.P02.decisions, ["applied"]);
-  assert.deepEqual(report.sessions.P05.decisions, ["cancelled", "applied"]);
-  process.stdout.write("All five synthetic outcomes and six experiments verified.\n");
+  await session(browser, cwd, 0);
+  if (!process.argv.includes("--access")) {
+    for (let n = 1; n <= 5; n++) await session(browser, cwd, n);
+    const report = JSON.parse(
+      execFileSync(python, ["-m", "agent_core.study_report"], { cwd, encoding: "utf8" }),
+    );
+    assert.equal(report.submitted, 5);
+    assert.equal(report.both_saved_without_reported_help, 3);
+    assert.deepEqual(
+      Object.values(report.sessions).map((s) => [s.owner, s.saved_unassigned_p1_view]),
+      [
+        ["Jo", true],
+        ["Jo", true],
+        ["Unassigned", false],
+        ["Jo", false],
+        ["Jo", true],
+      ],
+    );
+    assert.deepEqual(report.sessions.P02.decisions, ["applied"]);
+    assert.deepEqual(report.sessions.P05.decisions, ["cancelled", "applied"]);
+    process.stdout.write("All five synthetic outcomes and six experiments verified.\n");
+  }
 } finally {
   await browser.close();
   await rm(cwd, { recursive: true, force: true });

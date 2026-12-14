@@ -297,23 +297,22 @@ BETS = [
         title="One file, one revision",
         area="Backend",
         status="Known debt",
-        claim="All shared state is one JSON document in one SQLite row with one "
-        "revision number. Every write names the revision it read.",
+        claim="One workspace revision orders changes. Shared layouts use it "
+        "to detect conflicts. A record decision checks the reviewed version.",
         objection="A single global revision cannot scale.",
-        answer="It is not meant to yet. It makes lost updates impossible in "
-        "about twenty lines, which is the property worth having while the "
-        "interaction model is still moving.",
+        answer="SQLite serializes writes. Inside the lock, each command checks "
+        "the state it depends on. A manager can decide a request even if "
+        "someone just changed another record.",
         buys=[
             "A stale tab, an open dialog or a slow agent run fails cleanly "
             "instead of overwriting newer work.",
             "No migrations. The document is a Pydantic model and the activity "
             "log is written in the same transaction.",
-            "Nothing to operate: no broker, no cache, no second database.",
+            "Two tabs can edit different incidents without losing either edit.",
         ],
         costs=[
-            "Any write invalidates every other writer, even an unrelated one. "
-            "A filter click can reject a rename.",
-            "Clients poll every three seconds instead of being told.",
+            "A filter click can still reject a rename. Layout edits share a revision.",
+            "Tabs notify each other locally. Other browsers still need polling.",
             "One workspace and no users. Everyone who can reach the port shares it.",
         ],
         wrong_if="Two people edit at once and conflicts become routine. Split "
@@ -322,6 +321,7 @@ BETS = [
         proof=[
             "src/agent_core/workspace.py",
             "tests/test_recovery.py",
+            "tests/test_applications.py",
         ],
         workbench="One SQLite Workspace",
     ),

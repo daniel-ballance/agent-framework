@@ -13,8 +13,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from agent_core.console import Console
-from agent_core.domain.experiments import register_experiments
-from agent_core.domain.incident_tools import register_incidents
+from agent_core.domain import pages
 from agent_core.domain.stack import Layer, visible
 from agent_core.domain.study_tools import register_study
 from agent_core.forms import FORM_META, binding, edit_row
@@ -54,8 +53,8 @@ SYNC = binding(
 
 def register(server: FastMCP, console: Console) -> None:
     register_stack(server, console)
-    register_incidents(server, console)
-    register_experiments(server, console)
+    for app in pages.APPLICATIONS:
+        app.register(server, console)
     register_study(server, console)
     register_forms(server, console)
 

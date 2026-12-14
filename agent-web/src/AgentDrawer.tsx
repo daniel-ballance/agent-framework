@@ -1,3 +1,4 @@
+import { ApplicationContext } from "./ApplicationContext";
 import { RecordFocus } from "./catalog/shared";
 import { useContext } from "react";
 import { Builder } from "./LabContext";
@@ -71,6 +72,8 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
   const contextId = useId();
   const branchId = useId();
   const renameId = useId();
+  const app = view.application;
+  const target = useContext(ApplicationContext)?.selected;
   const busy = thread.running || thread.loading;
   const headingTitle = thread.displayTitle || "New conversation";
   const contextText = formatContext(view);
@@ -150,6 +153,10 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
         </h2>
         {!view.agentEnabled ? (
           <p className="history-only">Chat history · Assistant off</p>
+        ) : app?.privateChat ? (
+          <small className="thread-mode app-thread">
+            Practice chat · Only in this tab and role
+          </small>
         ) : !builder ? (
           <ChatTools
             thread={thread}
@@ -281,7 +288,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
             )}
           </div>
         )}
-        {branching && (
+        {!app?.privateChat && branching && (
           <form
             className="branch-form"
             onSubmit={async (e) => {
@@ -352,7 +359,8 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           </div>
         )}
       </div>
-      {!view.desk &&
+      {!app &&
+        !view.desk &&
         view.pendingChecks?.map(({ summary, automation }) => (
           <details className="check-review" key={automation.title}>
             <summary>Review check · {automation.title}</summary>
@@ -425,14 +433,20 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           dismiss={thread.dismiss}
         />
       )}
-      {view.agentEnabled && !view.desk && (
+      {view.agentEnabled && !view.desk && !app && (
         <details className="activity">
           <summary>Recent activity {wake.enabled && " · Automatic explanations on"}</summary>
           {view.recent.length ? (
             view.recent.slice(-5).map((entry, i) => (
               <p key={entry.seq || i} className="activity-item">
                 <span className={"actor " + entry.actor}>
-                  {entry.actor === "agent" ? "Agent" : "You"}
+                  {entry.actor === "agent"
+                    ? entry.elsewhere
+                      ? "Agent in another tab"
+                      : "Agent"
+                    : entry.elsewhere
+                      ? "Other tab"
+                      : "You"}
                 </span>{" "}
                 <span className="activity-text">{entry.text}</span>{" "}
                 <time dateTime={entry.at}>{activityTime.format(new Date(entry.at))}</time>
@@ -455,7 +469,36 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
       )}
       {view.agentEnabled && (
         <>
-          {view.desk ? (
+          {app ? (
+            <>
+              {thread.lines.length > 0 && (
+                <details className="activity app-questions">
+                  <summary>Try another question</summary>
+                  {app.questions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      disabled={busy}
+                      onClick={(event) => {
+                        event.currentTarget.closest("details")?.removeAttribute("open");
+                        draft.setText(q);
+                        drawer.composerRef.current?.focus();
+                      }}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </details>
+              )}
+              <div id={contextId} className="context-chip" role="status">
+                <Eye aria-hidden="true" />
+                <span>
+                  {target ? app.targets[target] : "Choose a record"} · Acting as {app.role}
+                </span>
+              </div>
+              <small className="chat-permissions">{app.reach}</small>
+            </>
+          ) : view.desk ? (
             <div id={contextId}>
               <ChatContext view={view} send={thread.send} busy={busy} />
             </div>
@@ -476,7 +519,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
               )}
             </div>
           )}
-          {!view.desk && (
+          {!app && !view.desk && (
             <small className="chat-permissions">
               {view.agentLabel === "Local guide"
                 ? "Read only · This guide can explain the exercises."

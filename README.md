@@ -25,15 +25,26 @@ From the introduction choose **Try the incident lab**. The bank needs the payrol
 
 **Reset example** restores the four fictional records. `make reset-demo` does the same in the practice database. Both keep saved views and conversations and invalidate old proposals. To rehearse a lost reply after the database commits, start the API with `AGENT_CORE_INTERRUPT_AFTER_SAVE=true make demo`. The client checks the stored decision before offering another action.
 
+### Review a contractor's access
+
+Choose **Try access review**. Open the same URL in a second tab. Leave the first tab as Operator and choose Manager in the second. Everything here is fictional.
+
+1. Ask **What stands out?** and check how Maya got permission to approve payments. Compare her direct access with membership in Platform admins.
+2. Ask **What should I do?** and then **Do it.** The operator's assistant sends a request for review. You can also select the permissions yourself and review the impact before submitting.
+3. Approve in the manager tab. Check that all five permissions are still active. Select simulated failure in the manager controls and advance the practice clock to Friday.
+4. Ask **Did it work?** One permission remains active. Retry it, undo the change and compare the two history entries. Try the Employee role to see the narrower view.
+
+The **Who decides?**, **Better answers** and **How it works** pages explain the exercise. Roles are switchable in each tab. They demonstrate approval rules without authenticating anyone. A page reload starts a new document with the operator role and a fresh practice chat.
+
 ### Test what the assistant does
 
 Open **Incident lab → Experiments** to compare manual and assistant calls, change permissions, approve or cancel a draft, inspect memory, introduce a competing edit and interrupt a reply. Each exercise runs on a fresh copy. This tab has its own local, read-only guide.
 
-Use [the evaluation guide](docs/evaluation.md) to prepare five first-time sessions with `make study SESSION=1`, run a disposable Chromium rehearsal with `make rehearse`, or test twelve incident scenarios with `make evaluate`. The default evaluation runs locally. Supplying `MODELS` opts into live providers.
+Use [the evaluation guide](docs/evaluation.md) to prepare five first-time sessions with `make study SESSION=1`, run a disposable Chromium rehearsal with `make rehearse`, or test twelve incident scenarios with `make evaluate`. Run `make evaluate-apps` to check each registered practice conversation or `make rehearse-access` for the two-tab exercise alone. The default evaluation runs locally. Supplying `MODELS` opts into live providers.
 
 ### Explore the tour
 
-Use `make api` for the full tour assistant with a configured provider. The local script supports the incident exercise, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Turn on **Builder** to see the wire log, permission level and page editor.
+Use `make api` for the full tour assistant with a configured provider. The local script supports both practice apps, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Turn on **Builder** to see the wire log, permission level and page editor.
 
 1. **Read the thesis.** The app opens on **Start Here → The Bets**. The page shows the argument, a diagram of one action reaching the server from two callers, and the ledger of eleven bets. Each tile opens the page that argues it.
 2. **Make one tool call by hand.** Open the **The Stack** tab and click the **Web** bar. The table filters to four rows and keeps keyboard focus. Open the **Wire** strip at the bottom of the window: the click is listed as `filter_stack {"layer":"Web"}` with the revision it produced. No model was involved.
@@ -50,7 +61,7 @@ Use `make api` for the full tour assistant with a configured provider. The local
 
 Browser Back and Forward reopen pages, workbenches and the Conversations directory without changing the active conversation. Each history entry remembers its stack filter and selection. A copied address shares only the destination. Addresses use the workbench name and page number, so a rename can break an older link.
 
-One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Visible tabs read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
+One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Access review keeps chats separate by document and role in a sibling `.private.db` file. Tabs announce revision numbers over BroadcastChannel. Visible tabs also read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
 
 The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **More → Make a copy** carries the messages into another conversation. Builder also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
 
@@ -60,7 +71,7 @@ A block action either stages activity for the agent's next turn or, if the block
 
 ## Choose a model
 
-Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident lab uses the local script. An explicit model applies to both. The Experiments guide and the dedicated study use local scripts. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
+Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident and access exercises use local scripts. An explicit model applies to the tour and both exercises. The Experiments guide and the dedicated study use local scripts. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
 
 | Value | Sign in on the API host | Integration |
 | --- | --- | --- |

@@ -1,3 +1,4 @@
+import { useApplication } from "./ApplicationContext";
 import type { RecordRef } from "./lib/conversation";
 import { useIncidentSelection } from "./LabContext";
 import { useCallback, useRef, useState } from "react";
@@ -71,12 +72,15 @@ export type DraftEntry = {
 export function useConsole(builder = true) {
   const { view, change, accept, refresh, setError, error, recovered } = useWorkspace();
   const lab = useIncidentSelection(view);
+  const appSelection = useApplication(view);
+  const app = view?.application;
   const [row, setRow] = useState<{ layout?: string; record?: RecordRef }>();
   const layout = view?.surface?.createSurface.surfaceId;
   const record = layout && row?.layout === layout ? row.record : undefined;
   const focus = { record, select: (next?: RecordRef) => setRow({ layout, record: next }) };
   const [wake, setWake] = useState(false);
-  const [selectedThread, setSelectedThread] = useState<string | null>(readInitialThread);
+  const [savedThread, setSelectedThread] = useState<string | null>(readInitialThread);
+  const selectedThread = app?.privateChat ? null : savedThread;
   const [draftThreadId, setDraftThreadId] = useState<string | null>(readInitialDraftId);
   const [draftTitle, setDraftTitleState] = useState<string>(
     () => readStorage(draftTitleStorageKey) ?? "",
@@ -123,12 +127,15 @@ export function useConsole(builder = true) {
     isDraft,
     builder,
     record,
-    incident: view?.desk ? lab.selection : undefined,
+    application: app
+      ? { key: app.key, role: app.role, selected: appSelection.selected }
+      : undefined,
+    incident: view?.desk && !app ? lab.selection : undefined,
     draftTitle,
     onDraftCommitted: handleDraftCommitted,
   });
 
-  const draftKey = selectedThread ?? "ongoing";
+  const draftKey = app?.privateChat && view ? view.ongoingId : (selectedThread ?? "ongoing");
   const text = drafts[draftKey] ?? "";
   const setText = useCallback(
     (value: string) => {
@@ -232,6 +239,7 @@ export function useConsole(builder = true) {
 
   return {
     focus,
+    appSelection,
     lab: { ...lab, recovered },
     change,
     view,

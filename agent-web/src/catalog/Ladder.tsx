@@ -95,6 +95,8 @@ export const ladderBlock = createComponentImplementation(
                           {[
                             "run_experiment",
                             "study_step",
+                            "manage_access",
+                            "switch_access_role",
                             "decide_incident",
                             "undo_incident",
                             "reset_incidents",

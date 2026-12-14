@@ -10,6 +10,7 @@
 import type { Block } from "../lib/console";
 import { automations } from "./Automations";
 import { experiments } from "./Experiments";
+import { access } from "./Access";
 import { incidents } from "./Incidents";
 import { bets } from "./Bets";
 import { flowBlock } from "./Flow";
@@ -30,6 +31,7 @@ const renderers = {
   Ladder: ladderBlock,
   Note: note,
   Automations: automations,
+  Access: access,
   Incidents: incidents,
   Experiments: experiments,
 } satisfies Record<Block["component"], unknown>;

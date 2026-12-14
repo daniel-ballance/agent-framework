@@ -31,6 +31,7 @@ const block = z
       "Automations",
       "Incidents",
       "Experiments",
+      "Access",
     ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
@@ -62,6 +63,21 @@ export type Preview = z.infer<typeof previewSchema>;
 
 // Mirrors agent_core.surface.Snapshot.
 export const viewSchema = z.object({
+  application: z
+    .object({
+      key: z.string(),
+      title: z.string(),
+      role: z.string(),
+      data: z.unknown(),
+      targets: z.record(z.string()),
+      dataset: z.string().nullish(),
+      selected: z.string().nullable(),
+      questions: z.array(z.string()),
+      reach: z.string(),
+      privateChat: z.boolean(),
+    })
+    .nullish(),
+  examples: z.array(z.object({ title: z.string(), label: z.string() })).optional(),
   experiment: experimentSchema.nullish(),
   study: z.enum(["ready", "working", "feedback", "done"]).nullish(),
   revision: z.number().int(),
@@ -107,6 +123,7 @@ export const viewSchema = z.object({
     z.object({
       seq: z.number().int(),
       actor: z.enum(["person", "agent"]),
+      elsewhere: z.boolean().optional(),
       at: z.string(),
       text: z.string(),
     }),

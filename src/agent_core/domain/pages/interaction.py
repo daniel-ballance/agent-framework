@@ -65,8 +65,8 @@ WORKBENCH_OVER_CHAT = workbench(
             """,
             excerpt(
                 "src/agent_core/agent.py",
-                "token = CURRENT_ACTOR.set",
-                "CURRENT_ACTOR.reset(token)",
+                "with CURRENT_ACTOR.set",
+                "return await handler(args)",
             ),
             """
             > **Try it:** click around a few pages, then ask “what have I

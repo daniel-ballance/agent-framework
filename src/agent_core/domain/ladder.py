@@ -88,6 +88,7 @@ RUNGS = [
             "read_console",
             "run_experiment",
             "render_inline",
+            "inspect_access",
             "find_incidents",
             "inspect_incident",
             "list_conversations",
@@ -130,6 +131,9 @@ RUNGS = [
         "page cannot show, and the person cannot do or undo them by hand.",
         unlocks=[
             "open_page",
+            "switch_access_role",
+            "request_access_change",
+            "manage_access",
             "propose_incident",
             "decide_incident",
             "undo_incident",

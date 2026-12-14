@@ -80,7 +80,7 @@ def agent_view(
     server: FastMCP,
     level: Level,
     *,
-    incident: bool = False,
+    tools: frozenset[str] | None = None,
     unattended: bool = False,
     simple: bool = False,
 ) -> FastMCP:
@@ -109,13 +109,15 @@ def agent_view(
         )
     if unattended:
         view.disable(names={"render_inline"})
-    if incident:
+    if tools is not None:
+        if not tools:
+            return view.disable(components={"tool"})
         view.enable(
-            names={"find_incidents", "inspect_incident", "propose_incident"},
+            names=set(tools),
             tags=allowed,
             only=True,
             components={"tool"},
         )
     else:
-        view.disable(tags={"incident"})
+        view.disable(tags={"application"})
     return view.disable(tags={"person", *(set(NEEDS) - allowed)})

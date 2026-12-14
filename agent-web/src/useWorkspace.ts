@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, type Action, type View } from "./lib/console";
+import { clearWire } from "./lib/wire";
 import { PRODUCT } from "./lib/product";
 import { restoreDestination, viewUrl } from "./lib/routes";
 
@@ -13,6 +14,7 @@ export function useWorkspace() {
   const [offline, setOffline] = useState(false);
   const latest = useRef<View | undefined>(undefined);
   const restoring = useRef(true);
+  const channel = useRef<BroadcastChannel | null>(null);
   const retry = useRef<(() => Promise<void>) | undefined>(undefined);
   const writing = useRef<Promise<View> | undefined>(undefined);
   const accept = useCallback((next: View, push = false) => {
@@ -34,6 +36,7 @@ export function useWorkspace() {
       JSON.stringify(prev.surface) === JSON.stringify(next.surface)
     )
       return;
+    if (prev?.application?.privateChat && prev.ongoingId !== next.ongoingId) clearWire();
     latest.current = next;
     setView(next);
   }, []);
@@ -54,6 +57,13 @@ export function useWorkspace() {
     let timer: number;
     let syncing = false;
     let traversal = 0;
+    // Only send an invalidation. Each window reads its own role-filtered data.
+    if (typeof window.BroadcastChannel === "function") {
+      channel.current = new window.BroadcastChannel("fieldwork-workspace");
+      channel.current.onmessage = ({ data }) => {
+        if (Number.isSafeInteger(data) && data > (latest.current?.revision ?? 0)) void refresh();
+      };
+    }
 
     // Coalesce rapid Back/Forward presses. Each MCP navigation needs the revision
     // after the preceding navigation, even if its result is no longer displayed.
@@ -103,6 +113,8 @@ export function useWorkspace() {
     return () => {
       retry.current = undefined;
       disposed = true;
+      channel.current?.close();
+      channel.current = null;
       window.clearTimeout(timer);
       window.removeEventListener("popstate", restore);
       window.removeEventListener("focus", refresh);
@@ -129,6 +141,7 @@ export function useWorkspace() {
         name !== "new_topic" &&
         !(name === "save_group" && args.replace);
       accept(next, push);
+      channel.current?.postMessage(next.revision);
       return next;
     } catch (e) {
       writing.current = undefined;
@@ -160,7 +173,10 @@ export function useWorkspace() {
     view,
     recovered,
     change,
-    accept,
+    accept(next: View) {
+      accept(next);
+      channel.current?.postMessage(next.revision);
+    },
     refresh,
     setError,
     error: error || (offline ? `Reconnecting to ${PRODUCT.name}…` : ""),

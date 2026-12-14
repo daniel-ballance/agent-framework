@@ -39,7 +39,7 @@ def test_the_agent_reaches_only_its_level(tmp_path: Path, level: Level) -> None:
         tool.name
         for tool in tools
         if any(tag in tool.tags and needed <= level for tag, needed in NEEDS.items())
-        and not tool.tags.intersection({"incident", "person"})
+        and not tool.tags.intersection({"application", "person"})
     }
     # The person keeps every tool at every level.
     assert theirs == {tool.name for tool in tools}
