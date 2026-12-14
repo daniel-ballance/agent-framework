@@ -82,3 +82,7 @@ The Python tests cover parity between direct calls and agent calls with Pydantic
 - [AGENTS.md](AGENTS.md): the file map and the contracts that must stay true.
 - [docs/adapting.md](docs/adapting.md): recipes for replacing the subject with your own system.
 - [docs/architecture.md](docs/architecture.md): how the pieces fit and what to build next.
+
+## License
+
+[MIT](LICENSE). The web guidance vendored under `.agents/skills/` comes from Google and keeps its own [Apache 2.0 license](.agents/skills/LICENSE).

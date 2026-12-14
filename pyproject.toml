@@ -5,6 +5,8 @@ description = "Shared MCP workbenches for humans and Pydantic AI agents"
 authors = [
     { name = "daniel-ballance" }
 ]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.15"
 dependencies = [
     "a2ui-core>=0.9.0",
