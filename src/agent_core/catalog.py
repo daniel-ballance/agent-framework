@@ -1,4 +1,4 @@
-"""Built-in tech-showcase datasets, sections, and notes for Fieldwork."""
+"""Built-in tech-showcase sections and datasets for Fieldwork."""
 
 from typing import Literal
 
@@ -6,15 +6,19 @@ from pydantic import BaseModel
 
 OVERVIEW = "Stack Overview"
 Dataset = Literal[
-    "MCP & FastMCP",
-    "AG-UI & Streaming",
-    "A2UI 1.0 Surfaces",
-    "React 19 & State",
-    "Modern Web & CSS",
-    "Pydantic AI & Harness",
-    "FastAPI & Pydantic v2",
-    "SQLite & Concurrency",
-    "Demo Walkthroughs",
+    "MCP vs. Separate API",
+    "MCP Tool Registry",
+    "AG-UI Wire Lifecycle",
+    "A2UI vs. Generated JSX",
+    "A2UI Catalog",
+    "Client & Shared State",
+    "Web Platform Primitives",
+    "Pydantic AI vs. Alternatives",
+    "Agent Capabilities & Providers",
+    "Backend Routes & Guards",
+    "SQLite Concurrency Guards",
+    "MCP Form Demos",
+    "Verification Toolchain",
     "Testing & Evals",
     "Sync & Polling Sandbox",
 ]
@@ -22,7 +26,7 @@ Dataset = Literal[
 SECTIONS = {
     "Protocols & Streaming": [
         OVERVIEW,
-        "MCP & FastMCP",
+        "MCP for UI (FastMCP)",
         "AG-UI & Streaming",
     ],
     "UI & Web Platform": [
@@ -31,136 +35,15 @@ SECTIONS = {
         "Modern Web & CSS",
     ],
     "Agent & Backend": [
-        "Pydantic AI & Harness",
+        "Python & Pydantic AI",
         "FastAPI & Pydantic v2",
         "SQLite & Concurrency",
     ],
     "Demos & Tooling": [
-        "Demo Walkthroughs",
+        "MCP Form Demos",
         "Testing & Evals",
         "Sync & Polling Sandbox",
     ],
-}
-
-OVERVIEW_NOTES = {
-    "Overview": (
-        "Fieldwork is a shared workbench where a person and a Pydantic AI assistant "
-        "operate the same workspace through the same MCP tools. Every page in this "
-        "console explains and demonstrates the technologies powering this "
-        "repository.\n\n"
-        "Try it: click a layer bar or filter the table below -- both call FastMCP "
-        "over Streamable HTTP and update this A2UI 1.0 surface in place without "
-        "calling a model or losing keyboard focus. Select a technology row to see "
-        "the Assistant's context chip and Recent activity update."
-    ),
-    "Catalog": (
-        "Multi-page workbenches store per-visit filter and selection state in "
-        "browser history (outside the URL) keyed by a SHA-256 layout hash. Use Back "
-        "and Forward to restore each page's filter cleanly, or click Duplicate to "
-        "edit to customize blocks, pin a layer filter, or add your own notes."
-    ),
-}
-
-NOTES: dict[Dataset, str] = {
-    "MCP & FastMCP": (
-        "FastMCP registers one tool server for both callers: the React UI connects "
-        "over Streamable HTTP at /mcp/ (@modelcontextprotocol/client), while "
-        "Pydantic AI connects in-process via MCP(local=server). Every manual action "
-        "works even when AGENT_CORE_MODEL is empty.\n\n"
-        "Tools can also attach _meta['agent-core/form'] so the browser discovers "
-        "validated row-edit dialogs dynamically via MCP tools/list -- try the live "
-        "form demos under Demos & Tooling."
-    ),
-    "AG-UI & Streaming": (
-        "Chat runs stream over /ag-ui via ag-ui-protocol, Pydantic AI's "
-        "AGUIAdapter, and @ag-ui/client (HttpAgent). The browser sends only the new "
-        "user prompt plus advisory state (revision, modified previews, optional "
-        "title); the server loads authoritative history from SQLite and budgets "
-        "each turn independently.\n\n"
-        "Try it: open the Assistant drawer and ask 'Show the Python stack in a "
-        "preview.' render_inline streams an interactive A2UI card into the thread "
-        "without editing the page until you promote it."
-    ),
-    "A2UI 1.0 Surfaces": (
-        "Python compiles each page into a validated A2UI 1.0 CreateSurfaceMessage "
-        "(a2ui-core) targeting our custom catalog urn:agent-core:console:v1 rather "
-        "than the Basic Catalog. Components bind to slices of dataModel via JSON "
-        "pointers (@path), keeping definitions declarative with zero executable "
-        "UI code.\n\n"
-        "When data changes on the same page, Surface.tsx feeds updateDataModel into "
-        "@a2ui/web_core's MessageProcessor so focus and scroll stay intact."
-    ),
-    "React 19 & State": (
-        "The web shell (agent-web/) uses React 19, TypeScript, and Zod. Every MCP "
-        "payload is validated with Zod schemas at the boundary, React 19 hoists "
-        "<title> per page, and useWorkbenchEditor queues in-place autosave edits so "
-        "rapid clicks never race.\n\n"
-        "Try it: click Duplicate to edit on any built-in page, rename the workbench "
-        "inline, reorder blocks, or add a page -- every edit autosaves via "
-        "save_group."
-    ),
-    "Modern Web & CSS": (
-        "Guided by Modern Web Guidance, Fieldwork favors native browser primitives "
-        "over heavy UI libraries: <dialog>.showModal() with closedby='any' light "
-        "dismiss, CSS @container queries that restack tables inside narrow panes, "
-        "zero-JS <details>/<summary> disclosures, inert while streaming, and "
-        "axe-core checks.\n\n"
-        "Try it: resize the pane or open a row-edit dialog under Demos & Tooling to "
-        "see native focus trapping and container-aware table cards."
-    ),
-    "Pydantic AI & Harness": (
-        "agent.py wires a reusable Pydantic AI Agent with two capabilities: "
-        "MCP(local=server) for in-process tools and TurnContext(AbstractCapability), "
-        "which injects workspace activity since the thread's previous turn and sets "
-        "actor='assistant' around agent tool calls.\n\n"
-        "pydantic-ai-harness adds SqliteConversationStore (Ongoing topics, Branch "
-        "off forks, rename sync) and StepPersistence checkpoints. AGENT_CORE_MODEL "
-        "chooses ChatGPT Codex, Claude, Google AI, Grok, or manual mode."
-    ),
-    "FastAPI & Pydantic v2": (
-        "FastAPI (api.py) runs under Uvicorn, mounting FastMCP's stateless HTTP app "
-        "at /mcp, serving AG-UI SSE at /ag-ui, and exposing /health for readiness "
-        "probes.\n\n"
-        "Portable workbench definitions (Group, Page, Block) use Pydantic v2 with "
-        "extra='forbid', StringConstraints, and model validators so imported JSON "
-        "cannot inject unknown fields, arbitrary tools, or executable code."
-    ),
-    "SQLite & Concurrency": (
-        "One local SQLite file (.agent-core/workspace.sqlite3) stores workspace "
-        "state, conversations, and step checkpoints. Every write runs inside "
-        "BEGIN IMMEDIATE and checks state.revision == revision so stale tabs or "
-        "concurrent agent calls fail safely instead of clobbering newer edits.\n\n"
-        "A separate surface_revision bumps only on layout changes, letting A2UI "
-        "refresh data in place. The 50 most recent mutations stay in Recent "
-        "activity."
-    ),
-    "Demo Walkthroughs": (
-        "Live MCP Form Demo #1: This report is backed by SQLite and bound to the "
-        "update_demo_status MCP tool via _meta['agent-core/form']. The browser "
-        "discovers its fields, labels, and enum options dynamically through MCP "
-        "tools/list.\n\n"
-        "Try it: click Update demo on any row to edit it in a native <dialog>, or "
-        "ask the Assistant 'Mark Inline preview as Explored and keep its focus.' "
-        "Open Recent activity to compare actor ('You' vs 'Assistant') and diffs."
-    ),
-    "Testing & Evals": (
-        "Live MCP Form Demo #2: Fieldwork verifies the stack with pytest, "
-        "pydantic-evals (direct vs. agent MCP parity), vitest + jsdom + axe-core "
-        "(Python-generated A2UI rendered in React), ruff, ty, deptry, vulture, "
-        "oxlint, oxfmt, knip, and Hypragent import-boundary gates (make check / "
-        "make gate-full).\n\n"
-        "Try it: click Update scenario below or ask the Assistant 'Move EVAL-01 to "
-        "Verified and keep its runner.'"
-    ),
-    "Sync & Polling Sandbox": (
-        "Live MCP Form Demo #3: This sandbox demonstrates integer bounds (1-60) and "
-        "enum choices generated directly from FastMCP's JSON Schema "
-        "(update_sync_demo). Both HTML5 form validation and server-side Pydantic "
-        "validation enforce the same constraints and optimistic revision check.\n\n"
-        "These rows are safe sandbox records in SQLite (they do not alter live "
-        "browser timers). Click Tune sandbox or ask 'Set Active thread to 10 "
-        "seconds and keep its mode.'"
-    ),
 }
 
 
@@ -177,13 +60,27 @@ def report(title: str, columns: str, *rows: str) -> Report:
 
 
 REPORTS: dict[Dataset, Report] = {
-    "MCP & FastMCP": report(
-        "Shared MCP tool groups",
+    "MCP vs. Separate API": report(
+        "MCP-Driven UI vs. Separate REST + Agent API",
+        "Dimension|Separate REST + Agent Wrappers|Shared FastMCP Server (Fieldwork)",
+        "Feature parity|Easy to drift; agent lags behind UI|"
+        "Guaranteed by construction — one Python function per action",
+        "Manual / no-LLM mode|Works via REST, separate code path|"
+        "Works identically over /mcp/ with AGENT_CORE_MODEL empty",
+        "Validation & revisions|Duplicated across REST and tool schemas|"
+        "Single Pydantic schema + SQLite revision transaction",
+        "UI form generation|Hand-coded modal per endpoint|"
+        "Discovered dynamically via tools/list + _meta['agent-core/form']",
+        "Main trade-off|More glue code & duplicate tests|"
+        "JSON-RPC overhead; must keep local chrome out of MCP",
+    ),
+    "MCP Tool Registry": report(
+        "Shared MCP tool groups (20 tools total)",
         "Tool group|Tools|Callers|Contract",
         "Workspace reads|read_console, render_inline|Browser & Agent|"
-        "readOnlyHint; Snapshot or inline Preview",
+        "readOnlyHint; returns Snapshot or inline Preview",
         "Stack filtering|filter_stack, select_technology|Browser & Agent|"
-        "Revision-checked SQLite + A2UI update",
+        "Revision-checked SQLite update + A2UI refresh",
         "Workbench authoring|save_group, add_component, archive_group, "
         "restore_group, delete_group|Browser & Agent|"
         "Strict Pydantic v2; built-ins stay locked",
@@ -191,112 +88,154 @@ REPORTS: dict[Dataset, Report] = {
         "rename_conversation, new_topic, list_conversations, read_conversation, "
         "update_preview|Browser & Agent|Shared SQLite threads, branches & previews",
         "Schema-driven forms|update_demo_status, update_eval_scenario, "
-        "update_sync_demo|Browser & Agent|Discovered via _meta['agent-core/form']",
+        "update_sync_demo|Browser & Agent|Advertised via _meta['agent-core/form']",
     ),
-    "AG-UI & Streaming": report(
-        "AG-UI event stream",
+    "AG-UI Wire Lifecycle": report(
+        "AG-UI wire lifecycle (/ag-ui)",
         "Event|Direction|Payload|Purpose in Fieldwork",
-        "Run request|Browser -> API|threadId, user prompt, Cursor|"
-        "Starts one turn against server-held history",
-        "TEXT_MESSAGE_*|API -> Browser|Streamed assistant deltas|"
-        "Renders incremental replies in the drawer",
-        "TOOL_CALL_*|API -> Browser|toolCallId, args, result|"
-        "Matches render_inline cards to tool results",
-        "STATE_SNAPSHOT|API -> Browser|Fresh Snapshot + A2UI surface|"
-        "Syncs shared view after agent tool mutations",
-        "RUN_FINISHED|API -> Browser|Run completion signal|"
-        "Finalizes turn metadata & recovery state",
+        "Run request|Browser → API|threadId, user prompt, Cursor|"
+        "Starts one turn against server-held SQLite history",
+        "TEXT_MESSAGE_*|API → Browser|Streamed agent text deltas|"
+        "Renders incremental replies in the Agent drawer",
+        "TOOL_CALL_*|API → Browser|toolCallId, args, result|"
+        "Matches render_inline results to live preview cards",
+        "STATE_SNAPSHOT|API → Browser|Fresh Snapshot + A2UI surface|"
+        "Syncs shared workspace after agent tool mutations",
+        "RUN_FINISHED|API → Browser|Run completion signal|"
+        "Finalizes turn location, activity cursor & recovery state",
     ),
-    "A2UI 1.0 Surfaces": report(
-        "Catalog urn:agent-core:console:v1",
-        "Component|Data binding|Interactive action|Purpose",
-        "Column|children IDs|--|Root layout wrapping each BlockSlot",
-        "Summary|/stack or /scopeN|--|Total, Runtime, and Tooling KPI counts",
+    "A2UI vs. Generated JSX": report(
+        "Custom A2UI Catalog vs. Agent-Generated UI",
+        "Dimension|Agent-Generated JSX / HTML|A2UI Basic Catalog|"
+        "Custom Catalog (Fieldwork)",
+        "Security boundary|High risk (XSS, arbitrary code)|Safe declarative tree|"
+        "Safe declarative tree + strict extra='forbid'",
+        "Focus & accessibility|Fragile; often breaks ARIA/focus|"
+        "Depends on layout choices|Tested with axe-core; updateDataModel keeps focus",
+        "Token efficiency|High token cost per component|Verbose layout nesting|"
+        "Compact domain blocks (Summary, Layers, StackTable, Records, Note)",
+        "Portability (JSON)|Not safely importable|Portable|"
+        "Portable & reviewable; excludes credentials and lock authority",
+        "Trade-off|Unlimited visuals, brittle UX|Generic primitives|"
+        "New block types require an engineer to register them",
+    ),
+    "A2UI Catalog": report(
+        "Registered components (urn:agent-core:console:v1)",
+        "Component|Data binding|Interactive MCP action|Purpose",
+        "Column|children IDs|—|Root layout wrapping each editable BlockSlot",
+        "Summary|/stack or /scopeN|—|Total, Runtime, and Tooling KPI counts",
         "Layers|/stack or /scopeN|filter_stack|"
         "Clickable layer bars (Protocols, Python, Web)",
         "StackTable|/stack or /scopeN|filter_stack, select_technology|"
         "Filterable, selectable technology catalog",
         "Records|/recordsN|Discovered _meta forms|"
         "Dataset table with optional MCP row dialog",
-        "Note|text prop|Editable in place|Explanatory prose block (up to 1,000 chars)",
+        "Note|text prop|Editable in place|"
+        "Structured prose (headings, lists, code, callouts; max 4,000 chars)",
     ),
-    "React 19 & State": report(
+    "Client & Shared State": report(
         "Client & shared state boundaries",
-        "State|Storage|Sync cadence|What it owns",
+        "State|Where it lives|Sync cadence|What it owns",
         "Workspace & pages|SQLite (.agent-core/)|MCP poll (3s) + focus|"
-        "Active page, filters, selection & activity",
+        "Active page, filters, selection, workbenches & activity",
         "Conversation history|SQLite (Harness)|MCP poll (4s) / AG-UI|"
-        "Messages, turn locations & branch markers",
+        "Messages, turn locations, branch markers & preview overrides",
         "Selected thread|sessionStorage|Tab-local|"
-        "Which thread is shown in this tab's drawer",
+        "Which thread is displayed in this tab's Agent drawer",
         "Drawer layout|localStorage|Browser-local|"
-        "Open/closed, wide, and expanded drawer prefs",
+        "Open/closed, wide, and expanded drawer preferences",
         "Page context|history.state|Back / Forward popstate|"
-        "Per-visit filter & selection by layout hash",
+        "Per-visit filters & selection keyed by layout SHA-256",
     ),
-    "Modern Web & CSS": report(
-        "Web platform primitives",
+    "Web Platform Primitives": report(
+        "Native web platform primitives in Fieldwork",
         "Primitive|Where used|Replaces|Accessibility & UX benefit",
         "<dialog> + showModal()|Row forms, delete confirm, mobile nav|"
-        "Custom focus traps|Native top layer, Esc & closedby='any'",
+        "Custom modal & focus traps|Native top layer, Esc & closedby='any'",
         "@container queries|StackTable & Records tables|"
-        "Viewport-only breakpoints|Restacks tables inside narrow preview cards",
+        "Viewport-only media queries|Restacks tables inside narrow preview cards",
         "<details> / <summary>|Recent activity, Advanced, Archive|"
         "JS accordion widgets|Zero-JS disclosure with native keyboard UX",
-        "inert attribute|PreviewCard during assistant runs|"
-        "Manual tabIndex stripping|Blocks stale preview clicks while streaming",
-        "axe-core + ARIA|Surface.test.tsx & shell|Manual-only checks|"
-        "Automated landmark, table & target audits",
+        "inert attribute|PreviewCard while Agent runs|"
+        "Manual tabIndex stripping|Blocks stale preview clicks during streaming",
+        "axe-core + ARIA|Surface.test.tsx & shell controls|"
+        "Manual-only audits|Automated landmark, table, focus & target checks",
     ),
-    "Pydantic AI & Harness": report(
-        "Agent capabilities & providers",
+    "Pydantic AI vs. Alternatives": report(
+        "Why Python + Pydantic AI over alternatives",
+        "Option|Strength|Why Fieldwork chose / passed",
+        "Raw LLM SDK calls|Minimal abstraction|"
+        "Passed — forces hand-rolling MCP plumbing, AG-UI streaming, and history",
+        "Graph / chain DSLs|Visual workflow orchestration|"
+        "Passed — adds DSL indirection when plain Python control flow is clearer",
+        "TypeScript-only agent|Single language runtime|"
+        "Passed — FastMCP, Pydantic v2, a2ui-core & pydantic-evals lead in Python",
+        "Pydantic AI + Harness|Typed Agent, Capabilities, AG-UI, SQLite store|"
+        "Chosen — shared Pydantic schemas, in-process MCP, fast FunctionModel evals",
+    ),
+    "Agent Capabilities & Providers": report(
+        "Pydantic AI capabilities & subscription providers",
         "Component|Package / module|Role|Runtime behavior",
         "MCP(local=server)|pydantic-ai-slim|In-process MCP client|"
-        "Calls the exact same FastMCP tool server",
+        "Calls the exact same FastMCP tool server as React",
         "TurnContext|agent_core.agent|AbstractCapability|"
-        "Injects activity delta & actor='assistant'",
+        "Injects unconsumed activity delta & sets actor='agent'",
         "SqliteConversationStore|pydantic-ai-harness|Durable thread store|"
-        "Persists messages, forks, titles & metadata",
+        "Persists messages, forks, titles & turn location metadata",
         "StepPersistence|pydantic-ai-harness|Checkpoint ledger|"
-        "Records step snapshots & tool-effect ledger",
-        "Subscription adapters|agent_core.providers|Model resolver|"
-        "chatgpt:, claude:, google-ai:, x: or manual",
+        "Records step snapshots & tool-effect ledger in SQLite",
+        "Provider adapters|agent_core.providers|Model resolver|"
+        "chatgpt:, claude:, google-ai:, x:, native names, or manual mode",
     ),
-    "FastAPI & Pydantic v2": report(
-        "Backend routes & schema guards",
+    "Backend Routes & Guards": report(
+        "FastAPI endpoints & Pydantic v2 schema guards",
         "Surface|Technology|Validation / guard|Behavior",
         "/mcp|FastAPI + FastMCP|Tool input JSON Schema|"
-        "Stateless Streamable HTTP mount + lifespan",
+        "Stateless Streamable HTTP mount sharing server lifespan",
         "/ag-ui|FastAPI + AGUIAdapter|Cursor + UsageLimits|"
-        "SSE chat stream; returns 503 when disabled",
+        "SSE agent stream; returns 503 when model is disabled",
         "/health|FastAPI|HealthResponse model|"
-        "Returns status=ok for Hypragent live probe",
+        "Returns status=ok for Hypragent live readiness probe",
         "Group / Page / Block|Pydantic v2|extra='forbid' + validators|"
         "Strict portable workbench JSON (10 pages x 12 blocks max)",
         "Settings|pydantic-settings|AGENT_CORE_* env / .env|"
-        "Server-only model & SQLite path selection",
+        "Server-only model & SQLite path; zero browser credentials",
     ),
-    "SQLite & Concurrency": report(
-        "Revisioned persistence",
+    "SQLite Concurrency Guards": report(
+        "SQLite storage & optimistic concurrency guards",
         "Mechanism|Table / field|Concurrency guard|Why it matters",
         "Workspace snapshot|workspace (id=1)|BEGIN IMMEDIATE + revision|"
-        "Prevents lost updates across tabs & agent",
+        "Prevents lost updates across tabs and Agent runs",
         "Surface identity|surface_revision|Bumps on layout change only|"
-        "Enables focus-preserving updateDataModel",
+        "Enables focus-preserving A2UI updateDataModel refreshes",
         "Activity trail|recent (max 50)|Monotonic seq + actor + UTC|"
-        "Drives Recent activity & TurnContext delta",
+        "Drives Recent activity & TurnContext unconsumed delta",
         "Conversation tree|SqliteConversationStore|record_version check|"
-        "Protects Branch off from concurrent edits",
+        "Protects Branch off forks against concurrent edits",
         "Step checkpoints|SqliteStepStore|Per-run step snapshots|"
-        "Supports safe manual recovery after reload",
+        "Supports safe manual recovery after reload without replay",
     ),
-    "Demo Walkthroughs": report(
-        "Hands-on demo checklist",
+    "MCP Form Demos": report(
+        "Interactive walkthrough checklist",
         "Demo|Technology|Focus|Status",
         "Layer filter|A2UI + FastMCP|Direct UI|Try next",
-        "Inline preview|AG-UI + A2UI|Assistant|Try next",
+        "Inline preview|AG-UI + A2UI|Agent|Try next",
         "Branch topic|Pydantic AI Harness|Conversations|Try next",
         "In-place edit|React 19 + Pydantic|Workbenches|Try next",
+    ),
+    "Verification Toolchain": report(
+        "Static, contract, eval & live verification layers",
+        "Layer|Tools|What it verifies|Cadence",
+        "Python static|ruff, ty (all=error), deptry, vulture|"
+        "Formatting, strict types, unused deps & dead code|make check",
+        "Web static|oxfmt, oxlint, tsc, knip, vite build|"
+        "Formatting, strict TS, dead exports & production bundle|make check",
+        "Backend & evals|pytest, hypothesis, pydantic-evals|"
+        "Direct vs. Agent parity, SQLite revisions, CLI fixtures|make test",
+        "Cross-wire UI|vitest, jsdom, Testing Library, axe-core|"
+        "Python A2UI JSON in React, AG-UI SSE, accessibility|make test",
+        "Architecture & live|Hypragent boundaries, startup budget, /health|"
+        "Import isolation, lazy leaf import, live Uvicorn probe|make gate-full",
     ),
     "Testing & Evals": report(
         "Verification & eval scenarios",

@@ -31,17 +31,17 @@ vi.mock("./lib/conversation", async (importOriginal) => {
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
-    groups: ["Stack Overview", "Demo Walkthroughs"],
+    groups: ["Stack Overview", "MCP Form Demos"],
     builtIns: {
       "Stack Overview": ["Overview", "Catalog"],
-      "Demo Walkthroughs": ["Hands-on demo checklist"],
+      "MCP Form Demos": ["Live Schema-Driven Form"],
     },
     sections: {
       "Protocols & Streaming": ["Stack Overview"],
-      "Demos & Tooling": ["Demo Walkthroughs"],
+      "Demos & Tooling": ["MCP Form Demos"],
     },
     destinations: {},
-    datasets: ["Demo Walkthroughs"],
+    datasets: ["MCP Form Demos"],
     locked: true,
     agentEnabled: true,
     agentLabel: "GPT-6.1 Terra · Low",
@@ -176,11 +176,11 @@ test("drawer persists open/width across reload, preserves draft across navigatio
   });
 
   const first = render(<App />);
-  const aside = await screen.findByRole("complementary", { name: "Assistant" });
+  const aside = await screen.findByRole("complementary", { name: "Agent" });
   expect(aside.className).toContain("show");
 
   // Widen drawer and type a draft in Ongoing.
-  fireEvent.click(screen.getByRole("button", { name: "Widen assistant" }));
+  fireEvent.click(screen.getByRole("button", { name: "Widen agent" }));
   expect(aside.className).toContain("wide");
 
   const composer = screen.getByLabelText("Message");
@@ -189,14 +189,14 @@ test("drawer persists open/width across reload, preserves draft across navigatio
   // Navigate to Conversations directory: drawer stays open, wide, on Ongoing, with draft intact.
   fireEvent.click(screen.getByRole("link", { name: "Conversations" }));
   await screen.findByRole("heading", { name: "Conversations" });
-  expect(screen.getByRole("complementary", { name: "Assistant" }).className).toContain("wide");
+  expect(screen.getByRole("complementary", { name: "Agent" }).className).toContain("wide");
   expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Unsent draft");
 
   // Reload (unmount + remount): open + wide persist from localStorage.
   first.unmount();
   vi.mocked(call).mockResolvedValue(page1);
   render(<App />);
-  const reloadedAside = await screen.findByRole("complementary", { name: "Assistant" });
+  const reloadedAside = await screen.findByRole("complementary", { name: "Agent" });
   expect(reloadedAside.className).toContain("wide");
 
   // Focus a page control, press Escape inside drawer, verify focus returns.
@@ -204,13 +204,13 @@ test("drawer persists open/width across reload, preserves draft across navigatio
   refreshBtn.focus();
   // Press Ctrl+/ to close, then Ctrl+/ to open and focus composer, then Escape to return focus.
   fireEvent.keyDown(window, { key: "/", ctrlKey: true });
-  expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+  expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull();
   refreshBtn.focus();
   fireEvent.keyDown(window, { key: "/", ctrlKey: true });
   const reopenedComposer = await screen.findByLabelText("Message");
   expect(document.activeElement).toBe(reopenedComposer);
   fireEvent.keyDown(reopenedComposer, { key: "Escape" });
-  expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+  expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull();
   expect(document.activeElement).toBe(refreshBtn);
 });
 
@@ -249,7 +249,7 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   // Open a conversation from directory: opens expanded without leaving directory.
   const convBtn = await screen.findByRole("button", { name: /^Python stack review/ });
   fireEvent.click(convBtn);
-  const aside = await screen.findByRole("complementary", { name: "Assistant" });
+  const aside = await screen.findByRole("complementary", { name: "Agent" });
   expect(aside.className).toContain("expanded");
   expect(await screen.findByText("Explain the Python stack")).toBeTruthy();
 
@@ -257,7 +257,7 @@ test("opening from directory expands, navigating docks, Fork stays on page, New 
   fireEvent.click(screen.getByRole("button", { name: "Protocols & Streaming" }));
   fireEvent.click(screen.getByRole("link", { name: "Stack Overview" }));
   await screen.findByRole("heading", { name: "Stack Overview" });
-  const dockedAside = screen.getByRole("complementary", { name: "Assistant" });
+  const dockedAside = screen.getByRole("complementary", { name: "Agent" });
   expect(dockedAside.className).not.toContain("expanded");
   expect(screen.getByText("Explain the Python stack")).toBeTruthy();
 
@@ -312,7 +312,7 @@ test("unfinished new conversation stays reachable as a per-tab draft without cal
   // Switch back to Ongoing, then dock the drawer to see the directory.
   fireEvent.click(screen.getByRole("button", { name: "Ongoing" }));
   expect(document.activeElement).toBe(screen.getByLabelText("Message"));
-  fireEvent.click(screen.getByRole("button", { name: "Dock assistant" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dock agent" }));
 
   // The unsent draft appears at the top of the directory and reopens with its text intact.
   const draftRow = await screen.findByRole("button", { name: /Draft note to keep/ });
@@ -349,7 +349,7 @@ test("thread switching focuses composer, preserves return focus, and Escape clos
   // Escape closes drawer and returns focus to refreshBtn (even if focus fell to body).
   (document.activeElement as HTMLElement).blur();
   fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
+  expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull();
   expect(document.activeElement).toBe(refreshBtn);
 });
 
@@ -436,13 +436,11 @@ test("mobile auto-dismiss does not overwrite saved drawer preference in localSto
   });
 
   render(<App />);
-  await screen.findByRole("complementary", { name: "Assistant" });
+  await screen.findByRole("complementary", { name: "Agent" });
 
   // Navigating on a phone hides the drawer temporarily without writing open: false.
   fireEvent.click(screen.getByRole("link", { name: "Catalog" }));
-  await waitFor(() =>
-    expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull(),
-  );
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull());
   const saved = JSON.parse(localStorage.getItem("fieldwork.assistant.drawer") ?? "{}");
   expect(saved.open).toBe(true);
 });
@@ -482,7 +480,7 @@ test("opening a saved conversation carries its directory title immediately durin
   const convBtn = await screen.findByRole("button", { name: /^Python stack review/ });
   fireEvent.click(convBtn);
 
-  const aside = await screen.findByRole("complementary", { name: "Assistant" });
+  const aside = await screen.findByRole("complementary", { name: "Agent" });
   expect(within(aside).getByText("Python stack review")).toBeTruthy();
   expect(within(aside).queryByText("New conversation")).toBeNull();
 
@@ -522,7 +520,7 @@ test("earlier topic refreshes when its server version changes and stays chronolo
           content_version: earlierVersion,
           contentVersion: earlierVersion,
           messages: [],
-          lines: [{ id: "old1", role: "Assistant", text: earlierText }],
+          lines: [{ id: "old1", role: "Agent", text: earlierText }],
           changes: {},
           turns: [],
           branches: [],
@@ -626,9 +624,9 @@ test("closing and reopening the drawer preserves reading position when scrolled 
   fireEvent.scroll(log);
 
   // Close and reopen drawer.
-  fireEvent.click(screen.getByRole("button", { name: "Close assistant" }));
-  expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Assistant" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close agent" }));
+  expect(screen.queryByRole("complementary", { name: "Agent" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Agent" }));
 
   const reopenedLog = await screen.findByRole("log", { name: "Conversation" });
   expect(reopenedLog.scrollTop).toBe(120);
@@ -650,7 +648,7 @@ test("context chip, location markers, activity actors, branch marker reopening, 
         at: "2026-12-13T10:01:00Z",
         text: "Filtered to Web (3 technologies)",
       },
-      { seq: 3, actor: "assistant", at: "2026-12-13T10:02:00Z", text: "Selected React 19" },
+      { seq: 3, actor: "agent", at: "2026-12-13T10:02:00Z", text: "Selected React 19" },
     ],
   });
   vi.mocked(call).mockResolvedValue(filteredView);
@@ -660,7 +658,7 @@ test("context chip, location markers, activity actors, branch marker reopening, 
     updated: "2026-12-13T12:00:00Z",
     source: "ongoing",
     source_label: "Ongoing",
-    origin_location: "Demo Walkthroughs",
+    origin_location: "MCP Form Demos",
   });
   vi.mocked(readConversation).mockImplementation(async (id) => {
     if (id === "chat-branch-1") {
@@ -672,20 +670,20 @@ test("context chip, location markers, activity actors, branch marker reopening, 
         messages: [],
         lines: [
           { id: "b1", role: "You", text: "First prompt" },
-          { id: "b2", role: "Assistant", text: "Reply 1" },
+          { id: "b2", role: "Agent", text: "Reply 1" },
           { id: "b3", role: "You", text: "Now on demos" },
         ],
         changes: {},
         turns: [
           { index: 0, location: "Stack Overview › Overview" },
-          { index: 1, location: "Demo Walkthroughs" },
+          { index: 1, location: "MCP Form Demos" },
         ],
         branches: [],
         source: "ongoing",
         source_label: "Ongoing",
         sourceLabel: "Ongoing",
-        origin_location: "Demo Walkthroughs",
-        originLocation: "Demo Walkthroughs",
+        origin_location: "MCP Form Demos",
+        originLocation: "MCP Form Demos",
         earlier: [],
         exists: true,
       };
@@ -698,13 +696,13 @@ test("context chip, location markers, activity actors, branch marker reopening, 
       messages: [],
       lines: [
         { id: "u1", role: "You", text: "First prompt" },
-        { id: "a1", role: "Assistant", text: "Reply 1" },
+        { id: "a1", role: "Agent", text: "Reply 1" },
         { id: "u2", role: "You", text: "Now on demos" },
       ],
       changes: {},
       turns: [
         { index: 0, location: "Stack Overview › Overview" },
-        { index: 1, location: "Demo Walkthroughs" },
+        { index: 1, location: "MCP Form Demos" },
       ],
       branches: [{ id: "chat-branch-1", title: "Explore React 19", after_turn: 2 }],
       source: null,
@@ -718,7 +716,7 @@ test("context chip, location markers, activity actors, branch marker reopening, 
   });
 
   render(<App />);
-  const aside = await screen.findByRole("complementary", { name: "Assistant" });
+  const aside = await screen.findByRole("complementary", { name: "Agent" });
 
   // Point 1: Live context chip above composer.
   expect(
@@ -726,19 +724,19 @@ test("context chip, location markers, activity actors, branch marker reopening, 
   ).toBeTruthy();
 
   // Point 2: Durable location marker before the user message where location changed.
-  expect(await within(aside).findByText("On Demo Walkthroughs")).toBeTruthy();
+  expect(await within(aside).findByText("On MCP Form Demos")).toBeTruthy();
 
-  // Point 3: Recent activity shows actor ("You" and "Assistant").
+  // Point 3: Recent activity shows actor ("You" and "Agent").
   expect(within(aside).getByText("Filtered to Web (3 technologies)")).toBeTruthy();
   expect(within(aside).getByText("Selected React 19")).toBeTruthy();
   const activity = aside.querySelector(".activity")!;
   expect(within(activity as HTMLElement).getByText("You")).toBeTruthy();
-  expect(within(activity as HTMLElement).getByText("Assistant")).toBeTruthy();
+  expect(within(activity as HTMLElement).getByText("Agent")).toBeTruthy();
 
   // Point 4: Clicking "Branched off: ..." marker in Ongoing reopens the branch, which shows origin + way back.
   fireEvent.click(within(aside).getByRole("button", { name: /Branched off: Explore React 19/ }));
   expect(await within(aside).findByText(/Branched from/)).toBeTruthy();
-  expect(aside.querySelector(".thread-origin")?.textContent).toContain("Demo Walkthroughs");
+  expect(aside.querySelector(".thread-origin")?.textContent).toContain("MCP Form Demos");
 
   // Point 5: Inline rename in drawer header calls renameConversation and updates the title.
   fireEvent.click(within(aside).getByRole("button", { name: "Rename Explore React 19" }));

@@ -23,7 +23,7 @@
 .bubble.You {
   justify-self: end;
 }
-.bubble.Assistant {
+.bubble.Agent {
   background: transparent;
   padding: 0 5px;
 }
@@ -152,7 +152,7 @@
   background: #edf2f7;
   color: #364b61;
 }
-.activity-item .actor.assistant {
+.activity-item .actor.agent {
   background: var(--tint);
   color: var(--action);
 }

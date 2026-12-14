@@ -21,7 +21,7 @@ def binding(dataset: Dataset, key: str, **columns: str) -> Binding:
     return {"dataset": dataset, "key": key, "columns": columns}
 
 
-DEMO = binding("Demo Walkthroughs", "demo", demo="Demo", focus="Focus", status="Status")
+DEMO = binding("MCP Form Demos", "demo", demo="Demo", focus="Focus", status="Status")
 SCENARIO = binding(
     "Testing & Evals", "scenario", scenario="Scenario", runner="Runner", state="State"
 )
@@ -70,7 +70,7 @@ def register_operations(
         demo: Literal[
             "Layer filter", "Inline preview", "Branch topic", "In-place edit"
         ],
-        focus: Literal["Direct UI", "Assistant", "Conversations", "Workbenches"],
+        focus: Literal["Direct UI", "Agent", "Conversations", "Workbenches"],
         status: Literal["Try next", "In progress", "Explored"],
     ) -> Snapshot:
         """Update the focus area and walkthrough status for a hands-on demo."""

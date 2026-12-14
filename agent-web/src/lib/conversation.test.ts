@@ -26,7 +26,7 @@ test("AG-UI renders the entire first chunk and sends the last seen revision", as
   await runTurn(agent, "Show Web", 5, handlers);
   expect(handlers.setLines).toHaveBeenLastCalledWith([
     expect.objectContaining({ role: "You", text: "Show Web" }),
-    { id: "reply", role: "Assistant", text: "Showing Web stack." },
+    { id: "reply", role: "Agent", text: "Showing Web stack." },
   ]);
 });
 

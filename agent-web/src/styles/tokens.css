@@ -344,14 +344,76 @@ h2 button:first-of-type {
   color: var(--muted);
   line-height: 1.65;
 }
-.bubble,
-.note {
+.bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .note {
-  line-height: 1.65;
-  color: #24384d;
+  display: grid;
+  gap: 12px;
+  line-height: 1.6;
+  color: #203245;
+  overflow-wrap: anywhere;
+  padding: 22px 24px;
+}
+.note h2 {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #142a40;
+  text-wrap: balance;
+}
+.note h2:not(:first-child) {
+  margin-top: 8px;
+}
+.note h3 {
+  font-size: 0.9375rem;
+  font-weight: 640;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: #1c344d;
+  text-wrap: balance;
+  margin-top: 4px;
+}
+.note p,
+.note li {
+  max-inline-size: 68ch;
+  text-wrap: pretty;
+}
+.note ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: 8px;
+}
+.note li::marker {
+  color: var(--action);
+}
+.note strong {
+  color: #142a40;
+  font-weight: 620;
+}
+.note code {
+  font:
+    0.875em/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  background: #eef3f8;
+  color: #14365d;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.note-callout {
+  max-inline-size: 68ch;
+  padding: 11px 14px;
+  border-inline-start: 3px solid var(--action);
+  background: #f3f7fd;
+  border-radius: 0 7px 7px 0;
+  color: #1c344d;
+  text-wrap: pretty;
 }
 .bubble {
   margin-bottom: 12px;

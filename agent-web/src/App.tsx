@@ -370,14 +370,14 @@ export function App() {
           ref={toggleRef}
           aria-expanded={drawerOpen}
           aria-keyshortcuts="Control+/ Meta+/"
-          title={`Assistant (${shortcutHint})`}
+          title={`Agent (${shortcutHint})`}
           onClick={() => {
             if (drawerOpen) closeDrawer(false);
             else openDrawer({ focus: true });
           }}
         >
           <PanelRight aria-hidden="true" />
-          Assistant
+          Agent
         </button>
       </header>
       <Navigation
@@ -417,7 +417,7 @@ export function App() {
             wb={wb}
             act={act}
             placement={placement}
-            assistantRunning={thread.running}
+            agentRunning={thread.running}
             open={open}
             onDescribe={(prompt) => {
               openDrawer({ focus: true });
@@ -452,11 +452,11 @@ export function App() {
               isWideOrExpanded: group ? drawerPrefs.wide : isExpanded,
               resizeLabel: group
                 ? drawerPrefs.wide
-                  ? "Narrow assistant"
-                  : "Widen assistant"
+                  ? "Narrow agent"
+                  : "Widen agent"
                 : isExpanded
-                  ? "Dock assistant"
-                  : "Expand assistant",
+                  ? "Dock agent"
+                  : "Expand agent",
               asideRef,
               composerRef,
               returnFocusRef,

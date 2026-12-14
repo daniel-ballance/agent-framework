@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Report } from "./Report";
 import { blockLabel, type Action, type Block, type View } from "./lib/console";
+import { parseNote, type NoteInline } from "./lib/note";
 
 const Actions = createContext<Action>(async () => false);
 const stack = z.object({
@@ -100,9 +101,9 @@ function BlockSettings({
           <textarea
             id={fieldId}
             data-edit-focus={`block-${index}-note`}
-            rows={4}
-            maxLength={1000}
-            placeholder="Write an explanation or note for this workbench…"
+            rows={5}
+            maxLength={4000}
+            placeholder="Write an explanation or note (supports ## headings, - lists, `code`, **bold**, > callouts)…"
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
             onBlur={commitNote}
@@ -114,7 +115,7 @@ function BlockSettings({
             }}
           />
           <div className="block-config-note-bar">
-            <small>{noteText.length}/1000</small>
+            <small>{noteText.length}/4000</small>
             <button
               type="button"
               disabled={editMode.busy}
@@ -183,7 +184,7 @@ function BlockSettings({
         >
           <summary>Advanced</summary>
           <div className="advanced-body">
-            <label htmlFor={notifyId}>Assistant notification</label>
+            <label htmlFor={notifyId}>Agent notification</label>
             <select
               id={notifyId}
               data-edit-focus={`block-${index}-notify`}
@@ -198,11 +199,10 @@ function BlockSettings({
               }
             >
               <option value="stage">Stage activity</option>
-              <option value="wake">Wake assistant</option>
+              <option value="wake">Wake agent</option>
             </select>
             <p className="field-hint">
-              Stage records activity for your next turn. Wake starts an assistant reply when
-              enabled.
+              Stage records activity for your next turn. Wake starts an agent reply when enabled.
             </p>
           </div>
         </details>
@@ -449,11 +449,50 @@ const table = createComponentImplementation({ name: "StackTable", schema }, ({ p
 const records = createComponentImplementation({ name: "Records", schema }, ({ props }) => (
   <Report data={props.data} act={useContext(Actions)} notify={props.notify} />
 ));
-const note = createComponentImplementation({ name: "Note", schema }, ({ props }) => (
-  <section className={props.text ? "card note" : "card note empty-note"}>
-    {props.text || "Empty note"}
-  </section>
-));
+function renderInlines(inlines: NoteInline[]) {
+  return inlines.map((part, i) => {
+    if (part.kind === "code") return <code key={i}>{part.value}</code>;
+    if (part.kind === "strong") return <strong key={i}>{part.value}</strong>;
+    return part.value;
+  });
+}
+
+const note = createComponentImplementation({ name: "Note", schema }, ({ props }) => {
+  if (!props.text.trim()) {
+    return <section className="card note empty-note">Empty note</section>;
+  }
+  const nodes = parseNote(props.text);
+  return (
+    <section className="card note">
+      {nodes.map((node, i) => {
+        if (node.kind === "heading") {
+          return node.level === 2 ? (
+            <h2 key={i}>{renderInlines(node.inlines)}</h2>
+          ) : (
+            <h3 key={i}>{renderInlines(node.inlines)}</h3>
+          );
+        }
+        if (node.kind === "list") {
+          return (
+            <ul key={i}>
+              {node.items.map((item, j) => (
+                <li key={j}>{renderInlines(item)}</li>
+              ))}
+            </ul>
+          );
+        }
+        if (node.kind === "callout") {
+          return (
+            <div key={i} className="note-callout">
+              {renderInlines(node.inlines)}
+            </div>
+          );
+        }
+        return <p key={i}>{renderInlines(node.inlines)}</p>;
+      })}
+    </section>
+  );
+});
 const catalog = new Catalog(
   "urn:agent-core:console:v1",
   "1.0",

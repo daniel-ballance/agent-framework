@@ -347,7 +347,7 @@ export function useThread(
         text,
         reason:
           error instanceof Error && /output retries/i.test(error.message)
-            ? "The assistant couldn’t finish its answer."
+            ? "The agent couldn’t finish its answer."
             : "The reply was interrupted.",
       });
     } finally {

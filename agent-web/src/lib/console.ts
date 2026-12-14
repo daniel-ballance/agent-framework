@@ -31,7 +31,7 @@ export const previewSchema = z.object({
 export type Preview = z.infer<typeof previewSchema>;
 const activitySchema = z.object({
   seq: z.number().int(),
-  actor: z.enum(["person", "assistant"]),
+  actor: z.enum(["person", "agent"]),
   at: z.string(),
   text: z.string(),
 });

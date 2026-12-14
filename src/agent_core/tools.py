@@ -52,7 +52,7 @@ def create_server(store: Store, enabled: bool, label: str | None = None) -> Fast
 
     @server.tool(annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
-        """Show an interactive component in the Assistant without changing the page."""
+        """Show an interactive component in the Agent without changing the page."""
         return preview(block, selected, store.read())
 
     @server.tool

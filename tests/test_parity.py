@@ -48,7 +48,7 @@ async def same_view(command: Command) -> bool:
             (e.seq, e.text) for e in model_ws.recent
         ]
         actors_attributed = all(e.actor == "person" for e in direct_ws.recent) and all(
-            e.actor == "assistant" for e in model_ws.recent
+            e.actor == "agent" for e in model_ws.recent
         )
         return (
             same_events

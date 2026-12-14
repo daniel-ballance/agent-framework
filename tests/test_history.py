@@ -377,7 +377,7 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
     send_simple_turn(path, "ongoing", "Can you explain how FastMCP works here?", "t0")
     # Run > 8 actions so a short log would evict the navigation trail.
     rev = 0
-    call("open_page", revision=rev, title="Demo Walkthroughs")
+    call("open_page", revision=rev, title="MCP Form Demos")
     rev += 1
     call("open_page", revision=rev, title="Stack Overview", page=0)
     rev += 1
@@ -395,13 +395,13 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
         rev += 1
     call("select_technology", revision=rev, name="React 19")
     rev += 1
-    call("open_page", revision=rev, title="Demo Walkthroughs")
+    call("open_page", revision=rev, title="MCP Form Demos")
 
-    # Turn 1 on Demo Walkthroughs gets the full trail since Turn 0 with actor + time.
+    # Turn 1 on MCP Form Demos gets the full trail since Turn 0 with actor + time.
     inst = send_simple_turn(
         path, "ongoing", "What have I been doing since we last spoke?", "t1"
     )
-    assert "Opened Demo Walkthroughs" in inst
+    assert "Opened MCP Form Demos" in inst
     assert "Filtered to Web" in inst
     assert "Selected React 19" in inst
     assert "'person'" in inst
@@ -410,7 +410,7 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
     ongoing = load("ongoing")
     assert [(t.index, t.location) for t in ongoing.turns] == [
         (0, "Stack Overview \u203a Overview"),
-        (1, "Demo Walkthroughs"),
+        (1, "MCP Form Demos"),
     ]
 
 
@@ -424,7 +424,7 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
         return History.model_validate(call("read_conversation", thread_id=thread))
 
     send_simple_turn(path, "ongoing", "Check FastMCP setup", "b0")
-    call("open_page", revision=0, title="Demo Walkthroughs")
+    call("open_page", revision=0, title="MCP Form Demos")
     send_simple_turn(path, "ongoing", "Review the open demos", "b1")
     ongoing = load("ongoing")
 
@@ -439,8 +439,8 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
     assert branched.title == "Explore FastMCP form demos"
     assert branched.source == "ongoing"
     assert branched.source_label == "Ongoing"
-    assert branched.origin_location == "Demo Walkthroughs"
-    assert Store(path).read().active == "Demo Walkthroughs"
+    assert branched.origin_location == "MCP Form Demos"
+    assert Store(path).read().active == "MCP Form Demos"
 
     ongoing_after = load("ongoing")
     assert len(ongoing_after.branches) == 1
@@ -450,7 +450,7 @@ def test_branch_off_rename_and_purposeful_titles(tmp_path: Path) -> None:
 
     branch_history = load(branched.id)
     assert branch_history.source_label == "Ongoing"
-    assert branch_history.origin_location == "Demo Walkthroughs"
+    assert branch_history.origin_location == "MCP Form Demos"
     assert len(branch_history.turns) == 2
 
     # Rename updates both the branch and Ongoing's marker; Ongoing cannot rename.

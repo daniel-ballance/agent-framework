@@ -63,7 +63,7 @@ test("a failed turn survives reload in its own conversation and retries at the c
   });
   expect(clear).toHaveBeenCalledOnce();
   expect(first.result.current.failed).toMatchObject([
-    { text: "Show Web", reason: "The assistant couldn’t finish its answer." },
+    { text: "Show Web", reason: "The agent couldn’t finish its answer." },
   ]);
   first.unmount();
 
@@ -163,7 +163,7 @@ test("reloading mid-turn recovers an interrupted prompt without auto-resending, 
     messages: [],
     lines: [
       { id: "u1", role: "You", text: "Finished before reload" },
-      { id: "a1", role: "Assistant", text: "All set." },
+      { id: "a1", role: "Agent", text: "All set." },
     ],
     changes: {},
     turns: [],

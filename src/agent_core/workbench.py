@@ -18,7 +18,13 @@ from pydantic import (
     model_validator,
 )
 
-from agent_core.catalog import NOTES, OVERVIEW, OVERVIEW_NOTES, REPORTS, Dataset, Report
+from agent_core.catalog import (
+    OVERVIEW,
+    REPORTS,
+    Dataset,
+    Report,
+)
+from agent_core.guides import OVERVIEW_NOTES, WORKBENCH_PAGES
 
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
@@ -27,6 +33,17 @@ Layer = Literal["All", "Protocols", "Python", "Web"]
 _VALID_LAYERS = frozenset(get_args(Layer))
 _LEGACY_OVERVIEW_NAMES = frozenset({"Inventory", "Asset Inventory & Visibility"})
 _LEGACY_COMPONENTS = {"EndpointTable": "StackTable", "Platforms": "Layers"}
+_LEGACY_DATASETS = {
+    "MCP & FastMCP": "MCP Tool Registry",
+    "AG-UI & Streaming": "AG-UI Wire Lifecycle",
+    "A2UI 1.0 Surfaces": "A2UI Catalog",
+    "React 19 & State": "Client & Shared State",
+    "Modern Web & CSS": "Web Platform Primitives",
+    "Pydantic AI & Harness": "Agent Capabilities & Providers",
+    "FastAPI & Pydantic v2": "Backend Routes & Guards",
+    "SQLite & Concurrency": "SQLite Concurrency Guards",
+    "Demo Walkthroughs": "MCP Form Demos",
+}
 
 
 def _migrate_block(block: Any) -> Any:
@@ -39,11 +56,15 @@ def _migrate_block(block: Any) -> Any:
         raw_layer = item.pop("platform")
         if "layer" not in item:
             item["layer"] = raw_layer if raw_layer in _VALID_LAYERS else None
-    if item.get("component") == "Records" and item.get("dataset") not in REPORTS:
-        retired = item.pop("dataset", "retired")
-        item["component"] = "Note"
-        item["layer"] = None
-        item["text"] = f"Legacy dataset ({retired}) was retired."
+    if item.get("component") == "Records":
+        dataset = item.get("dataset")
+        if dataset in _LEGACY_DATASETS:
+            item["dataset"] = _LEGACY_DATASETS[dataset]
+        elif dataset not in REPORTS:
+            retired = item.pop("dataset", "retired")
+            item["component"] = "Note"
+            item["layer"] = None
+            item["text"] = f"Legacy dataset ({retired}) was retired."
     return item
 
 
@@ -68,7 +89,7 @@ def _migrate_groups(groups: Any) -> Any:
     return upgraded
 
 
-Actor = Literal["person", "assistant"]
+Actor = Literal["person", "agent"]
 CURRENT_ACTOR: ContextVar[Actor] = ContextVar("fieldwork_actor", default="person")
 MAX_ACTIVITY = 50
 
@@ -78,6 +99,11 @@ class Activity(BaseModel):
     actor: Actor = "person"
     at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     text: str
+
+    @field_validator("actor", mode="before")
+    @classmethod
+    def upgrade_actor(cls, value: Any) -> Any:
+        return "agent" if value == "assistant" else value
 
 
 class Definition(BaseModel):
@@ -89,7 +115,7 @@ class Block(Definition):
     dataset: Dataset | None = None
     notify: Literal["stage", "wake"] = "stage"
     layer: Layer | None = None
-    text: str = Field(default="", max_length=1000)
+    text: str = Field(default="", max_length=4000)
 
     @model_validator(mode="after")
     def check_dataset(self) -> Self:
@@ -139,15 +165,20 @@ BUILT_INS = {
             title=name,
             pages=[
                 Page(
-                    title=dataset.title,
+                    title=spec.title,
                     blocks=[
-                        Block(component="Note", text=NOTES[name]),
-                        Block(component="Records", dataset=name),
+                        Block(component="Note", text=spec.note),
+                        *(
+                            [Block(component="Records", dataset=spec.dataset)]
+                            if spec.dataset is not None
+                            else []
+                        ),
                     ],
                 )
+                for spec in specs
             ],
         )
-        for name, dataset in REPORTS.items()
+        for name, specs in WORKBENCH_PAGES.items()
     },
 }
 
@@ -204,9 +235,12 @@ class Workspace(BaseModel):
                 k: v for k, v in migrated["filters"].items() if v in _VALID_LAYERS
             }
         if isinstance(migrated.get("reports"), dict):
-            migrated["reports"] = {
-                k: v for k, v in migrated["reports"].items() if k in REPORTS
-            }
+            upgraded_reports: dict[str, Any] = {}
+            for key, value in migrated["reports"].items():
+                mapped = _LEGACY_DATASETS.get(key, key)
+                if mapped in REPORTS:
+                    upgraded_reports[mapped] = value
+            migrated["reports"] = upgraded_reports
         if "saved" in migrated:
             migrated["saved"] = _migrate_groups(migrated["saved"])
         if "archived" in migrated:

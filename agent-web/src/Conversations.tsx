@@ -114,7 +114,7 @@ export function Conversations({
         <section className="history-empty">
           <MessagesSquare aria-hidden="true" />
           <h2>No conversations yet</h2>
-          <p>Start a conversation here or branch off from Ongoing in the Assistant drawer.</p>
+          <p>Start a conversation here or branch off from Ongoing in the Agent drawer.</p>
         </section>
       ) : (
         <ul aria-label="Conversations">

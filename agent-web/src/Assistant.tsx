@@ -116,7 +116,7 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
   return (
     <aside
       ref={drawer.asideRef}
-      aria-label="Assistant"
+      aria-label="Agent"
       onFocusCapture={(e) => {
         drawer.onFocusInside();
         if (
@@ -133,12 +133,12 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
       <div className="thread-header">
         <h2 className="agent-heading">
           <Bot aria-hidden="true" />
-          <span className="thread-kind">Assistant</span>
+          <span className="thread-kind">Agent</span>
           {view.agentLabel && <small>{view.agentLabel}</small>}
           <button type="button" aria-label={drawer.resizeLabel} onClick={drawer.onResize}>
             {drawer.isWideOrExpanded ? <Minimize2 /> : <Maximize2 />}
           </button>
-          <button type="button" aria-label="Close assistant" onClick={drawer.onClose}>
+          <button type="button" aria-label="Close agent" onClick={drawer.onClose}>
             <X />
           </button>
         </h2>
@@ -373,7 +373,7 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
           view.recent.slice(-5).map((entry, i) => (
             <p key={entry.seq || i} className="activity-item">
               <span className={"actor " + entry.actor}>
-                {entry.actor === "assistant" ? "Assistant" : "You"}
+                {entry.actor === "agent" ? "Agent" : "You"}
               </span>{" "}
               <span className="activity-text">{entry.text}</span>{" "}
               <time dateTime={entry.at}>{activityTime.format(new Date(entry.at))}</time>
@@ -390,10 +390,10 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
             disabled={!view.agentEnabled}
             onChange={(e) => wake.setEnabled(e.target.checked)}
           />
-          Allow components to wake assistant
+          Allow components to wake agent
         </label>
       </details>
-      <div id={contextId} className="context-chip" title="What the assistant will see next turn">
+      <div id={contextId} className="context-chip" title="What the agent will see next turn">
         <Eye aria-hidden="true" />
         <span>{contextText}</span>
       </div>
@@ -417,7 +417,7 @@ export function Assistant({ view, thread, draft, wake, drawer, actions }: Assist
             name="message"
             enterKeyHint="send"
             aria-describedby={contextId}
-            placeholder={view.agentEnabled ? "Ask the assistant…" : "Model not configured"}
+            placeholder={view.agentEnabled ? "Ask the agent…" : "Model not configured"}
             value={draft.text}
             onChange={(e) => draft.setText(e.target.value)}
             onKeyDown={(e) => {

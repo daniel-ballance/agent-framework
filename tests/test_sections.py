@@ -7,16 +7,20 @@ import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from agent_core.catalog import OVERVIEW
+from agent_core.catalog import OVERVIEW, REPORTS
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
-from agent_core.workbench import Store, Workspace
+from agent_core.workbench import Activity, Store, Workspace
 
 
 def test_catalog(tmp_path: Path) -> None:
     store = Store(tmp_path / "workspace.db")
     asyncio.run(visit(store))
     assert Workspace.model_validate({"active": "Inventory"}).active == OVERVIEW
+    assert (
+        Activity.model_validate({"seq": 1, "actor": "assistant", "text": "x"}).actor
+        == "agent"
+    )
     migrated = Workspace.model_validate(
         {
             "active": "Asset Inventory & Visibility",
@@ -99,7 +103,7 @@ async def visit(store: Store) -> None:
             "Agent & Backend",
             "Demos & Tooling",
         ]
-        assert initial.datasets == initial.groups[1:]
+        assert initial.datasets == list(REPORTS)
         assert all(len(names) == 3 for names in initial.sections.values())
         assert [
             name for names in initial.sections.values() for name in names

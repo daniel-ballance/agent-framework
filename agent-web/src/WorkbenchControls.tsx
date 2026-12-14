@@ -110,7 +110,7 @@ function BlockGallery({
   function defaultBlock(component: Block["component"]): Block {
     if (component === "Records") {
       const used = new Set(existingBlocks.map((b) => b.dataset).filter(Boolean));
-      const dataset = datasets.find((d) => !used.has(d)) ?? datasets[0] ?? "Demo Walkthroughs";
+      const dataset = datasets.find((d) => !used.has(d)) ?? datasets[0] ?? "MCP Form Demos";
       return { component: "Records", dataset, notify: "stage", layer: null, text: "" };
     }
     return { component, dataset: null, notify: "stage", layer: null, text: "" };
@@ -141,14 +141,14 @@ function EmptyWorkbench({
   datasets,
   busy,
   agentEnabled,
-  assistantRunning,
+  agentRunning,
   onAdd,
   onDescribe,
 }: {
   datasets: string[];
   busy: boolean;
   agentEnabled: boolean;
-  assistantRunning: boolean;
+  agentRunning: boolean;
   onAdd: (block: Block) => void;
   onDescribe: (prompt: string) => void;
 }) {
@@ -161,15 +161,15 @@ function EmptyWorkbench({
         onSubmit={(e) => {
           e.preventDefault();
           const trimmed = prompt.trim();
-          if (!trimmed || !agentEnabled || assistantRunning) return;
+          if (!trimmed || !agentEnabled || agentRunning) return;
           setPrompt("");
           onDescribe(trimmed);
         }}
       >
         <label htmlFor={promptId}>Describe what you want</label>
         <p className="field-hint">
-          Tell the Assistant what this workbench should track and it will build live blocks onto
-          this page.
+          Tell the Agent what this workbench should track and it will build live blocks onto this
+          page.
         </p>
         <div className="describe-row">
           <input
@@ -178,19 +178,19 @@ function EmptyWorkbench({
             placeholder={
               agentEnabled
                 ? "e.g. Show a summary and a Python stack table…"
-                : "Assistant is off — pick blocks below"
+                : "Agent is off — pick blocks below"
             }
-            disabled={!agentEnabled || assistantRunning}
+            disabled={!agentEnabled || agentRunning}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
           <button
             type="submit"
             className="primary"
-            disabled={!agentEnabled || assistantRunning || !prompt.trim()}
+            disabled={!agentEnabled || agentRunning || !prompt.trim()}
           >
             <Sparkles aria-hidden="true" />
-            Ask Assistant
+            Ask Agent
           </button>
         </div>
       </form>
@@ -405,7 +405,7 @@ export function WorkbenchView({
   wb,
   act,
   placement,
-  assistantRunning,
+  agentRunning,
   open,
   onDescribe,
 }: {
@@ -415,7 +415,7 @@ export function WorkbenchView({
   wb: ReturnType<typeof useWorkbenchEditor>;
   act: Action;
   placement?: Placement;
-  assistantRunning: boolean;
+  agentRunning: boolean;
   open: (title: string | null, page?: number) => void;
   onDescribe: (prompt: string) => void;
 }) {
@@ -557,7 +557,7 @@ export function WorkbenchView({
           datasets={view.datasets}
           busy={wb.editBusy}
           agentEnabled={view.agentEnabled}
-          assistantRunning={assistantRunning}
+          agentRunning={agentRunning}
           onAdd={(block) => void wb.addBlock(block)}
           onDescribe={onDescribe}
         />

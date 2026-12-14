@@ -25,17 +25,17 @@ vi.mock("./lib/conversation", async (importOriginal) => {
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
-    groups: ["Stack Overview", "Demo Walkthroughs"],
+    groups: ["Stack Overview", "MCP Form Demos"],
     builtIns: {
       "Stack Overview": ["Overview", "Catalog"],
-      "Demo Walkthroughs": ["Hands-on demo checklist"],
+      "MCP Form Demos": ["Live Schema-Driven Form"],
     },
     sections: {
       "Protocols & Streaming": ["Stack Overview"],
-      "Demos & Tooling": ["Demo Walkthroughs"],
+      "Demos & Tooling": ["MCP Form Demos"],
     },
     destinations: {},
-    datasets: ["Demo Walkthroughs"],
+    datasets: ["MCP Form Demos"],
     locked: true,
     agentEnabled: true,
     agentLabel: "GPT-6.1 Terra · Low",
@@ -137,7 +137,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test("New workbench creates empty workbench in place, edits inline with Undo, and hands Describe prompt to Assistant", async () => {
+test("New workbench creates empty workbench in place, edits inline with Undo, and hands Describe prompt to Agent", async () => {
   localStorage.setItem(
     "fieldwork.assistant.drawer",
     JSON.stringify({ open: false, wide: false, expanded: false }),
@@ -189,7 +189,7 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   const describeInput = screen.getByLabelText("Describe what you want") as HTMLInputElement;
   fireEvent.change(describeInput, { target: { value: "Show Python stack" } });
   fireEvent.submit(describeInput.form!);
-  expect(await screen.findByRole("complementary", { name: "Assistant" })).toBeTruthy();
+  expect(await screen.findByRole("complementary", { name: "Agent" })).toBeTruthy();
   await waitFor(() => expect(runTurn).toHaveBeenCalled());
 
   // Point 2: Add blocks from gallery, open Settings + Advanced disclosure, reorder, remove with Undo, manage pages.
@@ -200,9 +200,9 @@ test("New workbench creates empty workbench in place, edits inline with Undo, an
   fireEvent.click(screen.getByRole("button", { name: /Technology catalog/ }));
   await waitFor(() => expect(state.group?.pages[0]?.blocks).toHaveLength(2));
 
-  // Open Settings on Technology catalog and verify Assistant notification is under "Advanced" disclosure.
+  // Open Settings on Technology catalog and verify Agent notification is under "Advanced" disclosure.
   fireEvent.click(await screen.findByRole("button", { name: "Settings for Technology catalog" }));
-  const notifySelect = screen.getByLabelText("Assistant notification");
+  const notifySelect = screen.getByLabelText("Agent notification");
   expect(notifySelect.closest("details")?.querySelector("summary")?.textContent).toBe("Advanced");
   fireEvent.change(notifySelect, { target: { value: "wake" } });
   expect(await screen.findByText("Wake")).toBeTruthy();

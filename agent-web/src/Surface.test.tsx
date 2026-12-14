@@ -36,6 +36,7 @@ test("the React catalog renders Python's surface and routes a staged filter", as
   const act = vi.fn(async () => true);
   const { rerender, container } = render(<Surface message={surface} act={act} />);
   expect(await screen.findByText("FastMCP")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "What Fieldwork is testing" })).toBeTruthy();
   const button = screen.getByRole("button", { name: /^Web\s*3$/ });
   button.focus();
   fireEvent.click(button);

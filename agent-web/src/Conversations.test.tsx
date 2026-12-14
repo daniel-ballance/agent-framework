@@ -16,7 +16,7 @@ test("the directory lists purpose-driven conversations with origin and inline re
       updated,
       source: "ongoing",
       source_label: "Ongoing",
-      origin_location: "Demo Walkthroughs",
+      origin_location: "MCP Form Demos",
     },
     { id: "chat-2", title: "Python stack review", updated, source: null },
   ]);
@@ -32,7 +32,7 @@ test("the directory lists purpose-driven conversations with origin and inline re
       busy={false}
     />,
   );
-  expect(await screen.findByText("Branched from Ongoing · Demo Walkthroughs")).toBeTruthy();
+  expect(await screen.findByText("Branched from Ongoing · MCP Form Demos")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Console/ })).toBeNull();
   const active = screen.getByRole("button", { name: /^Python stack review/ });
   expect(active.getAttribute("aria-current")).toBe("true");

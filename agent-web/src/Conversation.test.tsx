@@ -76,7 +76,7 @@ test("only a matched inline MCP result becomes an interactive card across both c
     },
     accept: vi.fn(),
   });
-  expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Assistant"]);
+  expect(lines.map((line) => line.role)).toEqual(["You", "Preview", "Agent"]);
   const act = vi.fn(async () => true);
   const promoteNew = vi.fn(async () => true);
   const duplicateAndAdd = vi.fn(async () => true);

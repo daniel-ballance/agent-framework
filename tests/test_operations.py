@@ -17,8 +17,8 @@ def test_environment(tmp_path: Path) -> None:
     asyncio.run(exercise(Store(path)))
     state = Store(path).read()
     assert state.revision == 4
-    assert state.reports["Demo Walkthroughs"].rows[1][-2:] == [
-        "Assistant",
+    assert state.reports["MCP Form Demos"].rows[1][-2:] == [
+        "Agent",
         "Explored",
     ]
     assert state.reports["Testing & Evals"].rows[0][-2:] == [
@@ -46,7 +46,7 @@ async def exercise(store: Store) -> None:
             {
                 "revision": 0,
                 "demo": "Inline preview",
-                "focus": "Assistant",
+                "focus": "Agent",
                 "status": "Explored",
             },
         )

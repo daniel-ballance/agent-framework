@@ -341,7 +341,14 @@ export function Conversation({
                 <h3>{view.group ? "Ask about this view" : "How can I help?"}</h3>
                 {view.agentEnabled ? (
                   <>
-                    <p>Explore a live preview or ask me to build a workbench.</p>
+                    <p>Explore a live preview or ask the agent to build a workbench.</p>
+                    <button
+                      type="button"
+                      disabled={running}
+                      onClick={() => void send("Explain why this app uses MCP to drive the UI.")}
+                    >
+                      Why MCP for the UI?
+                    </button>
                     <button
                       type="button"
                       disabled={running}
@@ -372,7 +379,7 @@ export function Conversation({
                   </>
                 ) : (
                   <p>
-                    Assistant is off. You can explore the tech demos and build workbenches without a
+                    Agent is off. You can explore the tech demos and build workbenches without a
                     model.
                   </p>
                 )}

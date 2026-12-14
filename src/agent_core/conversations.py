@@ -1,4 +1,4 @@
-"""Durable conversation controls shared by the browser and the assistant."""
+"""Durable conversation controls shared by the browser and the agent."""
 
 import re
 from datetime import datetime
