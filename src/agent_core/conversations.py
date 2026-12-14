@@ -6,7 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastmcp import FastMCP
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from pydantic_ai import AgentRunResult
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
@@ -446,11 +446,21 @@ def project_messages(
             if item["toolCallId"] not in calls:
                 continue
             if (key := item["toolCallId"]) in filters:
-                card = Preview.model_validate_json(item["content"])
-                layer, selected = filters[key]
-                changes[key] = preview(
-                    card.block.model_copy(update={"layer": layer}), selected
-                )
+                try:
+                    card = Preview.model_validate_json(item["content"])
+                    layer, selected = filters[key]
+                    if layer is not None and layer not in (
+                        "All",
+                        "Protocols",
+                        "Python",
+                        "Web",
+                    ):
+                        continue
+                    changes[key] = preview(
+                        card.block.model_copy(update={"layer": layer}), selected
+                    )
+                except ValidationError, ValueError:
+                    continue
         elif item["role"] != "user":
             continue
         public.append(item)

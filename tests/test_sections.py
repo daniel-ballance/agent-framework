@@ -23,12 +23,69 @@ def test_catalog(tmp_path: Path) -> None:
             "platform": "Linux",
             "filters": {"0": "macOS"},
             "reports": {"Alert Triage": {"title": "Old", "columns": [], "rows": []}},
+            "saved": {
+                "Legacy bench": {
+                    "version": 1,
+                    "title": "Legacy bench",
+                    "pages": [
+                        {
+                            "title": "Overview",
+                            "blocks": [
+                                {
+                                    "component": "Platforms",
+                                    "notify": "stage",
+                                    "platform": None,
+                                    "text": "",
+                                },
+                                {
+                                    "component": "EndpointTable",
+                                    "notify": "stage",
+                                    "platform": "Linux",
+                                    "text": "",
+                                },
+                                {
+                                    "component": "Records",
+                                    "dataset": "Platform Configuration",
+                                    "notify": "stage",
+                                    "platform": None,
+                                    "text": "",
+                                },
+                            ],
+                        }
+                    ],
+                }
+            },
+            "archived": {
+                "Old scratch": {
+                    "version": 1,
+                    "title": "Old scratch",
+                    "pages": [
+                        {
+                            "title": "Overview",
+                            "blocks": [
+                                {
+                                    "component": "EndpointTable",
+                                    "notify": "stage",
+                                    "platform": "Windows",
+                                    "text": "",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            },
         }
     )
     assert migrated.active == OVERVIEW
     assert migrated.layer == "All"
     assert migrated.filters == {}
     assert migrated.reports == {}
+    assert [b.component for b in migrated.saved["Legacy bench"].pages[0].blocks] == [
+        "Layers",
+        "StackTable",
+        "Note",
+    ]
+    assert migrated.archived["Old scratch"].pages[0].blocks[0].component == "StackTable"
     assert store.read().active == "Saved showcase"
 
 

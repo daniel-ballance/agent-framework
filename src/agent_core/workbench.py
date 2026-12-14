@@ -26,6 +26,48 @@ Title = Annotated[
 Layer = Literal["All", "Protocols", "Python", "Web"]
 _VALID_LAYERS = frozenset(get_args(Layer))
 _LEGACY_OVERVIEW_NAMES = frozenset({"Inventory", "Asset Inventory & Visibility"})
+_LEGACY_COMPONENTS = {"EndpointTable": "StackTable", "Platforms": "Layers"}
+
+
+def _migrate_block(block: Any) -> Any:
+    if not isinstance(block, dict):
+        return block
+    item = dict(block)
+    if item.get("component") in _LEGACY_COMPONENTS:
+        item["component"] = _LEGACY_COMPONENTS[item["component"]]
+    if "platform" in item:
+        raw_layer = item.pop("platform")
+        if "layer" not in item:
+            item["layer"] = raw_layer if raw_layer in _VALID_LAYERS else None
+    if item.get("component") == "Records" and item.get("dataset") not in REPORTS:
+        retired = item.pop("dataset", "retired")
+        item["component"] = "Note"
+        item["layer"] = None
+        item["text"] = f"Legacy dataset ({retired}) was retired."
+    return item
+
+
+def _migrate_groups(groups: Any) -> Any:
+    if not isinstance(groups, dict):
+        return groups
+    upgraded: dict[str, Any] = {}
+    for name, group in groups.items():
+        if not isinstance(group, dict) or not isinstance(group.get("pages"), list):
+            upgraded[name] = group
+            continue
+        pages = [
+            {
+                **page,
+                "blocks": [_migrate_block(b) for b in page.get("blocks", [])],
+            }
+            if isinstance(page, dict)
+            else page
+            for page in group["pages"]
+        ]
+        upgraded[name] = {**group, "pages": pages}
+    return upgraded
+
+
 Actor = Literal["person", "assistant"]
 CURRENT_ACTOR: ContextVar[Actor] = ContextVar("fieldwork_actor", default="person")
 MAX_ACTIVITY = 50
@@ -165,6 +207,10 @@ class Workspace(BaseModel):
             migrated["reports"] = {
                 k: v for k, v in migrated["reports"].items() if k in REPORTS
             }
+        if "saved" in migrated:
+            migrated["saved"] = _migrate_groups(migrated["saved"])
+        if "archived" in migrated:
+            migrated["archived"] = _migrate_groups(migrated["archived"])
         saved = migrated.get("saved")
         saved_keys = set(saved) if isinstance(saved, dict) else set()
         active = migrated.get("active")
