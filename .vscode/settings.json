@@ -4,6 +4,7 @@
   "files.trimTrailingWhitespace": true,
   "editor.formatOnSave": true,
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "ruff.path": ["${workspaceFolder}/.venv/bin/ruff"],
   "python.languageServer": "None",
   "ty.disableLanguageServices": false,
   "python.testing.pytestEnabled": true,
