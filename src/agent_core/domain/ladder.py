@@ -86,6 +86,11 @@ RUNGS = [
         "left five minutes ago.",
         unlocks=[
             "read_console",
+            "replay_behaviour",
+            "find_renewals",
+            "inspect_contract",
+            "review_progress",
+            "describe_application",
             "run_experiment",
             "render_inline",
             "inspect_access",
@@ -131,6 +136,11 @@ RUNGS = [
         "page cannot show, and the person cannot do or undo them by hand.",
         unlocks=[
             "open_page",
+            "browse_contracts",
+            "review_contracts",
+            "prepare_renewals",
+            "decide_renewals",
+            "simulate_purchasing",
             "switch_access_role",
             "request_access_change",
             "manage_access",

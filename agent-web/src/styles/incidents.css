@@ -1,16 +1,6 @@
 .shell[data-builder="false"] :is(.toolbar-actions, .nav-actions, .archive-list) {
   display: none;
 }
-header .builder-toggle {
-  margin-inline-start: auto;
-  border-color: #597084;
-  padding: 5px 10px;
-  font-size: 13px;
-}
-header .builder-toggle[aria-pressed="true"] {
-  background: #2a455f;
-  color: #9df1df;
-}
 header .level-chip {
   margin-inline-start: 0;
 }

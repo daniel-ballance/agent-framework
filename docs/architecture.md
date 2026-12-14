@@ -29,7 +29,7 @@ A click on a layer bar calls `filter_stack` with the revision the tab last saw. 
 
 Workspace tools return `Snapshot` as MCP structured content and every chat run ends with it as AG-UI state. Read tools can also return typed evidence and proposal cards. Carrying the A2UI surface inside it is this project's convention. The browser validates it with Zod (`agent-web/src/lib/console.ts`) before anything renders.
 
-In **Builder**, the **Wire** strip at the bottom of the app lists these calls as they happen, from both callers.
+In **Build it**, the **Wire** strip at the bottom of the app lists these calls as they happen, from both callers.
 
 ## Four levels
 
@@ -40,9 +40,15 @@ How much the agent does is a setting, `AGENT_CORE_LEVEL`, and each value is a co
 | 0 | Human driven | Nothing. No model runs. | Every capability as a typed tool a person can call |
 | 1 | Human driven, agent assisted | Read the page, data, activity and conversations and show previews | The current view as data, an activity log with actors, a cursor per thread |
 | 2 | Agent driven, human supervised | Use the controls on existing pages | One tool surface for both callers, a revision on every write, visible actors |
-| 3 | Agent driven | Compose blocks and workbenches in Builder | A closed catalog, pages as data, structural limits |
+| 3 | Agent driven | Compose blocks and workbenches in Build it | A closed catalog, pages as data, structural limits |
 
-Every tool has one level tag. The agent view starts from an allowlist of permitted tags. Untagged tools and person-only tools stay hidden. Builder exposes the permission level and, at level 3, layout tools. The ordinary tour hides layout and conversation management tools. The incident lab offers only search and inspection, plus proposals at levels 2 and 3. The person's connection has every tool.
+Every tool has one level tag. The agent view starts from an allowlist of permitted tags. Untagged tools and person-only tools stay hidden. Build it exposes the permission level and, at level 3, layout tools. The ordinary tour hides layout and conversation management tools. The incident lab offers only search and inspection, plus proposals at levels 2 and 3. The person's connection has every tool.
+
+## Three ways to explore an application
+
+Each example registers its task, description, lesson, permission scope and tools in [the application registry](../src/agent_core/domain/scenarios.py). Use it shows the task launcher. Understand it adds the original tour, lessons and isolated conversation replays. Build it adds the editor, wire log and an inspector that reads the actual filtered MCP schemas. The effective permissions still come from the server.
+
+The [procurement example](procurement.md) adds a second process. Its reader pages through contracts, a worker records review findings outside the workspace document, and a person can submit a versioned batch through MCP. Each tab keeps a separate search. Drafts and confirmed receipts are shared.
 
 ## The incident exercise
 
@@ -52,7 +58,7 @@ Whether anyone is watching is a separate question from the level. A turn in the 
 
 ## Pages are data
 
-A workbench is a list of pages and a page is a list of blocks (`src/agent_core/definitions.py`). A block names one of ten components, `Summary`, `Layers`, `StackTable`, `Records`, `Bets`, `Flow`, `Ladder`, `Incidents`, `Note` or `Automations`, and for data-bound components a dataset from `domain.sources.SOURCES`. That is the whole saved and exported format. It carries no markup, URLs or tool names, so an imported or agent-written workbench cannot execute anything.
+A workbench is a list of pages and a page is a list of blocks (`src/agent_core/definitions.py`). A block names a registered catalog component and for data-bound components a dataset from `domain.sources.SOURCES`. That is the whole saved and exported format. It carries no markup, URLs or tool names, so an imported or agent-written workbench cannot execute anything.
 
 `surface.project` compiles a page into a `createSurface` message. The app registers its own components with the official A2UI React renderer and does not register A2UI's [Basic Catalog](https://a2ui.org/specification/v1.0-basic-catalog-implementation-guide/). A component name the client has not registered does not render.
 

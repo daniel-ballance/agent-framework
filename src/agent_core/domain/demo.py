@@ -31,6 +31,8 @@ def answer(detail: Detail, question: str) -> str:
         f"**{row.id} · {row.title}** is {row.status.lower()} "
         f"({row.priority}), due at {row.due}. {owner}"
     )
+    if "what did you just do" in question:
+        return f"I checked the current record. No changes were saved by me. {summary}"
     if re.search(r"\b(did it work|worked|saved|assigned|verified)\b", question):
         return f"I checked the current record. {summary}"
     if "will happen" in question or "what if" in question:
@@ -76,7 +78,7 @@ def tour(
     question: str, tools: set[str], info: AgentInfo
 ) -> str | dict[int, DeltaToolCall]:
     if "This is an automatic explanation." in str(info.instructions):
-        return "Your action is in Recent activity. Open Builder to see the call."
+        return "Your action is in Recent activity. Choose Build it to see the call."
     if "render_inline" not in tools:
         return "Practice report. Review the matching rows in Automations."
     layer = next(
@@ -133,7 +135,7 @@ async def respond(
         elif result.tool_name == "find_incidents":
             yield "Saved views follow changes to the queue."
         elif result.tool_name == "filter_stack":
-            yield "Filter updated. Turn on Builder to compare the calls."
+            yield "Filter updated. Choose Build it to compare the calls."
         else:
             yield "This is a local demo. Refresh the card to check for changes."
         return
@@ -183,6 +185,10 @@ def selected_incident(info: AgentInfo) -> Selection:
 def incident_request(
     text: str, question: str, tools: set[str], info: AgentInfo
 ) -> str | dict[int, DeltaToolCall]:
+    if "sort this out" in question:
+        return "Do you want me to check the cause or prepare an assignment?"
+    if "leave payroll alone" in question:
+        return "I'll leave payroll unchanged."
     selection = selected_incident(info)
     if re.search(
         r"\b(email|send|call|message|text)\b", question

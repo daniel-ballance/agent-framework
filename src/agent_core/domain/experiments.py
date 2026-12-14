@@ -65,3 +65,46 @@ def register_experiments(server: FastMCP, console: Console) -> None:
                     result.turns = [turn]
                     result.proposal = next(iter(turn.drafts), None)
         return console.read().model_copy(update={"experiment": result})
+
+    register_inspection(server, console)
+
+
+def register_inspection(server: FastMCP, console: Console) -> None:
+    @server.tool(tags={OBSERVE, "person"})
+    async def replay_behaviour(scene: int = 0, play: bool = False) -> Snapshot:
+        """Replay one local script or inspect previously recorded provider traces."""
+        from agent_core.behaviour import SCENES, run, saved
+
+        require_person()
+        if not 0 <= scene < len(SCENES):
+            raise ValueError("Choose one of the sample conversations.")
+        script = SCENES[scene]
+        reports = saved(script)
+        if play:
+            reports.insert(0, await run(script))
+        data = {
+            "names": [s.name for s in SCENES],
+            "scene": script.model_dump(mode="json"),
+            "reports": [r.model_dump(mode="json") for r in reports],
+        }
+        return console.read().model_copy(update={"behaviour": data})
+
+    @server.tool(tags={OBSERVE, "person"})
+    async def describe_application() -> Snapshot:
+        """Show the current example's instructions and actual filtered input schemas."""
+        from agent_core.applications import active_application
+        from agent_core.levels import agent_view
+
+        require_person()
+        ws = console.store.read()
+        app = active_application(ws)
+        if not app:
+            raise ValueError("Open an example first.")
+        scope = app.scope(ws, console.level)
+        view = agent_view(server, console.level, tools=scope.tools)
+        tools = await view.list_tools()
+        data = {
+            "instructions": scope.instructions,
+            "schemas": {t.name: t.parameters for t in tools},
+        }
+        return console.read().model_copy(update={"implementation": data})

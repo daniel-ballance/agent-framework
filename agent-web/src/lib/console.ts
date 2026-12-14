@@ -32,6 +32,8 @@ const block = z
       "Incidents",
       "Experiments",
       "Access",
+      "Procurement",
+      "Behaviour",
     ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
@@ -77,8 +79,22 @@ export const viewSchema = z.object({
       privateChat: z.boolean(),
     })
     .nullish(),
-  examples: z.array(z.object({ title: z.string(), label: z.string() })).optional(),
+  examples: z
+    .array(
+      z.object({
+        title: z.string(),
+        label: z.string(),
+        task: z.string().optional(),
+        detail: z.string().optional(),
+        lesson: z.string().optional(),
+        icon: z.string().optional(),
+      }),
+    )
+    .optional(),
   experiment: experimentSchema.nullish(),
+  implementation: z.object({ instructions: z.string(), schemas: z.record(z.unknown()) }).nullish(),
+  behaviour: z.unknown().optional(),
+  investigation: z.unknown().optional(),
   study: z.enum(["ready", "working", "feedback", "done"]).nullish(),
   revision: z.number().int(),
   // Counts automation checks and runs. They change what an Automations block

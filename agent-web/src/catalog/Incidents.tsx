@@ -1,3 +1,4 @@
+import { Experience } from "../Modes";
 import { task } from "../Study";
 import { useContext, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
@@ -142,6 +143,7 @@ function Filters({ query, update }: { query: Query; update: (q: Query) => void }
 
 function Queue({ data }: { data: unknown }) {
   const model = dataSchema.parse(data);
+  const mode = useContext(Experience);
   const lab = useContext(LabContext);
   const live = model.live && lab?.view.desk ? lab : null;
   const [reset, setReset] = useState(false);
@@ -302,7 +304,7 @@ function Queue({ data }: { data: unknown }) {
                   Open a row to read its notes{live.view.agentEnabled ? ", ask a question" : ""} or
                   review an update.
                 </p>
-                {isExample && !live.view.study && (
+                {isExample && mode !== "Use it" && !live.view.study && (
                   <>
                     <h3>What to watch for</h3>
                     <p>

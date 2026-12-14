@@ -82,3 +82,17 @@ Open **Incident lab → Experiments**. Every button runs against a disposable co
 Run `make evaluate-apps` for a fast local check across applications. Each registered sequence starts with a fresh workspace. The runner keeps conversation history between turns, checks the ordered tool calls and number of committed writes, looks for the expected evidence and flags a reply over 60 words as a failure for these short scripts. Add an `Example` in [the application registry](../src/agent_core/domain/scenarios.py) to extend a sequence. These deterministic exercises cannot establish whether first-time users understand the product.
 
 Start with [the incident cases](../src/agent_core/evaluation.py), [the shared exercise runner](../src/agent_core/domain/practice.py) and [the study outcome capture](../src/agent_core/domain/study_tools.py). When adapting the app, change the sample records, define a verifiable saved result, and write cases for the costliest misunderstanding in that workflow. Keep the exercise data separate from any real connector. The [adaptation guide](adapting.md) covers the rest of the console.
+
+## Replay ordinary conversations
+
+Choose **Understand it** and **Replay conversations**. Pick a scenario and run the local replay. Each one starts with a fresh temporary database. Turns within a conversation share message history. The lab shows what was selected, what the assistant said, the recorded outcome and the ordered tool calls. In **Build it**, compare the live application's tool schemas with the recorded arguments.
+
+The four conversations contain 13 turns across incident and access review. They exercise vague requests, a change of mind, switching records, assuming a problem has been fixed, asking what just happened, and confusing an approval request with an approval. The checks compare revisions, saved requests, tools, targets, Friday timing and selected phrases. Reading flags call out long replies and a possible leading question about a different person. A flagged answer needs a reader. A pass cannot establish that someone understood.
+
+`make behaviour` runs the scripts without a provider. Set `APP=access` or `APP=incidents` to repeat one part. To collect live responses, name configured providers explicitly. They receive fictional data and prompts and may use your plan allowance.
+
+```sh
+make behaviour MODELS="chatgpt:gpt-6.1-terra google-ai:gemini-4-neon-low claude:sonnet"
+```
+
+The command saves JSON under `.agent-core/behaviour/` and returns a failing exit status for a failed behavioural check or provider error. Reopen the lab and use **Recorded run** to compare the same scene across models or instruction changes. It shows up to 12 recent matching provider runs from the last 100 report files. The replay button runs the local script only. A provider error records the exception class. Reports stay local and are excluded from Git.

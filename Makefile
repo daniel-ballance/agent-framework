@@ -36,12 +36,35 @@ web: ## Run the local development UI
 hooks: ## Sync and activate managed git hooks (.githooks/)
 	$(HYPRAGENT) hooks sync
 
+##@ Practice
+.PHONY: contracts rehearse-procurement behaviour workshop workshop-reference workshop-check workshop-demo
+contracts: ## Run standalone fictional Purchasing on loopback port 18889
+	$(UV) run --locked python -m agent_core.domain.contract_service .agent-core/contracts.sqlite3 18889
+
+behaviour: ## Replay messy conversations with demo or named MODELS
+	BEHAVIOUR_APP="$(APP)" PYDANTIC_AI_NO_BANNER=1 $(UV) run --locked python -m agent_core.behaviour $(MODELS)
+
+workshop: ## Start or check your procurement adapter
+	$(UV) run --locked python -m agent_core.workshop
+
+workshop-check: ## Require a passing solution in the local workshop
+	$(UV) run --locked python -m agent_core.workshop check
+
+workshop-demo: workshop-check ## Run your adapter in a separate practice database
+	AGENT_CORE_WORKSHOP=1 AGENT_CORE_DATABASE=.agent-core/workshop/practice.db AGENT_CORE_MODEL=demo $(MAKE) api
+
+workshop-reference: ## Check the completed procurement adapter
+	$(UV) run --locked python -m agent_core.workshop reference
+
 ##@ Evaluation
 study: ## Start one isolated usability session (SESSION=1 through 5)
 	@case "$(SESSION)" in [1-5]) ;; *) echo "Use make study SESSION=1 through SESSION=5"; exit 2;; esac
 	AGENT_CORE_STUDY="$(SESSION)" $(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888
 
-rehearse: ## Verify two-window access review and five disposable payroll sessions
+rehearse-procurement: ## Verify the three views, five renewal paths and replays
+	$(UV) run --locked $(PNPM) --dir agent-web run rehearse --procurement
+
+rehearse: ## Verify procurement, access review and five disposable payroll sessions
 	$(UV) run --locked $(PNPM) --dir agent-web run rehearse
 
 rehearse-access: ## Verify one departure in two Chromium tabs on a disposable database

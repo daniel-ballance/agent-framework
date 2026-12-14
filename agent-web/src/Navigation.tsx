@@ -1,3 +1,4 @@
+import { Experience } from "./Modes";
 import { Builder } from "./LabContext";
 import {
   useContext,
@@ -93,11 +94,24 @@ function Rail({
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<{ title: string; preview: boolean } | null>(null);
   const builder = useContext(Builder);
+  const mode = useContext(Experience);
+  const simple = mode === "Use it" && !!view.examples?.length && !view.study;
+  const sections = simple
+    ? [
+        {
+          title: "Practice tasks",
+          icon: "compass",
+          groups: ["The Bets", ...(view.examples ?? []).map((e) => e.title)],
+        },
+      ]
+    : view.sections;
   const categories = [
-    ...view.sections.map(({ title, icon, groups }) => ({
+    ...sections.map(({ title, icon, groups }) => ({
       title,
       icon: ICONS[icon] ?? Monitor,
-      groups: Object.fromEntries(groups.map((name) => [name, view.builtIns[name] ?? []])),
+      groups: Object.fromEntries(
+        groups.map((name) => [name, simple ? ["Try it"] : (view.builtIns[name] ?? [])]),
+      ),
       builtIn: true,
     })),
     {
@@ -249,7 +263,7 @@ function Rail({
                         }
                         navigate={() => choose(() => open(name, 0))}
                       >
-                        {name}
+                        {simple && name === "The Bets" ? "Choose a task" : name}
                         {view.group?.title === name && pages.length === 1 && <Check />}
                       </PageLink>
                     ) : (

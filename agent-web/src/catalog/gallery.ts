@@ -54,6 +54,16 @@ export const GALLERY: Record<Block["component"], Entry> = {
     description: "Try six ways people and assistants work together on a sample incident.",
     thumb: "steps",
   },
+  Procurement: {
+    title: "Procurement",
+    description: "Review renewal deadlines and prepare approval requests.",
+    thumb: "table",
+  },
+  Behaviour: {
+    title: "Agent behaviour lab",
+    description: "Replay messy conversations and check what actually changed.",
+    thumb: "steps",
+  },
   Access: {
     title: "Access review",
     description: "Check who has access and practice a contractor’s departure.",

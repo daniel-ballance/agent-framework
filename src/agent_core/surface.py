@@ -197,6 +197,9 @@ class Snapshot(SurfacePayload):
     surface: CreateSurfaceMessage | None
     study: Phase | None = None
     experiment: Experiment | None = None
+    implementation: dict[str, Any] | None = None
+    behaviour: dict[str, Any] | None = None
+    investigation: dict[str, Any] | None = None
     application: Panel | None = None
     examples: list[dict[str, str]] = []
     desk: Desk | None = None
@@ -266,7 +269,7 @@ def snapshot(
         else None,
         desk=state.desk if state.in_lab else None,
         application=panel,
-        examples=[{"title": a.group.title, "label": a.label} for a in EXAMPLES],
+        examples=[a.introduction() for a in EXAMPLES],
         pending_checks=[
             Watch(automation=a, summary=a.words(), matching=[], status=None)
             for a in state.automations.values()

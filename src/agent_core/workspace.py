@@ -105,6 +105,7 @@ class Workspace(BaseModel):
     desk: Desk = Field(default_factory=Desk)
     applications: dict[str, dict[str, Any]] = Field(default_factory=dict)
     identities: dict[str, str] = Field(default_factory=dict)
+    windows: dict[str, dict[str, object]] = Field(default_factory=dict)
     revision: int = 0
     # Changes only when the page or its layout changes. The client rebuilds the
     # surface when this moves and updates data in place when it does not.
@@ -404,6 +405,7 @@ class Visit(BaseModel):
     page: int = 0
     surface_revision: int = 0
     identities: dict[str, str] = Field(default_factory=dict)
+    windows: dict[str, dict[str, object]] = Field(default_factory=dict)
     context: PageContext | None = None
 
     @classmethod
@@ -414,10 +416,12 @@ class Visit(BaseModel):
             surface_revision=ws.surface_revision,
             context=ws.page_context,
             identities=ws.identities.copy(),
+            windows=ws.windows.copy(),
         )
 
     def restore(self, ws: Workspace) -> None:
         ws.identities = self.identities.copy()
+        ws.windows = self.windows.copy()
         try:
             ws.navigate(self.active, self.page)
         except ValueError:

@@ -79,7 +79,7 @@ class Window:
         status: int = 200,
     ) -> tuple[str, list[str]]:
         target = {
-            "key": "access",
+            "key": view["application"]["key"],
             "role": view["application"]["role"],
             "selected": selected,
         }
@@ -303,3 +303,40 @@ def test_register_a_records_application_without_a_new_block(
     assert view.application and view.application.dataset == table.title
     assert view.surface and "W-52" in view.model_dump_json()
     assert asyncio.run(check_app(app, tmp_path / "renewals.db")) == []
+
+
+def test_contract_drafts_and_window_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_core.domain.connector import stop_service
+
+    monkeypatch.delenv("AGENT_CORE_CONTRACTS_PORT", raising=False)
+    path = tmp_path / "app.db"
+    with TestClient(
+        create_app(Settings(database=path, model="demo", automations=False))
+    ) as client:
+        buyer, other = Window(client), Window(client)
+        buyer.call("open_page", title="Procurement", revision=0)
+        answer, calls = buyer.ask(
+            buyer.call("read_console"),
+            "Which contracts need a decision?",
+            selected=None,
+        )
+        assert "Grove Hosting" in answer and calls == ["find_renewals"]
+        view = buyer.call("browse_contracts", revision=1, query="Hosting")
+        assert set(view["application"]["targets"]) == {"C01", "C07"}
+        other.call("open_page", title="Procurement", revision=2)
+        other.call("browse_contracts", revision=3, query="Birch")
+        assert set(buyer.call("read_console")["application"]["targets"]) == {
+            "C01",
+            "C07",
+        }
+        answer, calls = buyer.ask(view, "When do we need to decide?", selected="C01")
+        assert "16 Apr" in answer and calls == ["inspect_contract"]
+        answer, calls = buyer.ask(view, "Prepare an approval request.", selected="C01")
+        assert "draft" in answer and calls == ["inspect_contract", "prepare_renewals"]
+        book = other.call("read_console")["application"]["data"]["book"]
+        assert book["drafts"]["C01"]["result"] == "draft"
+        buyer.ask(view, "Prepare an approval request.", selected="C02", status=409)
+        assert buyer.call("read_console")["revision"] == 5
+    stop_service(path)

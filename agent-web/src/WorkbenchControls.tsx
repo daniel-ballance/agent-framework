@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Experience, TaskHome, LessonStrip } from "./Modes";
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -317,6 +318,10 @@ export function WorkbenchView({
     if (!keepPlace && mainRef.current) mainRef.current.scrollTop = 0;
     // Only a change of destination resets the scroll position.
   }, [destination]);
+  const mode = useContext(Experience);
+  const simple = mode === "Use it" && !!view.examples?.length && !view.study;
+  if (simple && group.title === "The Bets" && view.page === 0)
+    return <TaskHome view={view} open={open} />;
   return (
     <main ref={mainRef}>
       {wb.visibleUndo && (
@@ -330,10 +335,16 @@ export function WorkbenchView({
           </button>
         </div>
       )}
-      <span className="section-name">
-        {view.sections.find((section) => section.groups.includes(group.title))?.title ??
-          "Workbenches"}
-      </span>
+      {simple && locked ? (
+        <PageLink group="The Bets" className="tasks-back" navigate={() => open("The Bets", 0)}>
+          ← All practice tasks
+        </PageLink>
+      ) : (
+        <span className="section-name">
+          {view.sections.find((section) => section.groups.includes(group.title))?.title ??
+            "Workbenches"}
+        </span>
+      )}
       <div className={wb.isEditing ? "toolbar editing-toolbar" : "toolbar"}>
         {wb.isEditing ? (
           <div className="workbench-title-edit">
@@ -436,6 +447,7 @@ export function WorkbenchView({
           onAdd={() => void wb.addPage()}
         />
       ) : (
+        !(simple && view.page === 0 && view.examples?.some((e) => e.title === group.title)) &&
         group.pages.length > 1 && (
           <nav aria-label="Pages" className="tabs">
             {group.pages.map((page, i) => (
@@ -452,6 +464,7 @@ export function WorkbenchView({
           </nav>
         )
       )}
+      <LessonStrip view={view} open={open} mode={mode} />
       {!locked && currentPage && currentPage.blocks.length === 0 ? (
         <EmptyWorkbench
           sources={view.sources}

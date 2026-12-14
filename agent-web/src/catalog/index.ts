@@ -10,6 +10,8 @@
 import type { Block } from "../lib/console";
 import { automations } from "./Automations";
 import { experiments } from "./Experiments";
+import { procurement } from "./Procurement";
+import { behaviour } from "./Behaviour";
 import { access } from "./Access";
 import { incidents } from "./Incidents";
 import { bets } from "./Bets";
@@ -32,6 +34,8 @@ const renderers = {
   Note: note,
   Automations: automations,
   Access: access,
+  Procurement: procurement,
+  Behaviour: behaviour,
   Incidents: incidents,
   Experiments: experiments,
 } satisfies Record<Block["component"], unknown>;

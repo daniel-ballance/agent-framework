@@ -1,6 +1,7 @@
 """Run each registered example against real tools in an isolated workspace."""
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -61,13 +62,15 @@ async def exercise(app: Application, path: Path) -> list[str]:
 
 
 async def main() -> None:
+    # Never read a connected purchasing system during fixture checks.
+    os.environ.pop("AGENT_CORE_CONTRACTS_PORT", None)
     with TemporaryDirectory() as folder:
         failed = []
         for app in EXAMPLES:
             results = await exercise(app, Path(folder) / f"{app.key}.db")
             failed.extend(results)
             sys.stdout.write(
-                f"{app.group.title} — {len(app.examples)} turns, "
+                f"{app.group.title} — turns {len(app.examples)}, "
                 f"{len(results)} failed\n"
             )
         if failed:

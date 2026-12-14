@@ -93,6 +93,13 @@ export const ladderBlock = createComponentImplementation(
                         <li key={tool}>
                           <code>{tool}</code>
                           {[
+                            "replay_behaviour",
+                            "review_progress",
+                            "browse_contracts",
+                            "review_contracts",
+                            "decide_renewals",
+                            "simulate_purchasing",
+                            "describe_application",
                             "run_experiment",
                             "study_step",
                             "manage_access",

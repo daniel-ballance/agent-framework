@@ -19,9 +19,15 @@ make demo
 
 In a second terminal run `make web`, then open <http://localhost:8888>. Vite proxies `/mcp/` and `/ag-ui` to FastAPI on loopback port 18888. Vite updates the UI during edits and Uvicorn reloads Python changes under `src`.
 
+### Choose how much to see
+
+**Use it** opens on three fictional tasks. **Understand it** adds the guided tour, decision explanations and conversation replays. **Build it** adds the editor, wire log, effective assistant instructions and tool schemas. Your browser remembers the choice.
+
+Choose **Try procurement** to connect to a separate fictional purchasing system. Review April notice deadlines, prepare an approval request and try a lost reply. Follow the [procurement workshop](docs/procurement.md) to build your own adapter with `make workshop`. Use `make workshop-reference` to check the complete solution.
+
 ### Try the handover
 
-From the introduction choose **Try the incident lab**. The bank needs the payroll file by 11. Open **INC001**, ask **How urgent is this?**, then **Give this to Jo.** Check the owner before pressing **Assign**. Clear the selection, ask **Which urgent incidents have no owner?** and choose **Save this view**. The saved filter should now show just INC003. Undo the assignment in chat and both records should appear. The **How it works** tab explains each step.
+From the introduction choose **Try the incident lab**. The bank needs the payroll file by 11. Open **INC001**, ask **How urgent is this?**, then **Give this to Jo.** Check the owner before pressing **Assign**. Clear the selection, ask **Which urgent incidents have no owner?** and choose **Save this view**. The saved filter should now show just INC003. Undo the assignment in chat and both records should appear. Choose **Understand it** and **How it works** to follow each step.
 
 **Reset example** restores the four fictional records. `make reset-demo` does the same in the practice database. Both keep saved views and conversations and invalidate old proposals. To rehearse a lost reply after the database commits, start the API with `AGENT_CORE_INTERRUPT_AFTER_SAVE=true make demo`. The client checks the stored decision before offering another action.
 
@@ -34,9 +40,11 @@ Choose **Try access review**. Open the same URL in a second tab. Leave the first
 3. Approve in the manager tab. Check that all five permissions are still active. Select simulated failure in the manager controls and advance the practice clock to Friday.
 4. Ask **Did it work?** One permission remains active. Retry it, undo the change and compare the two history entries. Try the Employee role to see the narrower view.
 
-The **Who decides?**, **Better answers** and **How it works** pages explain the exercise. Roles are switchable in each tab. They demonstrate approval rules without authenticating anyone. A page reload starts a new document with the operator role and a fresh practice chat.
+In **Understand it**, the **Who decides?**, **Better answers** and **How it works** pages explain the exercise. Roles are switchable in each tab. They demonstrate approval rules without authenticating anyone. A page reload starts a new document with the operator role and a fresh practice chat.
 
 ### Test what the assistant does
+
+In **Understand it**, choose **Replay conversations** to inspect messy requests, corrections and what changed in the database. Run `make behaviour` for the same scenarios from the command line.
 
 Open **Incident lab → Experiments** to compare manual and assistant calls, change permissions, approve or cancel a draft, inspect memory, introduce a competing edit and interrupt a reply. Each exercise runs on a fresh copy. This tab has its own local, read-only guide.
 
@@ -44,9 +52,9 @@ Use [the evaluation guide](docs/evaluation.md) to prepare five first-time sessio
 
 ### Explore the tour
 
-Use `make api` for the full tour assistant with a configured provider. The local script supports both practice apps, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Turn on **Builder** to see the wire log, permission level and page editor.
+Use `make api` for the full tour assistant with a configured provider. The local script supports all three practice apps, stack previews, stack filtering and the four levels. Other free-form tour questions and authoring require a provider. Choose **Build it** to see the wire log, permission level and page editor.
 
-1. **Read the thesis.** The app opens on **Start Here → The Bets**. The page shows the argument, a diagram of one action reaching the server from two callers, and the ledger of eleven bets. Each tile opens the page that argues it.
+1. **Read the thesis.** Choose **Start Here → The Bets**. The page shows the argument, a diagram of one action reaching the server from two callers, and the ledger of eleven bets. Each tile opens the page that argues it.
 2. **Make one tool call by hand.** Open the **The Stack** tab and click the **Web** bar. The table filters to four rows and keeps keyboard focus. Open the **Wire** strip at the bottom of the window: the click is listed as `filter_stack {"layer":"Web"}` with the revision it produced. No model was involved.
 3. **Make the same call through the agent.** Open the Agent (`Ctrl+/` or `⌘/`) and ask it to filter to the Python layer. The Wire strip lists the same tool with the caller `agent`, and **Recent activity** records who did what.
 4. **Follow a bet into the code.** Open **Protocols → MCP Drives the UI**. The bet card gives the objection, the answer, the costs and the files to read. The note below it quotes the real `filter_stack` function from the repository.
@@ -61,9 +69,9 @@ Use `make api` for the full tour assistant with a configured provider. The local
 
 Browser Back and Forward reopen pages, workbenches and the Conversations directory without changing the active conversation. Each history entry remembers its stack filter and selection. A copied address shares only the destination. Addresses use the workbench name and page number, so a rename can break an older link.
 
-One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Access review keeps chats separate by document and role in a sibling `.private.db` file. Tabs announce revision numbers over BroadcastChannel. Visible tabs also read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
+One SQLite workspace lives at `.agent-core/workspace.sqlite3`. Each tab has its own page and selection. Tabs share the records, saved views, main chat and recent activity. Which thread the Agent drawer shows, unsent text and the drawer's size belong to the tab. Access review and Procurement keep chats separate by document and role in a sibling `.private.db` file. Tabs announce revision numbers over BroadcastChannel. Visible tabs also read the workspace every three seconds and on focus, the active conversation every four seconds, and the Conversations directory every five.
 
-The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **More → Make a copy** carries the messages into another conversation. Builder also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
+The main chat continues across navigation. **New chat** starts fresh message history. The assistant still sees the current page and recent changes. **History** includes the current chat. **More → Make a copy** carries the messages into another conversation. Build it also keeps the original topic and branching controls. If a reply fails or a reload interrupts it, the prompt stays in the tab for you to retry or edit. Check recent activity first, because a tool may already have changed the workspace.
 
 An automation checks a table on an interval and, when rows match, runs the agent with read-only tools in a new conversation. Checks do not change the workspace revision. The built-in ones ship switched off, and an automation the agent writes stays off until a person allows it. With no model configured nothing runs.
 
@@ -71,7 +79,7 @@ A block action either stages activity for the agent's next turn or, if the block
 
 ## Choose a model
 
-Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident and access exercises use local scripts. An explicit model applies to the tour and both exercises. The Experiments guide and the dedicated study use local scripts. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
+Set `AGENT_CORE_MODEL` in the API environment or the project-root `.env` and restart the API. With no explicit setting the tour uses `chatgpt:gpt-6.1-terra` with low effort and the incident, access and procurement exercises use local scripts. An explicit model applies to the tour and all three exercises. The Experiments guide and the dedicated study use local scripts. The value `demo` uses the local script throughout. An explicitly empty value disables the model. `AGENT_CORE_LEVEL` sets how much the agent may do: `0` no agent, `1` read only, `2` the controls on existing pages, `3` everything (the default). `AGENT_CORE_DATABASE` changes the SQLite path. `AGENT_CORE_AUTOMATIONS=false` stops this process checking automations, which you want on all but one process sharing a database. The server selects the model. There is no provider or credential input from the browser.
 
 | Value | Sign in on the API host | Integration |
 | --- | --- | --- |

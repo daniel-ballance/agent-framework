@@ -75,6 +75,7 @@ async function exercise(page, n) {
   if (n === 5) await lessons(page);
   await page.locator(".ticket").first().click();
   if (n === 2) {
+    if (!(await page.locator("aside").isVisible())) await click(page, "Ask");
     // Lose one chat request before delivery. Retry only the read, from the UI.
     process.stdout.write(
       "Interrupting one read, then dropping the assignment reply after commit.\n",
@@ -223,6 +224,91 @@ async function collaboration(page, errors) {
   );
 }
 
+async function auditPractice(page, selector) {
+  const require = createRequire(import.meta.url);
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  const failures = await page.evaluate(async (selector) => {
+    const result = await window.axe.run(selector);
+    return result.violations.flatMap((v) => v.nodes.map((n) => [v.id, n.target, n.failureSummary]));
+  }, selector);
+  assert.deepEqual(failures, []);
+}
+async function purchasing(page) {
+  const home = page.url();
+  await visible(page, "What would you like to try?");
+  await auditPractice(page, ".task-home");
+  await click(page, "Try procurement");
+  await click(page, "Find contracts");
+  await visible(page, "16 Apr 2027");
+  await page.getByText("Why this date?").click();
+  await visible(page, "Count back 30 days");
+  await click(page, "Next");
+  await visible(page, "Delta Telecom");
+  await page.getByRole("searchbox").fill("Hosting");
+  await click(page, "Search");
+  await visible(page, "Grove Hosting");
+  await click(page, "Ask about this contract");
+  const chat = page.locator("aside");
+  await chat.getByRole("textbox", { name: "Message" }).fill("Prepare an approval request.");
+  await click(chat, "Send");
+  await visible(chat, "I prepared a draft");
+  await click(page, "Ask");
+  await visible(page, "Draft · not sent");
+  await click(page, "Discard unsent drafts");
+  await click(page, "Understand it");
+  await page.getByText("Practice a service problem").click();
+  await click(page, "Slow searches");
+  await click(page, "Investigate");
+  await page.locator("progress").waitFor();
+  await page.reload();
+  await visible(page, "8 contracts checked");
+  await page.getByText("Practice a service problem").click();
+  await click(page, "Restore service");
+  await click(page, "Exceptions only");
+  await visible(page, "2 need your help");
+  await page.getByText("Routine drafts (3)").click();
+  await click(page, "Keep routine drafts");
+  await visible(page, "Send for approval (3)");
+  await click(page, "Discard unsent drafts");
+  await click(page, "Review together");
+  await visible(page, "Step 2 of 3");
+  await click(page, "Prepare selected (3)");
+  await visible(page, "Send for approval (3)");
+  await click(page, "Interrupt next batch");
+  await click(page, "Send for approval (3)");
+  await visible(page, "No confirmation");
+  await page.reload();
+  await click(page, "Check receipts");
+  await visible(page, "Receipt #1");
+  await click(page, "Send for approval (2)");
+  await visible(page, "Receipt #3");
+  await auditPractice(page, ".practice");
+  await click(page, "Build it");
+  await page.getByText("Assistant instructions and tool schemas").click();
+  await visible(page.locator(".lesson-strip"), "inspect_contract");
+  await click(page, "Replay conversations");
+  await click(page, "Run local replay");
+  await visible(page, "Checks passed");
+  await page.getByRole("combobox", { name: "Conversation", exact: true }).selectOption("3");
+  await click(page, "Run local replay");
+  await visible(page, "5 active · pending");
+  await auditPractice(page, ".practice");
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const el of [page.locator("main"), page.locator("header"), page.locator(".practice")]) {
+    assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "Mobile overflow");
+  }
+  await page.getByRole("combobox", { name: "How to explore" }).selectOption("Use it");
+  await visible(page, "What would you like to try?");
+  await click(page, "Try procurement");
+  await visible(page, "Receipt #3");
+  assert.ok(await page.locator("main").evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+  await page.setViewportSize({ width: 1380, height: 850 });
+  await page.goto(home);
+  process.stdout.write(
+    "Verified three views, contract search, assisted drafting, background review, exception handoff, receipt recovery and replays.\n",
+  );
+}
+
 async function session(browser, cwd, n) {
   const api = spawn(
     python,
@@ -231,6 +317,7 @@ async function session(browser, cwd, n) {
       cwd,
       env: {
         ...process.env,
+        AGENT_CORE_CONTRACTS_PORT: undefined,
         AGENT_CORE_STUDY: n ? String(n) : undefined,
         AGENT_CORE_MODEL: "demo",
         AGENT_CORE_DATABASE: join(cwd, "disposable.sqlite3"),
@@ -264,7 +351,10 @@ async function session(browser, cwd, n) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(web.resolvedUrls.local[0]);
     if (n) await exercise(page, n);
-    else await collaboration(page, errors);
+    else {
+      if (!process.argv.includes("--access")) await purchasing(page);
+      if (!process.argv.includes("--procurement")) await collaboration(page, errors);
+    }
     assert.deepEqual(errors, []);
     if (n) process.stdout.write(`Rehearsal ${n} finished\n`);
   } catch (err) {
@@ -285,7 +375,7 @@ const browser = await chromium.launch();
 const cwd = await mkdtemp(join(tmpdir(), "fieldwork-rehearsal-"));
 try {
   await session(browser, cwd, 0);
-  if (!process.argv.includes("--access")) {
+  if (!process.argv.includes("--access") && !process.argv.includes("--procurement")) {
     for (let n = 1; n <= 5; n++) await session(browser, cwd, n);
     const report = JSON.parse(
       execFileSync(python, ["-m", "agent_core.study_report"], { cwd, encoding: "utf8" }),

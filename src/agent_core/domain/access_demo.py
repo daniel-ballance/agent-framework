@@ -106,6 +106,12 @@ def explain(check: Inspection, question: str) -> str:
 def decide(check: Inspection, question: str, previous: str, tools: set[str]) -> Reply:
     row = check.person
     active = [g for g in row.grants if g.active]
+    if "leave payroll alone" in question:
+        return "I'll leave payroll alone. I haven't sent a new request."
+    if "other person" in question or "sort this out" in question:
+        return f"Which permissions for {row.name} do you mean, and when?"
+    if "why can" in question and "do that" in question:
+        return "A manager must approve in person so someone checks the impact first."
     if re.match(r"(approve|undo|reject|retry|switch|advance|reset|cancel)\b", question):
         return "A person has to do that in Access review. I can check the result."
     if question in {"do it", "go ahead", "yes, do it"}:

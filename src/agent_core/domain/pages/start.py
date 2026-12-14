@@ -39,7 +39,7 @@ THE_BETS = workbench(
             what it buys, what it costs and what would change our mind.
             **Four Levels** explains how much the assistant can do.
 
-            > Open **The Stack** and choose a layer. Turn on **Builder** to
+            > Open **The Stack** and choose a layer. Choose **Build it** to
             see the call in **Wire**. With an assistant at level 2 or 3, ask
             it to filter to the same layer and compare the two calls.
             """
@@ -121,7 +121,7 @@ FOUR_LEVELS = workbench(
             ),
             """
             The agent is also told its level, so at level 1 it explains what to
-            click and does not claim to have clicked it. Turn on **Builder** to
+            click and does not claim to have clicked it. Choose **Build it** to
             see the level in the header.
 
             > **Honest limit:** one setting for everyone is the simplest dial.
@@ -241,7 +241,7 @@ INCIDENT_LAB = workbench(
         to invoices, then clear the selection. Compare what the assistant
         received with what it chose to do.
 
-        Turn on **Builder** to inspect the calls in **Wire**. Compare a change
+        Choose **Build it** to inspect the calls in **Wire**. Compare a change
         you start from the form with one the assistant drafts. Both use
         `propose_incident` and `decide_incident`. The tool definitions live in
         `src/agent_core/domain/incident_tools.py`. Open **Four Levels** for the

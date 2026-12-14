@@ -7,11 +7,14 @@ subject with yours and keeps the console.
 Read [AGENTS.md](../AGENTS.md) for the file map and the contracts. Each recipe below names
 the files to change and the test that proves the change.
 
+For a hands-on adapter exercise, start with [the procurement workshop](procurement.md).
+It includes a separately running service, a starter, six acceptance checks and a reference solution.
+
 ## Start with one real task
 
 Run `make demo` and `make web` in separate terminals. Open **Try the incident lab**.
 The exercise uses real tool calls and fictional data. Its local assistant is a
-deterministic Pydantic AI model. The tour stays on the home page.
+deterministic Pydantic AI model. Choose **Understand it** to see the tour.
 
 | What to change | Where the example does it |
 | --- | --- |

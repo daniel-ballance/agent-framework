@@ -67,6 +67,8 @@ class Block(Definition):
         "Ladder",
         "Automations",
         "Access",
+        "Procurement",
+        "Behaviour",
         "Incidents",
         "Experiments",
         "Note",

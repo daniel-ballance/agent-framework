@@ -97,6 +97,20 @@ class Application:
     examples: tuple[Example, ...] = ()
     # Static data safe to embed in a preview. Live private data stays on Panel.
     project: Callable[[Workspace, Block], dict[str, Any]] | None = None
+    task: str = ""
+    detail: str = ""
+    lesson: str = ""
+    icon: str = "search"
+
+    def introduction(self) -> dict[str, str]:
+        return {
+            "title": self.group.title,
+            "label": self.label,
+            "task": self.task or self.group.title,
+            "detail": self.detail,
+            "lesson": self.lesson,
+            "icon": self.icon,
+        }
 
     def matches(self, ws: Workspace) -> bool:
         group = ws.group
