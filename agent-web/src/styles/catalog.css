@@ -884,3 +884,134 @@ tr.selected th {
     padding: 16px 14px 18px;
   }
 }
+
+/* Automations */
+.automations {
+  container: automations / inline-size;
+  display: grid;
+  gap: 14px;
+}
+.automations > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.automation {
+  --tone: #7b8da0;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--tone);
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+.automation.is-on {
+  --tone: var(--good);
+}
+.automation.is-ask {
+  --tone: var(--warn);
+}
+.automation.is-stopped {
+  --tone: var(--risk);
+}
+.automation header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.automation h3 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* The state is words first. The colour only repeats it. */
+.automation-state {
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, white);
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tone);
+  background: white;
+}
+.automation-summary {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.automation blockquote {
+  margin: 0;
+  max-inline-size: 72ch;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #f1f5fa;
+  color: #203245;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.automation dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.automation dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 10px;
+}
+.automation dt {
+  color: var(--muted);
+}
+.automation dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.automation-ask,
+.automation-error {
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.automation-ask {
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+.automation-error {
+  color: var(--risk);
+  background: var(--risk-tint);
+}
+.automation footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.automation footer button {
+  font-size: 13px;
+  padding: 5px 10px;
+}
+.automation footer svg {
+  width: 15px;
+  height: 15px;
+}
+.automation-delete {
+  color: var(--risk);
+}
+@container automations (width < 26rem) {
+  .automation dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .automation footer button {
+    flex: 1 1 8rem;
+  }
+}

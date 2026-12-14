@@ -61,7 +61,7 @@ BETS = [
         costs=[
             "JSON-RPC framing on every call. Keystrokes, drags and hover state "
             "never go through it.",
-            "The tool list is context the model pays for every turn. Twenty "
+            "The tool list is context the model pays for every turn. Twenty-four "
             "coarse tools, not two hundred endpoints.",
             "Authorization has to live inside each tool. Hiding a button "
             "protects nothing.",
@@ -387,6 +387,50 @@ BETS = [
             "tests/test_providers.py",
         ],
         workbench="Testing & Evals",
+    ),
+    Bet(
+        number=11,
+        title="The clock runs code, not a model",
+        area="Interaction",
+        status="Known debt",
+        claim="An automation's condition is typed data, checked in Python "
+        "against the tables the console already shows. A model runs only when "
+        "rows match, and then with read-only tools, a budget and a conversation "
+        "of its own.",
+        objection="Let the agent wake up every few minutes and decide for itself "
+        "whether anything needs doing. That is what an agent is for.",
+        answer="A model that polls is paid every time nothing has happened, and "
+        "its idea of 'something' cannot be read, tested or shown on a page. A "
+        "condition written as data can be all three. Judgment is kept for the "
+        "part worth paying for: what to say once the condition is true.",
+        buys=[
+            "Idle is free. A check that finds nothing calls no model and writes "
+            "nothing an open tab or form would notice.",
+            "The trigger is visible. The page shows which rows match now, before "
+            "anything runs.",
+            "One report per row. A row is reported when it starts matching, not "
+            "every time the clock comes round.",
+            "The whole path is tested with a fake clock and a scripted model.",
+        ],
+        costs=[
+            "A condition can only say what the rules can: cells of one table, "
+            "compared as text.",
+            "Runs report and do not act. An unattended run that edits needs "
+            "tools that cannot move the page someone is looking at.",
+            "One worker inside the API process and one run at a time, so a slow "
+            "report delays the next check.",
+            "Intervals only. No time of day, no trigger from outside.",
+        ],
+        wrong_if="The conditions people ask for are fuzzy, such as 'tell me when "
+        "these rows look wrong'. Then a cheap model check belongs between the "
+        "rule and the run, with a budget of its own.",
+        proof=[
+            "src/agent_core/automations.py",
+            "src/agent_core/automation_log.py",
+            "src/agent_core/automation_runs.py",
+            "tests/test_automations.py",
+        ],
+        workbench="Automations",
     ),
 ]
 

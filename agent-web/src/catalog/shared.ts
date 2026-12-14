@@ -12,6 +12,14 @@ export const Actions = createContext<Action>(async () => false);
 /** The level the console runs at (View.level.number). App provides it once. */
 export const AgentLevel = createContext(0);
 
+/**
+ * Opens a conversation in the agent drawer. App provides it for pages; a
+ * preview card inside a conversation leaves it unset and shows no link.
+ */
+export const OpenThread = createContext<((id: string, title: string) => void) | undefined>(
+  undefined,
+);
+
 /** Props the server sets on every block (agent_core.surface.project). */
 export const blockProps = z.object({
   data: CommonSchemas.DynamicValue,

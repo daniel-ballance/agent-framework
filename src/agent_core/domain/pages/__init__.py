@@ -40,6 +40,7 @@ _SECTIONS = [
         "pointer",
         interaction.WORKBENCH_OVER_CHAT,
         interaction.LIVE_FORMS,
+        interaction.AUTOMATIONS,
     ),
     section("Protocols", "cable", protocols.MCP, protocols.A2UI, protocols.AG_UI),
     section("Backend", "cpu", backend.PYTHON, backend.SQLITE, backend.HTTP),

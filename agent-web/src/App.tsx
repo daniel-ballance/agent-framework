@@ -11,7 +11,7 @@ import { useConsole } from "./useConsole";
 import { useWorkbenchEditor } from "./useWorkbenchEditor";
 import { DeleteWorkbenchDialog, WorkbenchView } from "./WorkbenchControls";
 import { blockLabel } from "./catalog/gallery";
-import { AgentLevel } from "./catalog/shared";
+import { AgentLevel, OpenThread } from "./catalog/shared";
 import type { Action, View } from "./lib/console";
 import { WireLog } from "./WireLog";
 
@@ -428,20 +428,27 @@ export function App() {
             </div>
           )}
           {group ? (
-            <WorkbenchView
-              view={view}
-              group={group}
-              locked={locked}
-              wb={wb}
-              act={pageAction}
-              placement={placement}
-              agentRunning={thread.running}
-              open={(title, page) => void open(title, page)}
-              onDescribe={(prompt) => {
+            <OpenThread
+              value={(id, title) => {
+                selectThread(id, title);
                 openDrawer({ focus: true });
-                void thread.send(prompt);
               }}
-            />
+            >
+              <WorkbenchView
+                view={view}
+                group={group}
+                locked={locked}
+                wb={wb}
+                act={pageAction}
+                placement={placement}
+                agentRunning={thread.running}
+                open={(title, page) => void open(title, page)}
+                onDescribe={(prompt) => {
+                  openDrawer({ focus: true });
+                  void thread.send(prompt);
+                }}
+              />
+            </OpenThread>
           ) : (
             <Conversations
               hidden={isExpanded}

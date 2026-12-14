@@ -10,15 +10,25 @@ registered by ``agent_core.domain.tools``.
 """
 
 from fastmcp import FastMCP
+from pydantic import BaseModel
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from agent_core.automation_log import Run
+from agent_core.automations import Automation
 from agent_core.console import Console
 from agent_core.conversations import register_conversations
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain import tools as domain_tools
 from agent_core.levels import COMPOSE, OBSERVE, OPERATE, Level
-from agent_core.surface import Preview, Snapshot, preview
+from agent_core.surface import Preview, Snapshot, Watch, preview, watches
 from agent_core.workspace import Store, Workspace
+
+
+class AutomationDirectory(BaseModel):
+    """Every automation with its live match, and the most recent runs."""
+
+    automations: list[Watch]
+    runs: list[Run]
 
 
 def create_server(
@@ -32,6 +42,7 @@ def create_server(
     store.path.parent.mkdir(parents=True, exist_ok=True)
     console = Console(store, level if enabled else Level.HUMAN, label)
     register_core(server, console)
+    register_automations(server, console)
     register_conversations(
         server, console, SqliteConversationStore(database=store.path)
     )
@@ -108,3 +119,38 @@ def register_core(server: FastMCP, console: Console) -> None:
     def delete_group(revision: int, title: str) -> Snapshot:
         """Permanently delete a previously archived workbench."""
         return console.change(revision, lambda ws: ws.delete_archived(title))
+
+
+def register_automations(server: FastMCP, console: Console) -> None:
+    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
+    def list_automations() -> AutomationDirectory:
+        """List automations, what each matches now, and what recently ran."""
+        log = console.log
+        listed = watches(console.store.read(), log.read())["automations"]
+        return AutomationDirectory(
+            automations=[Watch.model_validate(item) for item in listed],
+            runs=log.history(),
+        )
+
+    @server.tool(tags={COMPOSE})
+    def save_automation(
+        revision: int, automation: Automation, replace: str | None = None
+    ) -> Snapshot:
+        """Create an automation, or edit one by passing its old name in replace."""
+        return console.change(
+            revision, lambda ws: ws.keep_automation(automation, replace)
+        )
+
+    @server.tool(tags={COMPOSE})
+    def delete_automation(revision: int, title: str) -> Snapshot:
+        """Delete an automation. Its past runs stay in Conversations."""
+        return console.change(revision, lambda ws: ws.delete_automation(title))
+
+    @server.tool(tags={OPERATE})
+    def run_automation_now(revision: int, title: str) -> Snapshot:
+        """Run an automation once, without waiting for its schedule."""
+        if console.level is Level.HUMAN:
+            raise ValueError(
+                "Automations run the agent. Set AGENT_CORE_MODEL and a level above 0."
+            )
+        return console.change(revision, lambda ws: ws.request_run(title))

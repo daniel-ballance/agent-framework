@@ -2,7 +2,8 @@
 
 ``Workspace`` is everything two tabs, or a person and the agent, must agree on:
 which page is open, the filter and selection, saved workbenches and recent
-activity. It is one Pydantic model stored as one JSON row.
+activity, and the automations that watch it. It is one Pydantic model stored
+as one JSON row.
 
 ``Store.transact`` is the only writer. It checks the caller's revision inside
 SQLite's write lock, applies the change, appends an attributed activity entry
@@ -20,7 +21,9 @@ from typing import Any, Literal, Self, get_args
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from agent_core.automations import MAX_AUTOMATIONS, Automation
 from agent_core.definitions import MAX_BLOCKS, Block, Group, PageContext
+from agent_core.domain.automations import EXAMPLES
 from agent_core.domain.datasets import Report
 from agent_core.domain.pages import BUILT_INS, HOME
 from agent_core.domain.sources import SOURCES
@@ -73,6 +76,19 @@ def _still_fits(dataset: str, edited: Any) -> bool:
     return bool(columns == tables[dataset].model_dump()["columns"])
 
 
+def _still_checks(automation: Any) -> bool:
+    """Whether a stored automation still names a table and columns that exist."""
+    try:
+        Automation.model_validate(automation)
+    except ValidationError:
+        return False
+    return True
+
+
+def _examples() -> dict[str, Automation]:
+    return {example.title: example.model_copy(deep=True) for example in EXAMPLES}
+
+
 class Workspace(BaseModel):
     revision: int = 0
     # Changes only when the page or its layout changes. The client rebuilds the
@@ -90,6 +106,11 @@ class Workspace(BaseModel):
     # Per-block layer overrides for pinned blocks, keyed by block index.
     filters: dict[int, Layer] = Field(default_factory=dict)
     ongoing_id: str = "ongoing"
+    # What to watch for and what to ask the agent when it happens.
+    automations: dict[str, Automation] = Field(default_factory=_examples)
+    # The revision at which each automation was last asked to run now. The
+    # worker remembers the last one it served, so asking never needs it to write.
+    automation_requests: dict[str, int] = Field(default_factory=dict)
     recent: list[Activity] = Field(default_factory=list)
 
     @model_validator(mode="before")
@@ -112,6 +133,13 @@ class Workspace(BaseModel):
                 data[shelf] = {k: _retire_blocks(v) for k, v in groups.items()}
         if isinstance(filters := data.get("filters"), dict):
             data["filters"] = {k: v for k, v in filters.items() if v in layers}
+        if isinstance(automations := data.get("automations"), dict):
+            kept = {k: v for k, v in automations.items() if _still_checks(v)}
+            data["automations"] = kept
+            if isinstance(asked := data.get("automation_requests"), dict):
+                data["automation_requests"] = {
+                    k: v for k, v in asked.items() if k in kept
+                }
         active = data.get("active", HOME)
         known = active in BUILT_INS or active in (data.get("saved") or {})
         if (active is not None and not known) or data.get("layer", "All") not in layers:
@@ -266,6 +294,76 @@ class Workspace(BaseModel):
             raise ValueError("Only archived workbenches can be deleted permanently")
         del self.archived[title]
         return f"Deleted {title}"
+
+    def keep_automation(self, automation: Automation, replace: str | None) -> str:
+        """Create an automation, or edit the one named in ``replace``.
+
+        The agent may write one and ask for it to be switched on. Switching on
+        is a person's decision, so the agent's copy is stored off and waiting.
+        """
+        title = automation.title
+        if title in self.automations and replace != title:
+            raise ValueError("Name already in use. Choose another name.")
+        before = None
+        if replace is not None:
+            if replace not in self.automations:
+                raise ValueError("Unknown automation")
+            before = self.automations[replace]
+        elif len(self.automations) >= MAX_AUTOMATIONS:
+            raise ValueError(
+                f"This workspace already has {MAX_AUTOMATIONS} automations"
+            )
+        agent = CURRENT_ACTOR.get() == "agent"
+        asked = agent and (automation.enabled or automation.awaiting_approval)
+        stamp = {"awaiting_approval": asked, "saved_at": self.revision + 1}
+        automation = automation.model_copy(
+            update=stamp | ({"enabled": False} if agent else {})
+        )
+        # A run someone asked for belongs to the automation they were looking
+        # at. It survives that person's own edit and nothing else.
+        if agent or replace != title:
+            self.automation_requests.pop(title, None)
+            self.automation_requests.pop(replace or title, None)
+        # An edit keeps its place in the list.
+        self.automations = {
+            (title if name == replace else name): (
+                automation if name == replace else kept
+            )
+            for name, kept in self.automations.items()
+        } | {title: automation}
+        if agent:
+            wait = " and asked a person to switch it on" if asked else ""
+            return f"Saved automation {title}{wait}"
+        if before is not None and before.enabled != automation.enabled:
+            unchanged = before.model_copy(
+                update=stamp | {"enabled": automation.enabled}
+            )
+            if unchanged == automation:
+                switched = "on" if automation.enabled else "off"
+                return f"Switched {switched} automation {title}"
+        return f"Saved automation {title}"
+
+    def delete_automation(self, title: str) -> str:
+        if title not in self.automations:
+            raise ValueError("Unknown automation")
+        del self.automations[title]
+        self.automation_requests.pop(title, None)
+        return f"Deleted automation {title}"
+
+    def request_run(self, title: str) -> str:
+        """Ask the worker to run an automation once, whatever its schedule says."""
+        automation = self.automations.get(title)
+        if automation is None:
+            raise ValueError("Unknown automation")
+        if CURRENT_ACTOR.get() == "agent" and not automation.enabled:
+            raise ValueError(
+                "This automation is switched off. Ask the person to run it or "
+                "switch it on."
+            )
+        # The revision this change produces: later than any request before it,
+        # whatever has been saved, renamed or deleted since.
+        self.automation_requests[title] = self.revision + 1
+        return f"Asked automation {title} to run now"
 
     def scope(self, index: int) -> Layer:
         """The effective layer of a pinned block on the open page."""

@@ -41,6 +41,9 @@ The subject lives in one Python package. Everything else is the console.
 | `src/agent_core/tools.py` | The MCP server and the core tools: read, navigate, author | You add an action that suits any subject |
 | `src/agent_core/levels.py` | The four levels of agent involvement, the tag each tool carries, and the agent's view of the server | You change what the agent may do |
 | `src/agent_core/forms.py` | Row-edit bindings carried in tool metadata | Rarely |
+| `src/agent_core/automations.py` | `Automation`: a schedule, a condition over one table, and a prompt | You change what a schedule can look at |
+| `src/agent_core/automation_log.py` | Checks, reported rows and run history, in tables beside the workspace document | Rarely |
+| `src/agent_core/automation_runs.py` | The worker and the unattended, read-only agent run | You change what an unattended run may do |
 | `src/agent_core/conversations.py` | Threads, topics, branches, preview cards | Rarely |
 | `src/agent_core/agent.py` | The Pydantic AI agent, its core prompt and per-turn context | You change what the agent is told about the console |
 | `src/agent_core/api.py` | FastAPI: mounts `/mcp` and `/ag-ui`. The only module that imports FastAPI | You add transport, auth or middleware |
@@ -74,6 +77,10 @@ The subject lives in one Python package. Everything else is the console.
   never carries markup, URLs or tool names.
 - **Shared state is on the server; window state is in the browser.** If two tabs should
   agree on it, it belongs in `Workspace`.
+- **The clock never changes the workspace.** A check or a run writes only to the tables
+  in `automation_log.py`, so it cannot move the revision under an open form. Tabs see it
+  through `automationsVersion`. An unattended run gets read-only tools at every level,
+  and only a person's save switches an automation on (`Workspace.keep_automation`).
 - **Content cites real code.** Bets, flows and excerpts name files. `tests/test_domain.py`
   fails when a cited path or excerpt anchor disappears, so update the content with the code.
 - Enforced by the gate: only `api.py` imports FastAPI, `agent-web/src/lib` imports no
@@ -86,4 +93,5 @@ proxies `/mcp/` and `/ag-ui` to the API on loopback port 18888. Set `AGENT_CORE_
 to run without a model; every control still works. Set `AGENT_CORE_LEVEL` to 0, 1, 2 or
 3 to limit the agent: off, read only, existing controls, or everything (the default). To run a second copy beside the
 first, set `AGENT_CORE_DATABASE` and an API `--port`, and start Vite with
-`AGENT_API_PORT` set to match.
+`AGENT_API_PORT` set to match. Each API process checks automations every two seconds;
+set `AGENT_CORE_AUTOMATIONS=false` to stop one.

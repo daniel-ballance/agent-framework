@@ -28,4 +28,10 @@ STARTERS = [
         label="Show the SQLite bet",
         prompt="Show me the bet about SQLite as a preview.",
     ),
+    Starter(
+        needs=Level.AGENT,
+        label="Automate a check",
+        prompt="Create an automation that checks every five minutes for demos "
+        "that are in progress and tells me which to finish first.",
+    ),
 ]

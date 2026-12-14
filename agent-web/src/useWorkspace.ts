@@ -26,6 +26,7 @@ export function useWorkspace() {
     if (
       prev &&
       prev.revision === next.revision &&
+      prev.automationsVersion === next.automationsVersion &&
       prev.agentEnabled === next.agentEnabled &&
       prev.agentLabel === next.agentLabel
     )

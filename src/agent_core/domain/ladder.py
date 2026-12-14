@@ -84,7 +84,12 @@ RUNGS = [
         ],
         without="A chatbot beside an app. It answers about a page the person "
         "left five minutes ago.",
-        unlocks=["read_console", "list_conversations", "read_conversation"],
+        unlocks=[
+            "read_console",
+            "list_conversations",
+            "read_conversation",
+            "list_automations",
+        ],
         try_it="Set AGENT_CORE_LEVEL=1. Filter the stack, select a row, open "
         "another page, then ask: What have I been doing since we last spoke?",
         gap="The log records changes to shared state: navigation, filters, "
@@ -131,6 +136,7 @@ RUNGS = [
             "rename_conversation",
             "fork_conversation",
             "update_preview",
+            "run_automation_now",
         ],
         try_it="Set AGENT_CORE_LEVEL=2. Ask the agent to filter to Python and "
         "mark the Layer filter demo as Explored. Watch the Wire strip and Recent "
@@ -174,21 +180,28 @@ RUNGS = [
             "archive_group",
             "restore_group",
             "delete_group",
+            "save_automation",
+            "delete_automation",
         ],
         try_it="This is the default. Open Conversations, start one and ask for "
         "a workbench that compares the protocol bets. Or ask to see the SQLite "
         "bet as a preview, then add it to a page.",
-        gap="Working unsupervised is the thinnest part. Every turn still "
-        "starts from a person's message or click, and the limits are "
-        "structural. There are no scheduled or background runs, no budgets "
-        "per person and no approval gates. The catalog bounds what the agent "
-        "can show, not what it may do.",
+        gap="Working unsupervised is the thinnest part. Automations run the "
+        "agent on a schedule with nobody present, but only to read and "
+        "report, and a person has to switch each one on. That approval is the "
+        "only gate there is. There are no budgets per person, and an "
+        "unattended run that edits is not built: it needs tools that cannot "
+        "move the page someone is looking at.",
         proof=[
             "src/agent_core/definitions.py",
             "src/agent_core/surface.py",
             "agent-web/src/PreviewCard.tsx",
         ],
-        bets=["Pages are data", "The workbench outlives the chat"],
+        bets=[
+            "Pages are data",
+            "The workbench outlives the chat",
+            "The clock runs code, not a model",
+        ],
     ),
 ]
 

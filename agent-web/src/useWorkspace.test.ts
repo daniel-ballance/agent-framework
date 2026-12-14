@@ -21,6 +21,7 @@ function page(revision: number, title: string | null, index = 0, ongoingId = "on
   const pages = ["Overview", "Devices"];
   return {
     revision,
+    automationsVersion: 0,
     groups: ["Cases", fleet],
     group: title
       ? { title, version: 1, pages: [definition("Overview"), definition("Devices")] }

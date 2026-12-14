@@ -25,6 +25,7 @@ const block = z
       "Flow",
       "Ladder",
       "Note",
+      "Automations",
     ]),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
@@ -55,6 +56,9 @@ export type Preview = z.infer<typeof previewSchema>;
 // Mirrors agent_core.surface.Snapshot.
 export const viewSchema = z.object({
   revision: z.number().int(),
+  // Counts automation checks and runs. They change what an Automations block
+  // shows without changing the workspace, so the revision stays where it was.
+  automationsVersion: z.number().int(),
   // How much the agent may do here, 0 to 3 (agent_core.levels).
   level: z.object({ number: z.number().int(), name: z.string() }),
   agentEnabled: z.boolean(),
@@ -140,7 +144,10 @@ type WorkspaceTool =
   | "delete_group"
   | "new_topic"
   | "filter_stack"
-  | "select_technology";
+  | "select_technology"
+  | "save_automation"
+  | "delete_automation"
+  | "run_automation_now";
 type ConversationTool =
   | "start_conversation"
   | "fork_conversation"

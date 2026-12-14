@@ -57,7 +57,15 @@ class Block(Definition):
     """
 
     component: Literal[
-        "Summary", "Layers", "StackTable", "Records", "Bets", "Flow", "Ladder", "Note"
+        "Summary",
+        "Layers",
+        "StackTable",
+        "Records",
+        "Bets",
+        "Flow",
+        "Ladder",
+        "Automations",
+        "Note",
     ]
     dataset: SourceName | None = None
     notify: Literal["stage", "wake"] = "stage"

@@ -29,7 +29,8 @@ render_inline rather than reciting it. The Ladder block explains the four levels
 agent involvement; use it when asked how much the agent should or can do.
 Blocks: Summary, Layers and StackTable show the technology stack and accept layer
 (Protocols, Python, Web or All). Records, Bets, Flow and Ladder need a dataset from
-read_console.sources. Note holds text.
+read_console.sources. Note holds text. Automations lists every automation and
+takes no dataset.
 Change demo records with update_demo_status, update_eval_scenario or
 update_sync_demo only when asked. Read the current values first, with render_inline
 on the Records dataset if needed, and keep fields the user did not mention."""

@@ -5,10 +5,14 @@
 ``/health``  readiness probe
 
 Everything the console does happens in MCP tools. This file only connects
-them to HTTP and runs the agent.
+them to HTTP, runs the agent, and keeps the automation worker alive for as
+long as the server is.
 """
 
-from collections.abc import AsyncIterator
+import asyncio
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager, suppress
+from functools import partial
 from typing import Any
 
 from ag_ui.core import StateSnapshotEvent
@@ -23,7 +27,9 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 from pydantic_ai_harness.step_persistence import SqliteStepStore, StepPersistence
 
-from agent_core.agent import Cursor, create_agent
+from agent_core.agent import Cursor, create_agent, create_automation_agent
+from agent_core.automation_log import AutomationLog
+from agent_core.automation_runs import Worker, report
 from agent_core.conversations import record_turn
 from agent_core.levels import Level
 from agent_core.providers import LOW_EFFORT_LABEL, LOW_EFFORT_MODEL, resolve_model
@@ -55,7 +61,33 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         else None
     )
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
-    api = FastAPI(title="agent-core", debug=settings.debug, lifespan=transport.lifespan)
+    worker = (
+        Worker(
+            store,
+            AutomationLog(settings.database),
+            partial(report, create_automation_agent(server, provider), history, store),
+        )
+        if provider is not None and settings.automations
+        else None
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        async with transport.lifespan(app):
+            checks = (
+                asyncio.create_task(worker.forever(settings.automation_seconds))
+                if worker is not None
+                else None
+            )
+            try:
+                yield
+            finally:
+                if checks is not None:
+                    checks.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await checks
+
+    api = FastAPI(title="agent-core", debug=settings.debug, lifespan=lifespan)
     api.mount("/mcp", transport)
 
     @api.get("/health")

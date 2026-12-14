@@ -480,4 +480,70 @@ FLOWS: dict[str, Flow] = {
             ),
         ],
     ),
+    "When an automation fires": Flow(
+        title="When an automation fires",
+        caption="Nothing here starts with a click. A clock checks a condition, "
+        "and only a condition that holds starts the agent.",
+        tracks=[
+            track(
+                "Clock",
+                "server",
+                (
+                    "Every two seconds",
+                    "A worker that lives as long as the server asks whether any "
+                    "automation is due.",
+                    "src/agent_core/api.py",
+                ),
+                (
+                    "Check the rows",
+                    "The condition is data. Python reads the table the page "
+                    "shows and no model is called.",
+                    "src/agent_core/automations.py",
+                ),
+                (
+                    "Claim the run",
+                    "One write transaction decides. Rows that are new since the "
+                    "last report start a run. Anything else only moves the clock.",
+                    "src/agent_core/automation_log.py",
+                ),
+            ),
+            track(
+                "Agent",
+                "agent",
+                (
+                    "Told why it is running",
+                    "The run gets the automation's prompt, the reason it fired "
+                    "and the matching rows, marked as untrusted data.",
+                    "src/agent_core/automation_runs.py",
+                ),
+                (
+                    "Read-only tools",
+                    "The same MCP server with only the tools that read, a "
+                    "request budget and a timeout.",
+                    "src/agent_core/agent.py",
+                ),
+                (
+                    "Write the report",
+                    "The answer is saved as a conversation of its own. The "
+                    "workspace revision does not move.",
+                    "src/agent_core/conversations.py",
+                ),
+            ),
+            track(
+                "Person",
+                "person",
+                (
+                    "See it on the page",
+                    "The Automations block shows what matches now and how the "
+                    "last run ended.",
+                    "agent-web/src/catalog/Automations.tsx",
+                ),
+                (
+                    "Open the report",
+                    "It is an ordinary conversation, so you can reply to it.",
+                    "agent-web/src/Conversations.tsx",
+                ),
+            ),
+        ],
+    ),
 }

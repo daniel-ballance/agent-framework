@@ -31,6 +31,7 @@ vi.mock("./lib/conversation", async (importOriginal) => {
 function makeView(overrides: Partial<View> = {}): View {
   return {
     revision: 1,
+    automationsVersion: 0,
     groups: ["Stack Overview", "MCP Form Demos"],
     builtIns: {
       "Stack Overview": ["Overview", "Catalog"],
@@ -63,7 +64,6 @@ function makeView(overrides: Partial<View> = {}): View {
     ...overrides,
   };
 }
-
 beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",

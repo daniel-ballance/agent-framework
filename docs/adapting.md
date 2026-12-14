@@ -237,6 +237,33 @@ the snapshot carries the ones that fit, so the console never suggests something 
 agent has no tool for. A third part of the prompt, `BRIEFS` in `levels.py`, tells the
 agent which level it is running at.
 
+### Watch a table
+
+An automation needs no code. It is data, saved with `save_automation`: a title, a
+prompt, an interval and a condition over one table from `SOURCES["Records"]`.
+
+```json
+{
+  "title": "Stalled orders",
+  "prompt": "Say which orders are stalled and who owns each one.",
+  "schedule": {"type": "interval", "every_seconds": 600},
+  "condition": {
+    "dataset": "Orders",
+    "where": [{"column": "State", "op": "equals", "value": "Stalled"}],
+    "at_least": 1
+  }
+}
+```
+
+Ask the agent to write one, or call the tool yourself. The first column of the table is
+the row key, and a row is reported once each time it starts matching. Put the ones a new
+workspace should start with in `src/agent_core/domain/automations.py`; they ship
+switched off. Show them on a page with an `Automations` block.
+
+To watch something that is not a table, make it one first (**Show data from another
+system**). The condition language is deliberately small, and it is the only place a
+schedule can look.
+
 ### Use an MCP server you already have
 
 `FastMCP.mount(other_server, namespace="crm")` adds another server's tools to this one,
@@ -256,9 +283,11 @@ The ones to settle before real use:
 - **Identity.** There is none. Anyone who reaches the port shares one workspace.
 - **Authorization.** Tools trust the caller. Every effect already passes through a tool,
   so that is where checks go. Hiding a button protects nothing.
-- **Unsupervised runs.** Every agent turn starts from a person's message or click. There
-  are no scheduled or background runs, no budgets and no approval step. Level 3 here
-  means the agent composes, within structural limits, while someone is present.
+- **Unsupervised runs that act.** An automation checks a table on an interval and runs
+  the agent when rows match, but the run can only read and report. There are no
+  unattended edits, no budget per automation beyond six model requests a run, no times
+  of day and no outside triggers. Level 3 still means the agent composes, within
+  structural limits, while someone is present.
 - **One global revision.** Any change invalidates every in-flight change. Move to a
   revision per workbench before many people share a workspace.
 - **Polling.** Tabs poll every three to five seconds. Replace it with change

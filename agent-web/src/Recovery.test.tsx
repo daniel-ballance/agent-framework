@@ -36,6 +36,7 @@ test("a failed turn survives reload in its own conversation and retries at the c
   });
   const view = viewSchema.parse({
     revision: 8,
+    automationsVersion: 0,
     level: { number: 3, name: "Agent driven" },
     agentEnabled: true,
     starters: [],
@@ -95,6 +96,7 @@ test("a failed turn survives reload in its own conversation and retries at the c
 test("reloading mid-turn recovers an interrupted prompt without auto-resending, and clears it if the server finished", async () => {
   const view = viewSchema.parse({
     revision: 4,
+    automationsVersion: 0,
     level: { number: 3, name: "Agent driven" },
     agentEnabled: true,
     starters: [],

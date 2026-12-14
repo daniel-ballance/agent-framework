@@ -37,7 +37,7 @@ MCP = workbench(
         "Tool Registry",
         note(
             """
-            ## Twenty tools, on purpose
+            ## Twenty-four tools, on purpose
 
             Every tool's name, description and schema is sent to the model on
             every turn, so the registry is a budget. The rule here: a tool is

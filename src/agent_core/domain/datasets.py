@@ -69,7 +69,7 @@ REFERENCE: dict[str, Report] = {
         "JSON-RPC framing, and discipline about what is not a tool",
     ),
     "MCP Tool Registry": report(
-        "All twenty tools",
+        "All twenty-four tools",
         "Group|Tools|Contract",
         "Read|read_console, render_inline|"
         "Read-only. Return the snapshot or a preview card.",
@@ -83,6 +83,9 @@ REFERENCE: dict[str, Report] = {
         "Conversations|start_conversation, fork_conversation, "
         "rename_conversation, new_topic, list_conversations, read_conversation, "
         "update_preview|Stored by the harness conversation store.",
+        "Automations|list_automations, save_automation, delete_automation, "
+        "run_automation_now|Definitions are revision-checked. The agent's copy "
+        "waits for a person to switch it on.",
     ),
     "A2UI vs. Generated UI": report(
         "Three ways for an agent to produce an interface",
@@ -109,6 +112,8 @@ REFERENCE: dict[str, Report] = {
         "A named table with optional row actions",
         "Bets|/dataN|open_page|One decision record, or the whole ledger",
         "Flow|/dataN|None|Tracks of steps, each naming a file",
+        "Automations|/dataN|save_automation, delete_automation, "
+        "run_automation_now|Each automation, what matches now and its last run",
         "Note|text|None|Prose: headings, lists, callouts, code",
     ),
     "AG-UI Wire Lifecycle": report(
@@ -195,6 +200,10 @@ REFERENCE: dict[str, Report] = {
         "Conversation record version|conversations.record_version|"
         "Branching from a thread that has moved on",
         "Step store|StepPersistence|Replaying tools blindly after an interrupted run",
+        "Claim inside BEGIN IMMEDIATE|AutomationLog.claim|"
+        "Two copies of the app starting the same automation run",
+        "Run state outside the workspace row|agent_core.automation_log|"
+        "A clock tick moving the revision under an open form",
     ),
     "Sync Channels": report(
         "How a tab learns that something changed",
@@ -285,6 +294,8 @@ REFERENCE: dict[str, Report] = {
         "Conversations|src/agent_core/conversations.py|"
         "Threads, branches, previews|Keep",
         "Agent|src/agent_core/agent.py|Core prompt, turn context, model wiring|Keep",
+        "Automations|src/agent_core/automations.py, automation_log.py, "
+        "automation_runs.py|Conditions, what has run, the unattended worker|Keep",
         "HTTP|src/agent_core/api.py|/mcp, /ag-ui, /health|Keep",
         "Renderers|agent-web/src/catalog/|"
         "One React component per block type|Extend alongside definitions",
@@ -315,6 +326,8 @@ REFERENCE: dict[str, Report] = {
         "suggested requests in domain/starters.py|Nothing|tests/test_console.py",
         "Limit what the agent may do|Set AGENT_CORE_LEVEL; a tool's tag decides "
         "the level it needs|Nothing|tests/test_levels.py",
+        "Ship an automation|An Automation in domain/automations.py that names "
+        "one of your tables|Nothing|tests/test_automations.py",
     ),
     "Tools by Level": report(
         "Which level unlocks which tool for the agent",
@@ -322,6 +335,7 @@ REFERENCE: dict[str, Report] = {
         "read_console|Level 1|Observe|The open page, its data and recent activity",
         "list_conversations|Level 1|Observe|Saved conversations, newest first",
         "read_conversation|Level 1|Observe|The public messages of one conversation",
+        "list_automations|Level 1|Observe|Automations, what matches now, recent runs",
         "open_page|Level 2|Operate|Go to a page or to Conversations",
         "filter_stack|Level 2|Operate|Filter the stack by layer",
         "select_technology|Level 2|Operate|Select or clear a row",
@@ -333,12 +347,15 @@ REFERENCE: dict[str, Report] = {
         "rename_conversation|Level 2|Operate|Rename a conversation",
         "fork_conversation|Level 2|Operate|Branch a thread into a conversation",
         "update_preview|Level 2|Operate|Change the filter on a card in the chat",
+        "run_automation_now|Level 2|Operate|Run a switched-on automation once",
         "render_inline|Level 3|Compose|Show a block in the conversation",
         "add_component|Level 3|Compose|Add a block to an editable page",
         "save_group|Level 3|Compose|Create or rewrite a workbench",
         "archive_group|Level 3|Compose|Put a workbench away",
         "restore_group|Level 3|Compose|Bring an archived workbench back",
         "delete_group|Level 3|Compose|Delete an archived workbench for good",
+        "save_automation|Level 3|Compose|Write an automation; a person switches it on",
+        "delete_automation|Level 3|Compose|Delete an automation",
     ),
     "Before Production": report(
         "What this prototype leaves out on purpose",
@@ -356,6 +373,9 @@ REFERENCE: dict[str, Report] = {
         "Model behaviour|Scripted models only|"
         "A recorded set of live cases, run on a schedule",
         "Quotas|Ten model requests per turn|Per-user budgets",
+        "Unattended work|Automations read and report on an interval, six model "
+        "requests a run, switched on by a person|Edits behind approval, a budget "
+        "per automation, times of day and outside triggers",
     ),
 }
 

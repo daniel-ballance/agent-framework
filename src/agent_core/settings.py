@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # How much the agent may do, 0 to 3. See agent_core.levels.
     level: Level = Level.AGENT
     database: Path = Path(".agent-core/workspace.sqlite3")
+    # Whether this process checks automations, and how often it looks.
+    automations: bool = True
+    automation_seconds: float = 2.0
 
     @field_validator("model")
     @classmethod

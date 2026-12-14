@@ -49,6 +49,11 @@ export const GALLERY: Record<Block["component"], Entry> = {
     description: "Prose with headings, lists, callouts and code.",
     thumb: "lines",
   },
+  Automations: {
+    title: "Automations",
+    description: "Scheduled checks, what matches now and how the last run went.",
+    thumb: "cards",
+  },
 };
 
 /** The name shown for a block in edit chrome, previews and notices. */

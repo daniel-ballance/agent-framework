@@ -1,6 +1,14 @@
-"""Interaction: workbenches over chat, what the agent is told, and live forms."""
+"""Interaction: workbenches over chat, what the agent is told, forms, automations."""
 
-from agent_core.domain.pages.blocks import bet, flow, note, page, records, workbench
+from agent_core.domain.pages.blocks import (
+    automations,
+    bet,
+    flow,
+    note,
+    page,
+    records,
+    workbench,
+)
 from agent_core.domain.prose import excerpt
 
 WORKBENCH_OVER_CHAT = workbench(
@@ -133,5 +141,95 @@ LIVE_FORMS = workbench(
             """,
         ),
         records("Sync & Polling Sandbox"),
+    ),
+)
+
+AUTOMATIONS = workbench(
+    "Automations",
+    page(
+        "The Bet",
+        bet("The clock runs code, not a model"),
+        flow("When an automation fires"),
+        note(
+            """
+            ## How it works here
+
+            An automation is three things: how often to look, which rows count,
+            and what to ask the agent when they do. It is stored in the
+            workspace like a page, so saving one is revision-checked and shows
+            in **Recent activity** like any other change.
+            """,
+            "```automation.json\n"
+            "{\n"
+            '  "title": "Queued scenarios",\n'
+            '  "schedule": {"type": "interval", "every_seconds": 300},\n'
+            '  "condition": {\n'
+            '    "dataset": "Testing & Evals",\n'
+            '    "where": [{"column": "State", "op": "equals", "value": "Queued"}]\n'
+            "  },\n"
+            '  "prompt": "Say which scenarios are queued and what each one checks."\n'
+            "}\n```",
+            """
+            - **Looking costs nothing.** The condition is checked in Python
+            against the table the page shows. No model runs, the revision does
+            not move, and a form you have open is not made stale.
+            - **Once per row.** A row is reported when it starts matching. It is
+            not reported again while it stays that way, and it counts as new if
+            it leaves and comes back.
+            """,
+            excerpt(
+                "src/agent_core/automation_log.py",
+                "rows = matching(automation.condition, edited)",
+                "fresh = [key for key in keys",
+            ),
+            """
+            - **Runs report, they do not act.** An unattended run gets the
+            tools that read and nothing else, so it cannot edit a row or move
+            the page you are looking at.
+            """,
+            excerpt(
+                "src/agent_core/agent.py",
+                "# Unattended runs report.",
+                "capabilities=[MCP(local=agent_view(server, Level.ASSISTED))]",
+            ),
+            """
+            - **A person switches it on.** The agent can write an automation
+            and ask for it to run. It is stored switched off and marked as
+            waiting until you allow it. Editing one the agent wrote, or one
+            that is on, puts it back to waiting.
+            - **Failures stop it.** After three failed runs in a row the
+            schedule stops until you edit it, switch it off and on, or run it
+            by hand.
+            """,
+        ),
+    ),
+    page(
+        "Try It",
+        note(
+            """
+            ## Make one fire
+
+            Two automations come with a new workspace, both switched off, so
+            nothing calls a model until you ask. Each shows the rows that match
+            its condition right now.
+
+            - **Run now** starts one run whatever the schedule says. The report
+            arrives as a conversation; **Read the report** opens it.
+            - **Switch on** lets the clock start it, and it reports the rows that
+            match straight away. Then set a second scenario
+            below to **Queued**. Within five minutes the automation reports that
+            row, and only that row is new.
+            - Ask the Agent to “watch for demos that are in progress and tell
+            me which to finish first”. It saves an automation and says it is
+            waiting for you. **Allow and switch on** starts it.
+
+            > **Level by level:** automations need a model, so at level 0 they
+            are listed and do not run. From level 1 they run and report. They
+            never edit, at any level. Creating one by asking the Agent takes
+            level 3; running one takes level 2.
+            """
+        ),
+        automations(),
+        records("Testing & Evals"),
     ),
 )

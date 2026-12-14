@@ -24,6 +24,10 @@ def ladder(name: str) -> Block:
     return Block(component="Ladder", dataset=name)
 
 
+def automations() -> Block:
+    return Block(component="Automations")
+
+
 def records(dataset: str) -> Block:
     return Block(component="Records", dataset=dataset)
 

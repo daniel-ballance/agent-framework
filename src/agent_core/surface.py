@@ -5,7 +5,7 @@ block a component id and binds it to a path in the surface's data model:
 
 ``/stack``    the collection under the page filter (unpinned collection blocks)
 ``/scopeN``   the collection under block N's own filter (pinned blocks)
-``/dataN``    the named dataset block N asked for
+``/dataN``    the named dataset block N asked for, or the automations
 
 The client renders the message with components it registered itself under
 ``CATALOG``. ``Snapshot`` is the one response shape: every tool returns it as
@@ -18,6 +18,8 @@ from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
 from pydantic import BaseModel, ConfigDict, field_serializer
 from pydantic.alias_generators import to_camel
 
+from agent_core.automation_log import Runs, Status
+from agent_core.automations import Automation, matching
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain.pages import BUILT_INS, SECTIONS, Section
 from agent_core.domain.sources import SOURCES
@@ -43,14 +45,44 @@ def bound(block: Block, state: Workspace) -> dict[str, Any]:
     return {**report.model_dump(), "dataset": dataset, "revision": revision}
 
 
+class Watch(BaseModel):
+    """One automation as the Automations block shows it."""
+
+    # The whole definition, so a control can save it back with one field changed.
+    automation: Automation
+    summary: str
+    # Keys of the rows that match right now.
+    matching: list[str]
+    status: Status | None
+
+
+def watches(state: Workspace, runs: Runs | None) -> dict[str, Any]:
+    """Every automation with its live match and its last run."""
+    status = runs.status if runs else {}
+    listed = [
+        Watch(
+            automation=automation,
+            summary=automation.words(),
+            matching=[row[0] for row in matching(automation.condition, state.reports)],
+            status=status.get(title),
+        ).model_dump(mode="json")
+        for title, automation in state.automations.items()
+    ]
+    # As with Records, a revision marks the block as live and offers its actions.
+    return {"automations": listed, "revision": state.revision if state.group else None}
+
+
 def project(
-    surface_id: str, blocks: list[Block], state: Workspace
+    surface_id: str, blocks: list[Block], state: Workspace, runs: Runs | None = None
 ) -> CreateSurfaceMessage:
     data: dict[str, Any] = {"stack": stack_model(state.layer, state.selected)}
     components: list[dict[str, Any]] = []
     for index, block in enumerate(blocks):
         path = "stack"
-        if block.dataset is not None:
+        if block.component == "Automations":
+            path = f"data{index}"
+            data[path] = watches(state, runs)
+        elif block.dataset is not None:
             path = f"data{index}"
             data[path] = bound(block, state)
         elif block.layer is not None and state.group is not None:
@@ -111,6 +143,7 @@ def preview(
     state = Workspace(active=None, layer=layer, selected=selected)
     if source is not None:
         state.reports = source.reports
+        state.automations = source.automations
     return Preview(
         block=block,
         selected=selected,
@@ -146,10 +179,16 @@ class Snapshot(SurfacePayload):
     surface: CreateSurfaceMessage | None
     ongoing_id: str
     recent: list[Activity]
+    # Moves when a check or a run changes an Automations block. The revision
+    # does not, so the client redraws on either (agent_core.automation_log).
+    automations_version: int
 
 
 def snapshot(
-    state: Workspace, level: Level | bool, label: str | None = None
+    state: Workspace,
+    level: Level | bool,
+    label: str | None = None,
+    runs: Runs | None = None,
 ) -> Snapshot:
     """Describe the console at this revision. A bare bool means "all or nothing"."""
     if isinstance(level, bool):
@@ -180,10 +219,14 @@ def snapshot(
         page_context=state.page_context,
         # The id changes only with the layout, so data-only updates reuse it.
         surface=project(
-            f"page-{state.surface_revision}", group.pages[state.page].blocks, state
+            f"page-{state.surface_revision}",
+            group.pages[state.page].blocks,
+            state,
+            runs,
         )
         if group is not None
         else None,
         ongoing_id=state.ongoing_id,
         recent=state.recent,
+        automations_version=runs.version if runs else 0,
     )

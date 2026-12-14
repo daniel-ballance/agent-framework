@@ -8,6 +8,7 @@
  * and an entry in gallery.ts.
  */
 import type { Block } from "../lib/console";
+import { automations } from "./Automations";
 import { bets } from "./Bets";
 import { flowBlock } from "./Flow";
 import { ladderBlock } from "./Ladder";
@@ -26,6 +27,7 @@ const renderers = {
   Flow: flowBlock,
   Ladder: ladderBlock,
   Note: note,
+  Automations: automations,
 } satisfies Record<Block["component"], unknown>;
 
 export const components = Object.values(renderers);

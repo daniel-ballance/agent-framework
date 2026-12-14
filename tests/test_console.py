@@ -35,7 +35,7 @@ async def exercise_tools(store: Store) -> None:
         initial = result.structured_content
         view = Snapshot.model_validate(initial)
         assert view.locked and not view.agent_enabled
-        assert len(view.groups) == 14
+        assert len(view.groups) == 15
         assert view.built_ins["The Bets"] == ["Thesis", "The Stack"]
         assert view.sources["Bets"][0] == "All bets"
         assert view.layers == ["Protocols", "Python", "Web"]
@@ -60,6 +60,10 @@ async def filter_web(
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
     assert {tool.name for tool in info.function_tools} == {
         "read_console",
+        "list_automations",
+        "save_automation",
+        "delete_automation",
+        "run_automation_now",
         "update_demo_status",
         "update_eval_scenario",
         "update_sync_demo",

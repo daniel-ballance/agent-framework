@@ -19,6 +19,7 @@ function setup(mobile = false) {
   }));
   const view: View = {
     revision: 1,
+    automationsVersion: 0,
     groups: ["Stack Overview", "Custom Lab"],
     sources: {},
     layers: [],
