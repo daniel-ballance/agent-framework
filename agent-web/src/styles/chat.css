@@ -27,6 +27,53 @@
   background: transparent;
   padding: 0 5px;
 }
+/* An agent reply is Markdown, drawn by catalog/Prose.tsx. */
+.prose {
+  display: grid;
+  gap: 8px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.prose > * {
+  min-inline-size: 0;
+  margin: 0;
+}
+.messages .prose p {
+  color: inherit;
+  line-height: inherit;
+}
+.prose :is(h4, h5) {
+  font-size: 0.9375rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.prose h5 {
+  font-size: 0.875rem;
+}
+.prose :is(ul, ol) {
+  padding-inline-start: 1.35rem;
+  display: grid;
+  gap: 4px;
+}
+.prose li::marker {
+  color: var(--muted);
+}
+.prose strong {
+  font-weight: 620;
+  color: var(--ink);
+}
+.prose :is(p, li, h4, h5, .note-callout) code {
+  font: 0.875em/1.4 var(--mono);
+  background: #eef3f8;
+  color: #14365d;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.prose .note-code pre {
+  max-block-size: 24rem;
+}
 .earlier-control {
   display: flex;
   justify-content: center;

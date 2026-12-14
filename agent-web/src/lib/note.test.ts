@@ -69,3 +69,43 @@ test("a fenced block keeps its lines and takes the opening line as its caption",
     },
   ]);
 });
+
+test("an agent reply's numbered lists, star bullets, emphasis and other headings parse", () => {
+  const input = [
+    "# Result",
+    "#### Details",
+    "1. **Ready** now",
+    "   and wrapped",
+    "",
+    "2. *Later*",
+    "* a star bullet",
+    "2 * 3 * 4 is not emphasis",
+  ].join("\n");
+  expect(parseNote(input)).toEqual([
+    { kind: "heading", level: 2, inlines: [{ kind: "text", value: "Result" }] },
+    { kind: "heading", level: 3, inlines: [{ kind: "text", value: "Details" }] },
+    {
+      kind: "list",
+      start: 1,
+      items: [
+        [
+          { kind: "strong", value: "Ready" },
+          { kind: "text", value: " now and wrapped" },
+        ],
+      ],
+    },
+    // A blank line splits the list. The number it resumes at is kept.
+    { kind: "list", start: 2, items: [[{ kind: "em", value: "Later" }]] },
+    { kind: "list", items: [[{ kind: "text", value: "a star bullet" }]] },
+    { kind: "paragraph", inlines: [{ kind: "text", value: "2 * 3 * 4 is not emphasis" }] },
+  ]);
+});
+
+test("markup in the text stays text", () => {
+  expect(parseNote('<img src=x onerror="alert(1)"> [a](javascript:alert(1))')).toEqual([
+    {
+      kind: "paragraph",
+      inlines: [{ kind: "text", value: '<img src=x onerror="alert(1)"> [a](javascript:alert(1))' }],
+    },
+  ]);
+});

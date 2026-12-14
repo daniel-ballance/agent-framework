@@ -97,6 +97,9 @@ BETS = [
             "a tree of rows and padding.",
             "One contract test renders real Python output in React and audits "
             "it with axe-core.",
+            "Text follows the same rule. A Note and an agent reply are parsed "
+            "into nodes and drawn as elements, so Markdown renders and markup "
+            "typed by anyone stays text.",
         ],
         costs=[
             "A new kind of visual needs an engineer: a projection in Python, a "
@@ -110,6 +113,7 @@ BETS = [
         proof=[
             "src/agent_core/surface.py",
             "agent-web/src/Surface.tsx",
+            "agent-web/src/lib/note.ts",
             "agent-web/src/Surface.test.tsx",
         ],
         workbench="A2UI Surfaces",

@@ -2,6 +2,7 @@ import { Component, useEffect, useLayoutEffect, useRef, type ReactNode } from "r
 import { GitBranch } from "lucide-react";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { PreviewCard, type PreviewContext } from "./PreviewCard";
+import { Prose } from "./catalog/Prose";
 import { formatLocation, type Preview } from "./lib/console";
 import type { ChatLine } from "./lib/conversation";
 import type { BranchMarker, TurnMeta } from "./lib/history";
@@ -130,7 +131,14 @@ function renderLines(
       nodes.push(
         <div key={line.id} className={"bubble " + line.role}>
           <b>{line.role}</b>
-          {line.text}
+          {/* The agent writes Markdown. What a person typed is shown as typed. */}
+          {line.role === "Agent" ? (
+            <div className="prose">
+              <Prose text={line.text} compact />
+            </div>
+          ) : (
+            line.text
+          )}
         </div>,
       );
     }

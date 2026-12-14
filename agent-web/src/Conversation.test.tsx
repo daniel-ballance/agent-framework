@@ -158,4 +158,26 @@ test("only a matched inline MCP result becomes an interactive card across both c
   fireEvent.click(screen.getByRole("menuitem", { name: "New workbench" }));
   expect(promoteNew).toHaveBeenCalledTimes(2);
   expect(props.send).not.toHaveBeenCalled();
+
+  // An agent reply is Markdown. What the person typed is shown as typed.
+  const typed = "**as typed**";
+  const reply = "Two are **queued**:\n\n- `S-1`\n- *S-2*\n\n<b>not markup</b>";
+  rerender(
+    <Conversation
+      {...props}
+      lines={[
+        { id: "u", role: "You", text: typed },
+        { id: "a", role: "Agent", text: reply },
+      ]}
+    />,
+  );
+  expect(screen.getByText(typed, { exact: false }).className).toBe("bubble You");
+  const prose = document.querySelector(".bubble.Agent .prose");
+  expect(prose?.querySelector("strong")?.textContent).toBe("queued");
+  expect([...(prose?.querySelectorAll("li") ?? [])].map((item) => item.innerHTML)).toEqual([
+    "<code>S-1</code>",
+    "<em>S-2</em>",
+  ]);
+  expect(prose?.querySelector("b")).toBeNull();
+  expect(screen.getByText("<b>not markup</b>")).toBeTruthy();
 });
