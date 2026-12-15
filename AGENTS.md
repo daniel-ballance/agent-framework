@@ -44,6 +44,7 @@ Start with the Python domain package for content and policy. The practice applic
 | `src/agent_core/catalog.py` | Loads the React-generated A2UI catalog | You change how a layout declares its children |
 | `src/agent_core/workspace.py` | Shared state, tab visits, revisions and the activity log | Storage changes |
 | `src/agent_core/domain/record_commands.py` | Decisions that validate a record or request inside the transaction | Concurrent edits |
+| `src/agent_core/layout_commands.py` | Workbench edits that check one workbench's revision inside the transaction | A layout tool is added or changed |
 | `src/agent_core/export_contract.py` | `make generate-contract` derives browser action names and snapshot keys from registrations | Changing tools or snapshot fields |
 | `agent-web/rehearsal/` | [Browser cases and artifacts](docs/verification.md) | Reproducing user-visible failures |
 | `src/agent_core/surface.py` | Page to A2UI surface and workspace `Snapshot` | A block needs new data, or the snapshot gains a field |

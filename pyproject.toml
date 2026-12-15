@@ -37,6 +37,7 @@ dev = [
     "logfire>=6.2.0",
     "opentelemetry-sdk>=1.39",
     "pytest>=8.3.0",
+    "pytest-xdist>=3.6.0",
     "referencing>=0.37.0",
     "ruff>=0.15.0",
     "rumdl>=0.4.0",
@@ -76,7 +77,8 @@ all = "error"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers", "--strict-config", "-ra"]
+# One worker per CPU core, discovered when the run starts.
+addopts = ["--strict-markers", "--strict-config", "-ra", "-n", "auto"]
 filterwarnings = ["error::pydantic.warnings.PydanticDeprecatedSince20:agent_core"]
 
 [tool.rumdl]

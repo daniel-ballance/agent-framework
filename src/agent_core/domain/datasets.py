@@ -196,6 +196,8 @@ REFERENCE: dict[str, Report] = {
         "A stale tab, dialog or agent run overwriting newer work",
         "Record version|Desk.decide and Access.command|"
         "An older decision replacing a newer change to the same record",
+        "Workbench revision|Workspace.unchanged, from each layout command|"
+        "An older layout edit replacing a newer change to the same workbench",
         "surface_revision|Workspace.navigate, save, append|"
         "Rebuilding the page (and losing focus) when only data changed",
         "Layout hash in page context|Workspace.page_context|"
@@ -276,7 +278,8 @@ REFERENCE: dict[str, Report] = {
         "Type holes, unused dependencies, dead code|make check",
         "Web static|oxfmt, oxlint, tsc, knip, vite build|"
         "Type errors, unused exports, a broken bundle|make check",
-        "Backend behaviour|pytest, hypothesis, pydantic-evals|"
+        "Backend behaviour|pytest with a worker per core, hypothesis, "
+        "pydantic-evals|"
         "Tool parity, revision conflicts, provider adapters|make test",
         "Across the wire|vitest, Testing Library, axe-core|"
         "Python output that React cannot render accessibly|make test",
@@ -348,8 +351,8 @@ REFERENCE: dict[str, Report] = {
         "Authenticated principals and a workspace per user or team",
         "Authorization|Anyone can switch practice roles|"
         "Check identity and scope inside each tool; approvals for consequential ones",
-        "Concurrency|Versioned records, shared layouts|"
-        "A revision per workbench and stable ids for pages and blocks",
+        "Concurrency|Versioned records and workbenches. A save replaces a "
+        "whole workbench.|Stable ids for pages and blocks, so edits can merge",
         "Change delivery|Tab notices and polling|Resumable change notifications",
         "Audit|Recent activity and practice history|"
         "A structured event log with operation and causation ids",

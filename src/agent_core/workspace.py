@@ -8,6 +8,10 @@ as one JSON row.
 ``Store.transact`` is the only writer. It checks the caller's revision inside
 SQLite's write lock, applies the change, appends an attributed activity entry
 and bumps the revision, all in one transaction.
+
+A layout edit names the one workbench it changes, so it is refused only when
+that workbench has changed since the caller read it. ``layout_commands`` holds
+the closed set of those edits.
 """
 
 import hashlib
@@ -42,6 +46,7 @@ Actor = Literal["person", "agent"]
 # Tools run as the person unless the agent's capability says otherwise (agent.py).
 CURRENT_ACTOR: ContextVar[Actor] = ContextVar("actor", default="person")
 MAX_ACTIVITY = 50
+STALE = "Workspace changed. Read the latest view and retry."
 # A browser document has its own navigation, shared by its two transports.
 # This identifier is a display preference, never a security boundary.
 CURRENT_TAB: ContextVar[str | None] = ContextVar("tab", default=None)
@@ -145,6 +150,9 @@ class Workspace(BaseModel):
     reports: dict[str, Report] = Field(default_factory=dict)
     saved: dict[str, Group] = Field(default_factory=dict)
     archived: dict[str, Group] = Field(default_factory=dict)
+    # The revision that last changed each saved or archived workbench. It stays
+    # out of Group, so an exported workbench carries no server bookkeeping.
+    group_revisions: dict[str, int] = Field(default_factory=dict)
     # The open workbench title, or None while the Conversations directory shows.
     active: str | None = HOME
     page: int = 0
@@ -211,6 +219,14 @@ class Workspace(BaseModel):
                 title: self._resolve_registry(item, saved_v1=True)
                 for title, item in self.automations.items()
             }
+        return self
+
+    @model_validator(mode="after")
+    def stamp_groups(self) -> Self:
+        """Treat workbenches stored before they were versioned as just changed."""
+        if "group_revisions" not in self.model_fields_set:
+            titles = (*self.saved, *self.archived)
+            self.group_revisions = dict.fromkeys(titles, self.revision)
         return self
 
     @model_validator(mode="after")
@@ -307,6 +323,12 @@ class Workspace(BaseModel):
         ):
             self.selected = context.selected
 
+    def unchanged(self, revision: int, *titles: str | None) -> None:
+        """Refuse a caller who read before one of these workbenches last changed."""
+        named = (title for title in titles if title is not None)
+        if any(self.group_revisions.get(title, 0) > revision for title in named):
+            raise ValueError(STALE)
+
     def save(self, group: Group, replace: str | None) -> str:
         if any(name in BUILT_INS for name in (group.title, replace)):
             raise ValueError(
@@ -323,7 +345,9 @@ class Workspace(BaseModel):
             if replace not in self.saved:
                 raise ValueError("Unknown workbench")
             del self.saved[replace]
+            self.group_revisions.pop(replace, None)
         self.saved[group.title] = group
+        self.group_revisions[group.title] = self.revision + 1
         if replace is not None and replace == self.active:
             # Editing the open workbench keeps the person on their page.
             self.active = group.title
@@ -343,13 +367,14 @@ class Workspace(BaseModel):
         if len(page.blocks) >= MAX_BLOCKS:
             raise ValueError(f"This page already has {MAX_BLOCKS} components")
         page.blocks.append(block)
-        self.surface_revision = self.revision + 1
+        self.group_revisions[self.active] = self.surface_revision = self.revision + 1
         return f"Added {block.component} to {self.active} / {page.title}"
 
     def archive(self, title: str) -> str:
         if title not in self.saved:
             raise ValueError("Only saved workbenches can be archived")
         self.archived[title] = self.saved.pop(title)
+        self.group_revisions[title] = self.revision + 1
         if self.active == title:
             self.navigate(HOME, 0)
         return f"Archived {title}"
@@ -358,6 +383,7 @@ class Workspace(BaseModel):
         if title not in self.archived:
             raise ValueError("Unknown archived workbench")
         self.saved[title] = self.archived.pop(title)
+        self.group_revisions[title] = self.revision + 1
         self.navigate(title, 0)
         return f"Restored {title}"
 
@@ -365,6 +391,7 @@ class Workspace(BaseModel):
         if title not in self.archived:
             raise ValueError("Only archived workbenches can be deleted permanently")
         del self.archived[title]
+        self.group_revisions.pop(title, None)
         return f"Deleted {title}"
 
     def keep_automation(self, automation: Automation, replace: str | None) -> str:
@@ -556,21 +583,18 @@ class Store:
             original = visit_tab(db, state, tab) if tab is not None else None
             if change:
                 from agent_core.domain.record_commands import RECORD_COMMANDS
+                from agent_core.layout_commands import LAYOUT_COMMANDS
 
-                # A record command checks its own version under this same lock.
-                # Never allow a missing or future revision, even on that path.
+                # A record or layout command rechecks its own target under this
+                # same lock. Never allow a missing or future revision, even then.
+                rechecks = (*RECORD_COMMANDS, *LAYOUT_COMMANDS)
                 if (
                     revision is None
                     or revision < 0
                     or revision > state.revision
-                    or (
-                        state.revision != revision
-                        and type(change) not in RECORD_COMMANDS
-                    )
+                    or (state.revision != revision and type(change) not in rechecks)
                 ):
-                    raise ValueError(
-                        "Workspace changed. Read the latest view and retry."
-                    )
+                    raise ValueError(STALE)
                 event = change(state)
                 state.revision += 1
                 entry = RecordedActivity(

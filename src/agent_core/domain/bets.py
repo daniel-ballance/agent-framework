@@ -299,29 +299,36 @@ BETS = [
         title="One file, one revision",
         area="Backend",
         status="Known debt",
-        claim="One workspace revision orders changes. Shared layouts use it "
-        "to detect conflicts. A record decision checks the reviewed version.",
+        claim="One workspace revision orders changes. A layout edit checks "
+        "the workbench it names. A record decision checks the reviewed version.",
         objection="A single global revision cannot scale.",
         answer="SQLite serializes writes. Inside the lock, each command checks "
         "the state it depends on. A manager can decide a request even if "
-        "someone just changed another record.",
+        "someone just changed another record, and a rename survives a filter "
+        "click made in another tab.",
         buys=[
             "A stale tab, an open dialog or a slow agent run fails cleanly "
             "instead of overwriting newer work.",
-            "No migrations. The document is a Pydantic model and the activity "
-            "log is written in the same transaction.",
-            "Two tabs can edit different incidents without losing either edit.",
+            "No schema migrations. The document is a Pydantic model that "
+            "upgrades older copies as it loads, and the activity log is "
+            "written in the same transaction.",
+            "Two tabs can edit different incidents, or different workbenches, "
+            "without losing either edit.",
         ],
         costs=[
-            "A filter click can still reject a rename. Layout edits share a revision.",
+            "Two edits to one workbench still collide, because a save "
+            "replaces the whole definition.",
+            "Filters, visits and automation saves still need the latest "
+            "revision, so one tab's filter can refuse another's.",
             "Tabs notify each other locally. Other browsers still need polling.",
             "One workspace and no users. Everyone who can reach the port shares it.",
         ],
-        wrong_if="Two people edit at once and conflicts become routine. Split "
-        "the revision per workbench, give blocks stable ids and replace "
-        "polling with a resumable change stream.",
+        wrong_if="Two people edit one workbench at once and conflicts become "
+        "routine. Give pages and blocks stable ids so their edits can merge, "
+        "and replace polling with a resumable change stream.",
         proof=[
             "src/agent_core/workspace.py",
+            "src/agent_core/layout_commands.py",
             "tests/test_recovery.py",
             "tests/test_applications.py",
         ],
@@ -374,23 +381,30 @@ BETS = [
         "for the two callers. Those are deterministic and should fail in "
         "seconds on every commit.",
         buys=[
-            "The full gate runs in about fifteen seconds with no network.",
+            "The full gate needs no network and runs one pytest worker per "
+            "CPU core. It takes 27 seconds on a 32-core machine.",
             "Vitest executes Python, renders its real A2UI output in React "
             "and runs axe-core on the result.",
             "Import boundaries and a startup budget are checked like any other test.",
+            "Chromium rehearsals replay recorded browser paths in CI and "
+            "check layout from phone to desktop widths.",
         ],
         costs=[
             "A scripted model cannot show whether a real one picks the right "
-            "tool for an ambiguous request.",
-            "jsdom skips colour contrast and layout, so visual review is still manual.",
+            "tool for an ambiguous request. Twelve live cases can, but only "
+            "when someone runs them, and their reports stay on that machine.",
+            "jsdom skips colour contrast and layout. Chromium checks contrast "
+            "on the practice applications. Other pages get layout checks only.",
         ],
         wrong_if="Regressions start coming from model behaviour rather than "
-        "from seams. Add a recorded set of live cases and run it on a "
-        "schedule.",
+        "from seams. Run the live cases on a schedule against a metered "
+        "model and keep each report to compare with the last.",
         proof=[
             "tests/test_parity.py",
             "agent-web/src/Surface.test.tsx",
             "tests/test_providers.py",
+            "src/agent_core/evaluation.py",
+            "agent-web/rehearse.mjs",
         ],
         workbench="Testing & Evals",
     ),
@@ -410,8 +424,8 @@ BETS = [
         "condition written as data can be all three. Judgment is kept for the "
         "part worth paying for: what to say once the condition is true.",
         buys=[
-            "Idle is free. A check that finds nothing calls no model and writes "
-            "nothing an open tab or form would notice.",
+            "Idle is free. A check that finds nothing calls no model and leaves "
+            "the workspace revision alone, so an open form stays valid.",
             "The trigger is visible. The page shows which rows match now, before "
             "anything runs.",
             "One report per row. A row is reported when it starts matching, not "
@@ -435,6 +449,7 @@ BETS = [
             "src/agent_core/automation_log.py",
             "src/agent_core/automation_runs.py",
             "tests/test_automations.py",
+            "verification/claims.py",
         ],
         workbench="Automations",
     ),

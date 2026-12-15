@@ -19,6 +19,7 @@ from agent_core.console import Console
 from agent_core.conversations import register_conversations
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain import tools as domain_tools
+from agent_core.layout_commands import AddComponent, SaveGroup, ShelveGroup
 from agent_core.levels import BUILDER, CARD, COMPOSE, OBSERVE, OPERATE, Level
 from agent_core.protocols import A2UIExtension, Protocols, in_place
 from agent_core.surface import Preview, Snapshot, Watch, preview, watches
@@ -94,42 +95,29 @@ def register_core(server: FastMCP, console: Console) -> None:
         revision: int, group: Group, replace: str | None = None, page: int | None = None
     ) -> Snapshot:
         """Create/import a workbench, or edit by passing its old name in replace."""
-
-        def apply(ws: Workspace) -> str:
-            event = ws.save(group, replace)
-            if page is not None and ws.page != page:
-                ws.navigate(group.title, page)
-            return event
-
-        return console.change(revision, apply)
+        return console.change(revision, SaveGroup(revision, group, replace, page))
 
     @server.tool(tags={COMPOSE, BUILDER})
     def add_component(
         revision: int, block: Block, title: str | None = None, page: int = 0
     ) -> Snapshot:
         """Add or promote a block to this editable page or open a named destination."""
-
-        def apply(ws: Workspace) -> str:
-            if title is not None and (title != ws.active or page != ws.page):
-                ws.navigate(title, page)
-            return ws.append(block)
-
-        return console.change(revision, apply)
+        return console.change(revision, AddComponent(revision, block, title, page))
 
     @server.tool(tags={COMPOSE, BUILDER}, meta=in_place())
     def archive_group(revision: int, title: str) -> Snapshot:
         """Move a custom workbench to the recoverable archive."""
-        return console.change(revision, lambda ws: ws.archive(title))
+        return console.change(revision, ShelveGroup(revision, title, "archive"))
 
     @server.tool(tags={COMPOSE, BUILDER})
     def restore_group(revision: int, title: str) -> Snapshot:
         """Restore and open a previously archived workbench."""
-        return console.change(revision, lambda ws: ws.restore(title))
+        return console.change(revision, ShelveGroup(revision, title, "restore"))
 
     @server.tool(tags={COMPOSE, BUILDER}, meta=in_place())
     def delete_group(revision: int, title: str) -> Snapshot:
         """Permanently delete a previously archived workbench."""
-        return console.change(revision, lambda ws: ws.delete_archived(title))
+        return console.change(revision, ShelveGroup(revision, title, "delete"))
 
 
 def register_automations(server: FastMCP, console: Console) -> None:

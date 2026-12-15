@@ -234,8 +234,9 @@ FLOWS: dict[str, Flow] = {
     ),
     "One write": Flow(
         title="One write",
-        caption="A shared layout edit checks the whole workspace revision. "
-        "Record decisions check a narrower version inside the same transaction.",
+        caption="Most changes check the whole workspace revision. Layout edits "
+        "and record decisions check a narrower version inside the same "
+        "transaction.",
         tracks=[
             track(
                 "Accepted",

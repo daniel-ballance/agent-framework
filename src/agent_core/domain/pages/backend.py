@@ -82,8 +82,8 @@ SQLITE = workbench(
             ## The entire concurrency model
 
             Every write from either caller passes through these lines.
-            `change` is a method such as `ws.navigate` or `ws.save`; the
-            sentence it returns becomes the activity entry.
+            `change` is a method such as `ws.navigate`, or a command such as
+            `SaveGroup`; the sentence it returns becomes the activity entry.
             """,
             excerpt(
                 "src/agent_core/workspace.py",
@@ -99,6 +99,11 @@ SQLITE = workbench(
             approve both. Each decision checks its own record under the
             same SQLite lock. Both can succeed. Try two assignments on the
             same incident and the older proposal needs a fresh review.
+
+            **Layout edits check one workbench.** Renaming a workbench is
+            refused only if that workbench changed after you read it. A
+            filter or a visit in another tab does not count. The commands
+            are in `src/agent_core/layout_commands.py`.
             """,
         ),
         records("SQLite Concurrency Guards"),

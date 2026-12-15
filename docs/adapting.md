@@ -51,7 +51,7 @@ Start with one task and one workbench. For a report-based application you can re
 5. For a custom selection, supply a `Panel` with visible target IDs, labels, default selection, questions, effective permissions and projected data. Set `Panel.dataset` to a Records dataset and use its first-column keys as targets to get selection with no browser edits. A custom renderer reads `ApplicationContext` and validates its own data. The browser sends only the ID, key and role as hints. Check each against the current scope and resolve record values on the server. `private_chat=True` keeps the conversation out of shared history and gives each document and role its own thread.
 6. Add `Example` turns with evidence, ordered tool calls and expected committed changes. Run `make evaluate-apps`. Use `make rehearse-access` as a model for testing two live windows.
 
-A callback passed to `console.change` requires the current workspace revision. The [record commands](../src/agent_core/domain/record_commands.py) can accept an older revision because each validates a reviewed record version or a unique request and its allowed transition under the same lock. Test both an unrelated edit and a conflicting edit when adding a new command.
+A callback passed to `console.change` requires the current workspace revision. The [record commands](../src/agent_core/domain/record_commands.py) can accept an older revision because each validates a reviewed record version or a unique request and its allowed transition under the same lock. The [layout commands](../src/agent_core/layout_commands.py) do the same for one workbench: each checks that nobody changed the workbench it names since the caller's revision. Test both an unrelated edit and a conflicting edit when adding a new command.
 
 ## What you keep and what you replace
 
@@ -77,7 +77,7 @@ changes the UI without frontend edits, until you want a block that looks differe
 3. Every action is an **MCP tool**. The browser calls it over HTTP and the agent calls it
    in process.
 4. A tool that changes the workspace takes the **revision** the caller last saw. The server
-   checks the shared revision or the version of the record under review.
+   checks the shared revision, or the version of the one workbench or record being changed.
 5. Each successful workspace change appends an **activity** entry with its actor, and the agent is
    told about the entries it has not seen at the start of its next turn.
 
@@ -388,8 +388,9 @@ The ones to settle before real use:
   unattended edits, no budget per automation beyond six model requests a run, no times
   of day and no outside triggers. Level 3 still means the agent composes, within
   structural limits, while someone is present.
-- **Shared layouts.** Record decisions have independent versions. Layouts still share a
-  revision. Split these when unrelated workbenches start to conflict.
+- **Whole-workbench saves.** Records and workbenches have independent versions, but a
+  layout save replaces the whole workbench. Add stable page and block ids when two
+  people start editing one workbench.
 - **Polling.** Tabs announce revision changes locally. Other browsers still poll.
   Add resumable notifications when that latency matters.
 
