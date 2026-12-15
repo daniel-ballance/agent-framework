@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "title": "A2UI primitives",
+  "pages": [
+    {
+      "title": "Project planning",
+      "blocks": [
+        {
+          "component": "Card",
+          "children": [
+            { "component": "Text", "text": "Project details" },
+            {
+              "component": "Row",
+              "children": [
+                { "component": "TextField", "text": "Project name" },
+                { "component": "TextField", "text": "Owner" }
+              ]
+            },
+            { "component": "DateTimeInput", "text": "Next review" },
+            { "component": "Divider" },
+            {
+              "component": "Tabs",
+              "text": "Schedule\nReadiness",
+              "children": [
+                {
+                  "component": "ChoicePicker",
+                  "text": "Review frequency\nWeekly\nMonthly\nQuarterly"
+                },
+                {
+                  "component": "Column",
+                  "children": [
+                    { "component": "Slider", "text": "Progress (%)" },
+                    { "component": "CheckBox", "text": "Ready for review" }
+                  ]
+                }
+              ]
+            },
+            {
+              "component": "Modal",
+              "text": "What gets saved?",
+              "children": [
+                {
+                  "component": "List",
+                  "children": [
+                    { "component": "Text", "text": "The workbench saves the layout and labels." },
+                    { "component": "Text", "text": "Your answers stay in this view." }
+                  ]
+                }
+              ]
+            },
+            { "component": "Button" }
+          ]
+        }
+      ]
+    }
+  ]
+}

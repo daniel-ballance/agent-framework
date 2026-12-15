@@ -37,11 +37,12 @@ CATALOG, ROOT = read_catalog(files("agent_core").joinpath("catalog.json").read_t
 class Interactions(BaseModel):
     """The Fieldwork extension to a renderer descriptor."""
 
+    primitive: bool = False
     description: str
     actions: dict[str, str]
     queue_filter: bool = Field(default=False, alias="queueFilter")
     # The block settings this component takes. A dataset comes from ``SOURCES``.
-    settings: frozenset[Literal["text", "layer", "notify"]] = frozenset()
+    settings: frozenset[Literal["children", "text", "layer", "notify"]] = frozenset()
 
 
 def interactions(component: str) -> Interactions:

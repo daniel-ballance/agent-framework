@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import axe from "axe-core";
+import { PrimitiveSettings } from "./catalog/PrimitiveSettings";
 import { AgentLevel, OpenThread } from "./catalog/shared";
 import { LabContext, useIncidentSelection } from "./LabContext";
 import { ChatContext } from "./ChatTools";
@@ -341,4 +342,63 @@ test("an experiments page explains the server limit before offering a draft", as
   ]);
   const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(result.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("Basic Catalog fields stay local across polls and reset through a button", async () => {
+  const wire = execFileSync(
+    "uv",
+    [
+      "run",
+      "--directory",
+      "..",
+      "--locked",
+      "python",
+      "-c",
+      `
+from pathlib import Path
+from agent_core.definitions import Group
+from agent_core.surface import preview
+tree = Group.model_validate_json(Path("examples/primitives.json").read_text()).pages[0].blocks[0]
+print(preview(tree,None).model_dump_json())
+`,
+    ],
+    { encoding: "utf8" },
+  );
+  const message = JSON.parse(wire).surface;
+  const act = vi.fn(async () => true);
+  const { rerender } = render(<Surface message={message} act={act} />);
+  const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "Project name" });
+  fireEvent.input(input, { target: { value: "Fieldwork" } });
+  const reset = await screen.findByRole("button", { name: "Reset inputs" });
+  rerender(<Surface message={JSON.parse(wire).surface} act={act} />);
+  expect(screen.getByRole("textbox", { name: "Project name" })).toBe(input);
+  expect(input.value).toBe("Fieldwork");
+  fireEvent.click(reset);
+  await waitFor(() => expect(input.value).toBe(""));
+  fireEvent.click(screen.getByRole("button", { name: "What gets saved?" }));
+  expect(await screen.findByRole("dialog", { name: "What gets saved?" })).toBeTruthy();
+  expect(act).not.toHaveBeenCalled();
+});
+
+test("the layout editor builds a nested row and saves only its definition", () => {
+  const save = vi.fn();
+  render(
+    <PrimitiveSettings item={{ component: "Card", text: "" }} index={0} busy={false} save={save} />,
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Add item" }), {
+    target: { value: "Row" },
+  });
+  fireEvent.change(screen.getAllByRole("combobox", { name: "Add item" })[0]!, {
+    target: { value: "TextField" },
+  });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Owner" } });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save block" }));
+  expect(save).toHaveBeenCalledWith({
+    component: "Card",
+    text: "",
+    children: [
+      { component: "Row", text: "", children: [{ component: "TextField", text: "Owner" }] },
+    ],
+  });
 });

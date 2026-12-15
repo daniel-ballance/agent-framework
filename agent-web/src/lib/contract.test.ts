@@ -2,7 +2,13 @@ import { expect, expectTypeOf, test } from "vitest";
 import { snapshot } from "../../../src/agent_core/contract.json";
 import { drawsCard, editsInPlace, viewSchema, groupSchema, type Action } from "./console";
 import { transcript } from "./conversation";
-import { blockNames, blockSettings, firstSetting, needsSetup } from "../catalog/gallery";
+import {
+  blockNames,
+  blockSettings,
+  firstSetting,
+  needsSetup,
+  primitiveNames,
+} from "../catalog/gallery";
 import { expectedReceipt } from "./incidents";
 
 test("the browser covers each snapshot field and rejects unknown catalog items", () => {
@@ -78,7 +84,12 @@ test("a chat card is chosen by the tool's tag and the shape of its result", () =
 test("the editor reads each block's settings from its gallery entry", () => {
   expect(blockSettings("StackTable")).toEqual(["layer", "notify"]);
   expect(blockSettings("Incidents")).toEqual([]);
-  expect(blockNames.filter(needsSetup)).toEqual(["Records", "Note"]);
+  expect(blockNames.filter(needsSetup)).toEqual([
+    "Records",
+    "Note",
+    ...primitiveNames.filter((name) => blockSettings(name).length),
+  ]);
+  expect(firstSetting("Row", false)).toBe("primitive");
   expect(firstSetting("Note", false)).toBe("note");
   expect(firstSetting("Records", true)).toBe("dataset");
   expect(firstSetting("Summary", false)).toBe("layer");

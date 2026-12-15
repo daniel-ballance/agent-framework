@@ -73,6 +73,8 @@ def check_surface(message: dict[str, Any], blocks: list[Block]) -> None:
         for child, block in zip(children, blocks, strict=True):
             node = nodes[child]
             assert node["component"] == block.component
+            if interactions(block.component).primitive:
+                continue
             # DynamicValue also allows literals. Fieldwork promises a live binding.
             binding = DataBinding.model_validate(node["data"], by_name=False)
             assert surface.data_model.get(binding.path) is not None, binding.path
@@ -238,7 +240,12 @@ def test_a_block_takes_only_the_settings_its_catalog_entry_declares() -> None:
     # entry alone decides the rest. Nothing in Python lists component names.
     for name in ROOT.allowed_children or ():
         declared = interactions(name).settings
-        assert declared | set(unused_settings(name)) == {"layer", "notify", "text"}
+        assert declared | set(unused_settings(name)) == {
+            "layer",
+            "notify",
+            "text",
+            "children",
+        }
     # A stored workbench keeps a block whose stray setting is no longer offered.
     stored = {
         "title": "Older bench",
@@ -249,3 +256,35 @@ def test_a_block_takes_only_the_settings_its_catalog_entry_declares() -> None:
         Block(component="Incidents"),
         Block(component="Summary"),
     ]
+
+
+def test_nested_primitive_ids_bindings_and_rejected_references() -> None:
+    block = Block.model_validate(
+        {
+            "component": "Card",
+            "children": [
+                {
+                    "component": "Row",
+                    "children": [
+                        {"component": "TextField", "text": "Project"},
+                        {"component": "CheckBox", "text": "Ready"},
+                    ],
+                },
+                {
+                    "component": "Modal",
+                    "text": "Details",
+                    "children": [{"component": "Text", "text": "Draft only"}],
+                },
+            ],
+        }
+    )
+    message = json.loads(preview(block, None).model_dump_json())["surface"]
+    check_surface(message, [block])
+    create = message["createSurface"]
+    assert create["dataModel"] == {"inputs": {"b0_0_0": "", "b0_0_1": False}}
+    nodes = {node["id"]: node for node in create["components"]}
+    assert nodes["b0_0_0"]["value"] == {"@path": "/inputs/b0_0_0"}
+    assert nodes[nodes["b0_1"]["trigger"]]["component"] == "Button"
+    nodes["b0_0"]["children"].append("missing")
+    with pytest.raises(A2uiError):
+        check_surface(message, [block])

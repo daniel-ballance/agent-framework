@@ -2,7 +2,7 @@
   "$defs": {
     "Block": {
       "additionalProperties": false,
-      "description": "One catalog component and its settings.\n\n``dataset``  names the data a data-bound component shows (see ``SOURCES``).\n``layer``    pins a collection block to its own filter; ``None`` follows the page.\n``notify``   whether using the block may wake the agent or only stages activity.\n``text``     the body of a Note.\n\nThe React catalog declares which of ``layer``, ``notify`` and ``text`` a\ncomponent takes. A setting it does not declare is refused, so a new\ncomponent never inherits one by accident.",
+      "description": "One catalog component and its settings.\n\n``dataset``  names the data a data-bound component shows (see ``SOURCES``).\n``layer``    pins a collection block to its own filter; ``None`` follows the page.\n``notify``   whether using the block may wake the agent or only stages activity.\n``text``     note body, primitive content or label.\n``children`` nested primitives for layouts.\n\nThe React catalog declares which settings a\ncomponent takes. A setting it does not declare is refused, so a new\ncomponent never inherits one by accident.",
       "properties": {
         "component": {
           "enum": [
@@ -19,10 +19,33 @@
             "Behaviour",
             "Access",
             "Incidents",
-            "Automations"
+            "Automations",
+            "Text",
+            "Icon",
+            "Divider",
+            "Row",
+            "Column",
+            "Card",
+            "List",
+            "Tabs",
+            "Modal",
+            "TextField",
+            "CheckBox",
+            "ChoicePicker",
+            "Slider",
+            "DateTimeInput",
+            "Button"
           ],
           "title": "Component",
           "type": "string"
+        },
+        "children": {
+          "anyOf": [
+            { "items": { "$ref": "#/$defs/Primitive" }, "maxItems": 12, "type": "array" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "title": "Children"
         },
         "query": { "anyOf": [{ "$ref": "#/$defs/Query" }, { "type": "null" }], "default": null },
         "dataset": {
@@ -119,6 +142,45 @@
       },
       "required": ["title"],
       "title": "Page",
+      "type": "object"
+    },
+    "Primitive": {
+      "additionalProperties": false,
+      "description": "A nested Basic Catalog item. Only layouts accept children.",
+      "properties": {
+        "component": {
+          "enum": [
+            "Text",
+            "Icon",
+            "Divider",
+            "Row",
+            "Column",
+            "Card",
+            "List",
+            "Tabs",
+            "Modal",
+            "TextField",
+            "CheckBox",
+            "ChoicePicker",
+            "Slider",
+            "DateTimeInput",
+            "Button"
+          ],
+          "title": "Component",
+          "type": "string"
+        },
+        "text": { "default": "", "maxLength": 4000, "title": "Text", "type": "string" },
+        "children": {
+          "anyOf": [
+            { "items": { "$ref": "#/$defs/Primitive" }, "maxItems": 12, "type": "array" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "title": "Children"
+        }
+      },
+      "required": ["component"],
+      "title": "Primitive",
       "type": "object"
     },
     "Query": {

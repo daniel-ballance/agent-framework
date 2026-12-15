@@ -1,3 +1,4 @@
+import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
 import { z } from "zod";
 import { accessSchema } from "../lib/access";
 import { purchasing } from "../lib/procurement";
@@ -8,7 +9,7 @@ import { purchasing } from "../lib/procurement";
  * Python the resulting A2UI catalog, including the layout from Surface.tsx.
  */
 import type { Block } from "../lib/console";
-import { blockNames, GALLERY } from "./gallery";
+import { blockNames, GALLERY, type PrimitiveName } from "./gallery";
 import { automations, watches } from "./Automations";
 import { experiments } from "./Experiments";
 import { procurement } from "./Procurement";
@@ -24,7 +25,7 @@ import { layers, stackTable, summary, stack } from "./Stack";
 
 // A detached or role-redacted panel intentionally carries no live data.
 const unavailable = z.object({ available: z.literal(false) }).strict();
-export const renderers = {
+const renderers = {
   Summary: { renderer: summary, data: stack },
   Layers: { renderer: layers, data: stack },
   StackTable: { renderer: stackTable, data: stack },
@@ -39,10 +40,21 @@ export const renderers = {
   Behaviour: { renderer: behaviour, data: null },
   Incidents: { renderer: incidents, data: dataSchema },
   Experiments: { renderer: experiments, data: null },
-} satisfies Record<Block["component"], { renderer: unknown; data: z.ZodTypeAny | null }>;
+} satisfies Record<
+  Exclude<Block["component"], PrimitiveName>,
+  { renderer: unknown; data: z.ZodTypeAny | null }
+>;
+
+export function isPrimitive(name: Block["component"]): name is PrimitiveName {
+  return "primitive" in GALLERY[name];
+}
+export function dataSchemaFor(name: Block["component"]) {
+  return isPrimitive(name) ? null : renderers[name].data;
+}
 
 export const components = blockNames.map((name) => {
-  const { renderer } = renderers[name];
+  const renderer = isPrimitive(name) ? basicCatalog.components.get(name) : renderers[name].renderer;
+  if (!renderer) throw new Error("Missing A2UI primitive " + name);
   if (renderer.name !== name) throw new Error(`Expected ${name}, registered ${renderer.name}`);
   return { ...renderer, metadata: { extensions: { fieldwork: GALLERY[name] } } };
 });

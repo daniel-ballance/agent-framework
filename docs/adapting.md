@@ -251,6 +251,26 @@ and fails the test suite if the anchors disappear.
 
 Proved by `tests/test_domain.py::test_built_ins_open_locked`, which opens every page.
 
+### Compose a page with A2UI primitives
+
+Import [Project planning](../examples/primitives.json) to try a two-column card,
+tabs, a dialog and local inputs. To build one from scratch, choose **Add block →
+A2UI primitives → Card** in edit mode. Use **Add item** to insert a **Row**,
+add two **Text fields** inside it, label them and choose **Save block**.
+
+The same tree works in `render_inline`, `add_component` and `save_group`.
+Fieldwork uses the SDK's Basic Catalog renderers under its own `Workbench`
+root. The portable format is a Fieldwork convention. A layout takes up to 12
+primitive children. Each top-level block allows four levels below it, 32 items
+including itself and 4,000 characters in total. For tabs, put one title per line
+in `text`. For a choice picker, the first line labels the group and the rest
+name its options. The server generates component IDs and data bindings.
+
+Input values survive refreshes of the same mounted layout. They disappear on
+reset or when the surface is replaced. The button only resets local inputs.
+The icon shows an information symbol. URL-based media, custom events and
+arbitrary data paths are outside this portable format.
+
 ### Add a block type
 
 React supplies the block names, schemas and catalog ID to Python.

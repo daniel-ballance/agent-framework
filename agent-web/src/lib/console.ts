@@ -16,24 +16,70 @@ import { deskSchema, querySchema } from "./incidents";
 import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { blockNames, CATALOG_ID } from "../catalog/gallery";
+import {
+  blockNames,
+  blockSettings,
+  primitiveNames,
+  type PrimitiveName,
+  CATALOG_ID,
+} from "../catalog/gallery";
 import { recordCall } from "./wire";
 
 // Mirrors agent_core.definitions. `layer` and `dataset` are open strings: the
 // legal values arrive in the snapshot (`layers`, `sources`), not in this file.
+export type Primitive = { component: PrimitiveName; text: string; children?: Primitive[] | null };
+
+function childrenAt(
+  depth: number,
+): z.ZodType<Primitive[] | null | undefined, z.ZodTypeDef, unknown> {
+  if (!depth) return z.array(z.never()).max(0).nullish();
+  return z
+    .array(
+      z
+        .object({
+          component: z.enum(primitiveNames),
+          text: z.string().default(""),
+          children: childrenAt(depth - 1),
+        })
+        .strict()
+        .refine((item) => !item.text || blockSettings(item.component).includes("text"))
+        .refine(acceptsChildren),
+    )
+    .max(limits.blocks)
+    .nullish();
+}
+
+function acceptsChildren(item: {
+  component: (typeof blockNames)[number];
+  children?: Primitive[] | null;
+}) {
+  return item.children == null || blockSettings(item.component).includes("children");
+}
+
+export function withinBudget(item: { text: string; children?: Primitive[] | null }) {
+  let count = 0;
+  let size = 0;
+  function visit(node: typeof item): boolean {
+    size += Array.from(node.text).length;
+    return ++count <= 32 && size <= limits.note && (node.children ?? []).every(visit);
+  }
+  return visit(item);
+}
+
 const block = z
   .object({
     component: z.enum(blockNames),
+    children: childrenAt(4),
     notify: z.enum(["stage", "wake"]).default("stage"),
-    text: z
-      .string()
-      .refine((text) => Array.from(text).length <= limits.note)
-      .default(""),
+    text: z.string().default(""),
     dataset: z.string().nullish(),
     query: querySchema.nullish(),
     layer: z.string().nullish(),
   })
-  .strict();
+  .strict()
+  .refine(acceptsChildren)
+  .refine((item) => !item.text || blockSettings(item.component).includes("text"))
+  .refine(withinBudget);
 const title = z
   .string()
   .trim()

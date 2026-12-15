@@ -51,6 +51,21 @@ test("Pydantic defaults, Unicode limits and invalid portable settings agree acro
     { component: "Records", dataset: "MCP Form Demos" },
     { component: "Flow", dataset: "MCP Form Demos" },
     { component: "Unknown" },
+    { component: "Divider", text: "ignored" },
+    {
+      component: "Card",
+      children: [{ component: "Row", children: [{ component: "TextField", text: "Project" }] }],
+    },
+    { component: "Text", children: [{ component: "Icon" }] },
+    { component: "Row", children: [{ component: "Access" }] },
+    { component: "Row", children: [{ component: "Button", action: "delete" }] },
+    {
+      component: "Row",
+      children: [
+        { component: "Text", text: "x".repeat(limits.note) },
+        { component: "Text", text: "overflow" },
+      ],
+    },
     { component: "Incidents", query: { sort: "unknown" } },
     { component: "Layers", url: "elsewhere" },
   ];

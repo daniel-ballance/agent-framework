@@ -54,7 +54,50 @@ class Definition(BaseModel):
 def unused_settings(component: str) -> list[str]:
     """The optional block settings a component's catalog entry does not declare."""
     declared = interactions(component).settings
-    return [name for name in ("layer", "notify", "text") if name not in declared]
+    return [
+        name for name in ("layer", "notify", "text", "children") if name not in declared
+    ]
+
+
+PRIMITIVES = [
+    name for name in ROOT.allowed_children or () if interactions(name).primitive
+]
+
+
+class Primitive(Definition):
+    """A nested Basic Catalog item. Only layouts accept children."""
+
+    component: Annotated[str, WithJsonSchema({"type": "string", "enum": PRIMITIVES})]
+    text: str = Field(default="", max_length=MAX_NOTE)
+    children: list[Self] | None = Field(default=None, max_length=MAX_BLOCKS)
+
+    @model_validator(mode="after")
+    def check_item(self) -> Self:
+        if self.component not in PRIMITIVES:
+            raise ValueError("Expected a primitive")
+        for key in ("text", "children"):
+            if (
+                key in unused_settings(self.component)
+                and getattr(self, key) != type(self).model_fields[key].default
+            ):
+                raise ValueError(f"{self.component} does not take {key}")
+        return self
+
+
+def check_tree(block: Block) -> None:
+    # Bound projection work and keep a full workbench within the file budget.
+    remaining = MAX_NOTE
+    count = 0
+    pending: list[tuple[Block | Primitive, int]] = [(block, 0)]
+    while pending:
+        item, depth = pending.pop()
+        remaining -= len(item.text)
+        count += 1
+        if depth > 4 or count > 32 or remaining < 0:
+            raise ValueError(
+                "Use at most 4 nested levels, 32 items and 4000 characters per block"
+            )
+        pending.extend((child, depth + 1) for child in item.children or ())
 
 
 class Block(Definition):
@@ -63,9 +106,10 @@ class Block(Definition):
     ``dataset``  names the data a data-bound component shows (see ``SOURCES``).
     ``layer``    pins a collection block to its own filter; ``None`` follows the page.
     ``notify``   whether using the block may wake the agent or only stages activity.
-    ``text``     the body of a Note.
+    ``text``     note body, primitive content or label.
+    ``children`` nested primitives for layouts.
 
-    The React catalog declares which of ``layer``, ``notify`` and ``text`` a
+    The React catalog declares which settings a
     component takes. A setting it does not declare is refused, so a new
     component never inherits one by accident.
     """
@@ -73,6 +117,9 @@ class Block(Definition):
     component: Annotated[
         str, WithJsonSchema({"type": "string", "enum": ROOT.allowed_children})
     ]
+    children: list[Primitive] | None = Field(
+        default=None, max_length=MAX_BLOCKS, exclude_if=lambda value: value is None
+    )
     query: Query | None = None
     dataset: SourceName | None = None
     notify: Literal["stage", "wake"] = "stage"
@@ -94,6 +141,8 @@ class Block(Definition):
         for setting in unused_settings(self.component):
             if getattr(self, setting) != type(self).model_fields[setting].default:
                 raise ValueError(f"{self.component} does not take {setting}")
+        if self.children is not None:
+            check_tree(self)
         names = SOURCES.get(self.component)
         if names is None and self.dataset is not None:
             raise ValueError(f"{self.component} does not take a dataset")

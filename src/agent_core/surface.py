@@ -29,7 +29,7 @@ from agent_core.applications import DELEGATED, Panel, active_application
 from agent_core.automation_log import Runs, Status
 from agent_core.automations import Automation, matching, table
 from agent_core.catalog import CATALOG, ROOT
-from agent_core.definitions import Block, Group, PageContext
+from agent_core.definitions import PRIMITIVES, Block, Group, PageContext, Primitive
 from agent_core.domain.incidents import Desk
 from agent_core.domain.pages import BLOCKS, BUILT_INS, EXAMPLES, HOME, SECTIONS, Section
 from agent_core.domain.registry_v1 import REGISTRY
@@ -91,6 +91,107 @@ def watches(state: Workspace, runs: Runs | None) -> dict[str, Any]:
     return {"automations": listed, "revision": state.revision if state.group else None}
 
 
+def append_primitive(
+    item: Block | Primitive,
+    key: str,
+    nodes: list[dict[str, Any]],
+    values: dict[str, Any],
+) -> str:
+    """Flatten the portable tree. IDs, bindings and events are server-owned."""
+    name = item.component
+    node: dict[str, Any] = {"id": key, "component": name}
+    nodes.append(node)
+    text = item.text.strip()
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    children = [
+        append_primitive(child, f"{key}_{i}", nodes, values)
+        for i, child in enumerate(item.children or ())
+    ]
+
+    def label(suffix: str, content: str) -> str:
+        child_id = f"{key}_{suffix}"
+        nodes.append({"id": child_id, "component": "Text", "text": content})
+        return child_id
+
+    if name in {"Row", "Column", "List", "Card", "Modal", "Tabs"}:
+        if not children:
+            children.append(label("empty", "Add content in Settings"))
+        if name == "Tabs":
+            node["tabs"] = [
+                {
+                    "title": lines[i] if i < len(lines) else f"Tab {i + 1}",
+                    "child": child,
+                }
+                for i, child in enumerate(children)
+            ]
+        elif name in {"Card", "Modal"}:
+            body = children[0]
+            if len(children) > 1:
+                body = f"{key}_body"
+                nodes.append({"id": body, "component": "Column", "children": children})
+            if name == "Card":
+                node["child"] = body
+            else:
+                title = text or "Details"
+                trigger = f"{key}_trigger"
+                nodes.append(
+                    {
+                        "id": trigger,
+                        "component": "Button",
+                        "child": label("title", title),
+                        "action": {"event": {"name": "openDialog"}},
+                    }
+                )
+                node.update(
+                    {
+                        "trigger": trigger,
+                        "content": body,
+                        "@accessibility": {"label": title},
+                    }
+                )
+        else:
+            node["children"] = children
+    elif name == "Text":
+        node["text"] = item.text or "Text"
+    elif name == "Icon":
+        # A local path works without downloading the Material Icons font.
+        node["name"] = {
+            "svgPath": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20"
+            "M11 7h2v2h-2zM11 11h2v6h-2z"
+        }
+    elif name == "Button":
+        node.update(
+            child=label("label", "Reset inputs"),
+            action={"event": {"name": "resetInputs"}},
+        )
+    elif name != "Divider":
+        bind_input(node, text, lines, values)
+    return key
+
+
+def bind_input(
+    node: dict[str, Any], text: str, lines: list[str], values: dict[str, Any]
+) -> None:
+    key, name = node["id"], node["component"]
+    node["value"] = {"@path": f"/inputs/{key}"}
+    node["label"] = text or name
+    values[key] = ""
+    if name == "CheckBox":
+        values[key] = False
+    elif name == "Slider":
+        node["max"] = 100
+        values[key] = 0
+    elif name == "DateTimeInput":
+        node.update(enableDate=True, enableTime=True)
+    elif name == "ChoicePicker":
+        values[key] = []
+        node["label"] = lines[0] if lines else "Choose one"
+        node["options"] = [
+            {"label": option, "value": str(i)}
+            for i, option in enumerate(lines[1:] or ["Yes", "No"])
+        ]
+
+
 def project(
     layout: str,
     blocks: list[Block],
@@ -99,10 +200,17 @@ def project(
     panel: Panel | None = None,
 ) -> CreateSurfaceMessage:
     data: dict[str, Any] = {}
-    if any(block.component not in BLOCKS for block in blocks):
+    if any(
+        block.component not in BLOCKS and block.component not in PRIMITIVES
+        for block in blocks
+    ):
         data["stack"] = stack_model(state.layer, state.selected)
     components: list[dict[str, Any]] = []
+    inputs: dict[str, Any] = {}
     for index, block in enumerate(blocks):
+        if block.component in PRIMITIVES:
+            append_primitive(block, f"b{index}", components, inputs)
+            continue
         path = "stack"
         if application := BLOCKS.get(block.component):
             path = f"data{index}"
@@ -133,10 +241,12 @@ def project(
                 **({"scope": index} if path.startswith("scope") else {}),
             }
         )
+    if inputs:
+        data["inputs"] = inputs
     root = {
         "id": ROOT_ID,
         "component": ROOT.name,
-        "children": [b["id"] for b in components],
+        "children": [f"b{i}" for i in range(len(blocks))],
     }
     return CreateSurfaceMessage(
         createSurface=CreateSurface(

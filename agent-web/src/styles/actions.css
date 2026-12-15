@@ -361,6 +361,12 @@
 }
 .block-gallery {
   display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gallery-grid {
+  margin-top: 8px;
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
   gap: 10px;
 }
@@ -446,4 +452,23 @@ button.danger:hover:enabled {
   .block-gallery {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.primitive-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--control-gap);
+  min-inline-size: 0;
+  margin: 0;
+  padding: clamp(4px, 2%, 12px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.primitive-item legend {
+  color: var(--ink);
+  font-weight: 600;
+}
+.primitive-item :is(select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }

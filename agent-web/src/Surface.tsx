@@ -19,12 +19,13 @@ import {
 import {
   A2uiSurface,
   createComponentImplementation,
-  type ReactComponentImplementation,
+  type ReactCatalogComponent,
 } from "@a2ui/react";
 import { Catalog, CommonSchemas, MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
 import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
-import { components } from "./catalog";
+import { PrimitiveSettings } from "./catalog/PrimitiveSettings";
+import { components, isPrimitive } from "./catalog";
 import { blockLabel, blockSettings, CATALOG_ID, firstSetting } from "./catalog/gallery";
 import { Actions } from "./catalog/shared";
 import { layoutKey, type Action, type Block, type View } from "./lib/console";
@@ -89,7 +90,16 @@ function BlockSettings({
         }
       }}
     >
-      {settings.includes("text") && (
+      {isPrimitive(block.component) && settings.length > 0 && (
+        <PrimitiveSettings
+          key={JSON.stringify(block)}
+          item={{ component: block.component, text: block.text, children: block.children }}
+          index={index}
+          busy={editMode.busy}
+          save={(patch) => editMode.onUpdate(index, patch, `block-${index}-settings`)}
+        />
+      )}
+      {!isPrimitive(block.component) && settings.includes("text") && (
         <div className="block-config-note">
           <label htmlFor={fieldId + "-note"}>Note text</label>
           <textarea
@@ -308,9 +318,9 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
   );
 }
 
-const column = createComponentImplementation(
+const workbench = createComponentImplementation(
   {
-    name: "Column",
+    name: "Workbench",
     schema: z.object({ children: CommonSchemas.ChildList }),
     allowedParents: ["Surface"],
     metadata: {
@@ -338,20 +348,34 @@ const column = createComponentImplementation(
   ),
 );
 
-export function createCatalog(blocks: ReactComponentImplementation[]) {
-  const layout = { ...column, allowedChildren: blocks.map((block) => block.name) };
-  return new Catalog(CATALOG_ID, "1.0", [layout, ...blocks], [], { schemaId: CATALOG_ID });
+export function createCatalog(blocks: ReactCatalogComponent[]) {
+  const layout = { ...workbench, allowedChildren: blocks.map((block) => block.name) };
+  return new Catalog<ReactCatalogComponent>(CATALOG_ID, "1.0", [layout, ...blocks], [], {
+    schemaId: CATALOG_ID,
+  });
 }
 
 export const catalog = createCatalog(components);
 
-export function createProcessor(registered = catalog) {
-  return new MessageProcessor([registered], undefined, { validationConfig: STRICT_VALIDATION });
+type SurfaceMessage = NonNullable<View["surface"]>;
+export function createProcessor(registered = catalog, message?: SurfaceMessage) {
+  const initial = structuredClone(message?.createSurface.dataModel?.inputs);
+  const processor = new MessageProcessor(
+    [registered],
+    ({ name, surfaceId }) => {
+      if (name === "resetInputs" && initial) {
+        processor.model.surfacesMap
+          .get(surfaceId)
+          ?.dataModel.set("/inputs", structuredClone(initial));
+      }
+    },
+    { validationConfig: STRICT_VALIDATION },
+  );
+  return processor;
 }
 
-type SurfaceMessage = NonNullable<View["surface"]>;
 function process(message: SurfaceMessage) {
-  const processor = createProcessor();
+  const processor = createProcessor(catalog, message);
   processor.processMessages(message);
   const surface = processor.model.surfacesMap.get(message.createSurface.surfaceId);
   if (!surface) throw new Error("Invalid workbench surface");
@@ -394,9 +418,14 @@ export function Surface({
       active.current.graph === JSON.stringify(components)
     ) {
       const surfaceId = active.current.surface.id;
+      const inputs = active.current.surface.dataModel.get("/inputs");
       active.current.processor.processMessages({
         version: "1.0",
-        updateDataModel: { surfaceId, path: "/", value: dataModel },
+        updateDataModel: {
+          surfaceId,
+          path: "/",
+          value: inputs ? { ...dataModel, inputs } : dataModel,
+        },
       });
       return;
     }

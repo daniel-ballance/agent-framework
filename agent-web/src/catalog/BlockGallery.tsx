@@ -1,5 +1,5 @@
 import type { Block, View } from "../lib/console";
-import { blockNames, GALLERY } from "./gallery";
+import { blockNames, GALLERY, primitiveNames } from "./gallery";
 
 /** The "Add block" picker. Its cards come from GALLERY, its datasets from the server. */
 export function BlockGallery({
@@ -25,19 +25,32 @@ export function BlockGallery({
 
   return (
     <div className="block-gallery">
-      {blockNames.map((component) => (
-        <button
-          key={component}
-          type="button"
-          className="gallery-card"
-          disabled={busy || full}
-          onClick={() => onAdd(defaultBlock(component))}
-        >
-          <span className="gallery-meta">
-            <strong>{GALLERY[component].title}</strong>
-            <span>{GALLERY[component].description}</span>
-          </span>
-        </button>
+      {[
+        {
+          title: "Fieldwork blocks",
+          names: blockNames.filter((name) => !("primitive" in GALLERY[name])),
+        },
+        { title: "A2UI primitives", names: primitiveNames },
+      ].map(({ title, names }) => (
+        <section key={title} aria-label={title}>
+          <h3>{title}</h3>
+          <div className="gallery-grid">
+            {names.map((component) => (
+              <button
+                key={component}
+                type="button"
+                className="gallery-card"
+                disabled={busy || full}
+                onClick={() => onAdd(defaultBlock(component))}
+              >
+                <span className="gallery-meta">
+                  <strong>{GALLERY[component].title}</strong>
+                  <span>{GALLERY[component].description}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );

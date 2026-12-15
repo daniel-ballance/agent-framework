@@ -434,3 +434,23 @@ tr.selected th {
   background: var(--tint);
   border-color: #92b5e2;
 }
+
+.block-slot {
+  --a2ui-color-primary: var(--action);
+  --a2ui-color-on-surface: var(--ink);
+  --a2ui-color-on-background: var(--ink);
+  --a2ui-color-border: var(--line);
+  --a2ui-color-surface: white;
+  --a2ui-font-family-monospace: var(--mono);
+}
+.block-slot a2ui-basic-row {
+  flex-wrap: wrap;
+}
+.block-slot a2ui-basic-row > * {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.block-slot :is(a2ui-basic-text, a2ui-basic-textfield, a2ui-choicepicker) {
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+}

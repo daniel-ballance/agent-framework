@@ -26,7 +26,8 @@ from agent_core.workspace import Workspace
 def _describe(name: str) -> str:
     entry = interactions(name)
     settings = ", ".join(sorted(entry.settings))
-    return f"{name} — {entry.description}" + (
+    kind = "Primitive. " if entry.primitive else ""
+    return f"{name} — {kind}{entry.description}" + (
         f" Settings: {settings}." if settings else ""
     )
 
@@ -40,8 +41,11 @@ way, answer from those bets and show the relevant Bets or Flow block with
 render_inline rather than reciting it. The Ladder block explains the four levels of
 agent involvement; use it when asked how much the agent should or can do.
 Use read_console.sources for required dataset names and read_console.layers for
-layer choices. Use only the following registered block types. Of layer, notify and
-text, a block takes only the settings listed after it.
+layer choices. Use only the registered blocks and settings below.
+For layouts, children are nested primitives with component, optional text and
+optional children. Only primitive entries may be nested. Use at most 12 children
+per layout, 4 levels below a block, 32 items and 4000 characters per tree.
+Inputs stay in the browser and never submit data.
 """ + "\n".join(_describe(name) for name in ROOT.allowed_children or ())
 
 EDITS = """Change demo records with update_demo_status, update_eval_scenario or

@@ -3,7 +3,7 @@ import { viewSchema } from "./lib/console";
 import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { components, renderers } from "./catalog";
+import { components, dataSchemaFor, isPrimitive } from "./catalog";
 import { blockNames, GALLERY } from "./catalog/gallery";
 import { catalog, createCatalog, createProcessor } from "./Surface";
 
@@ -105,9 +105,10 @@ for component in ROOT.allowed_children:
         if (node.id === "root") continue;
         const name = z.enum(blockNames).parse(node.component);
         seen.add(name);
+        if (isPrimitive(name)) continue;
         const path = z.object({ "@path": z.string() }).parse(node.data)["@path"];
         const data = live.dataModel.get<unknown>(path);
-        const schema = renderers[name].data;
+        const schema = dataSchemaFor(name);
         if (schema) {
           schema.parse(data);
           expect(schema.safeParse({}).success, name).toBe(false);

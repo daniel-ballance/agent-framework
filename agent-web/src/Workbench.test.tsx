@@ -47,7 +47,7 @@ function makeSurface(
       surfaceId,
       catalogId: "urn:agent-core:console:v1",
       components: [
-        { id: "root", component: "Column", children: components.map((c) => c.id) },
+        { id: "root", component: "Workbench", children: components.map((c) => c.id) },
         ...components,
       ],
       dataModel: { stack },
