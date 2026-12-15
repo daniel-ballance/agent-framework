@@ -51,7 +51,7 @@ Start with one task and one workbench. For a report-based application you can re
 5. For a custom selection, supply a `Panel` with visible target IDs, labels, default selection, questions, effective permissions and projected data. Set `Panel.dataset` to a Records dataset and use its first-column keys as targets to get selection with no browser edits. A custom renderer reads `ApplicationContext` and validates its own data. The browser sends only the ID, key and role as hints. Check each against the current scope and resolve record values on the server. `private_chat=True` keeps the conversation out of shared history and gives each document and role its own thread.
 6. Add `Example` turns with evidence, ordered tool calls and expected committed changes. Run `make evaluate-apps`. Use `make rehearse-access` as a model for testing two live windows.
 
-For an operation on a single record, opt into `record_versioned=True` **only** when the callback validates the reviewed version or a unique request and allowed transition under the same write lock. This accepts an older workspace revision when someone edited an unrelated record. Bulk actions, clock changes and layout edits keep the workspace check.
+A callback passed to `console.change` requires the current workspace revision. The [record commands](../src/agent_core/domain/record_commands.py) can accept an older revision because each validates a reviewed record version or a unique request and its allowed transition under the same lock. Test both an unrelated edit and a conflicting edit when adding a new command.
 
 ## What you keep and what you replace
 
@@ -207,11 +207,12 @@ The agent can call it as soon as it is registered. To let a person call it, call
 `act("assign_ticket", {...})` from a renderer in `agent-web/src/catalog/`. `act` adds the
 revision and replaces the view with the returned snapshot.
 
-`apply` runs after the revision check and inside the SQLite write transaction. That is
-the right place for a quick backend write, because a stale caller is refused before
-anything happens. It is the wrong place for a slow one, because other writers wait. For
-slow work, call your backend first and pass `console.change` an `apply` that only
-returns the description, accepting that a stale caller's write has already happened.
+`apply` runs inside the SQLite write transaction after the revision check. For a
+slow external write, check authority and persist the reviewed intent and a stable
+operation ID in this transaction. Dispatch after commit. Reconcile uncertain
+results by ID before retrying. The [Purchasing exercise](../src/agent_core/domain/procurement_tools.py)
+demonstrates the receipt check with a local service. Its synchronous call holds
+the workspace lock, so keep slow network work outside that example's transaction.
 
 Add a case to `tests/test_parity.py`. It runs each case once as a direct call and once
 through the agent, and the two workspaces must match.

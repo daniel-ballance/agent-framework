@@ -31,9 +31,10 @@ from agent_core.applications import (
 )
 from agent_core.console import Console
 from agent_core.domain import pages
-from agent_core.domain.access_tools import access_scope, directory
+from agent_core.domain.access_tools import access_scope
 from agent_core.domain.datasets import REPORTS, report
 from agent_core.domain.pages.blocks import page, records, workbench
+from agent_core.domain.record_commands import directory
 from agent_core.levels import OBSERVE, Level, agent_view
 from agent_core.practice_checks import exercise as check_app
 from agent_core.settings import Settings
@@ -340,3 +341,21 @@ def test_contract_drafts_and_window_selection(
         buyer.ask(view, "Prepare an approval request.", selected="C02", status=409)
         assert buyer.call("read_console")["revision"] == 5
     stop_service(path)
+
+
+def test_only_reviewed_commands_can_tolerate_unrelated_changes(tmp_path: Path) -> None:
+    from agent_core.domain.record_commands import DecideIncident
+
+    store = Store(tmp_path / "review.db")
+    proposal = store.read().desk.propose("INC001", "owner", "Jo")
+    command = DecideIncident(proposal, True)
+    store.transact(0, lambda ws: ws.navigate("Incident lab", 0))
+    for revision in (None, -1, 2):
+        with pytest.raises(ValueError, match="Workspace changed"):
+            store.transact(revision, command)
+    with pytest.raises(ValueError, match="Workspace changed"):
+        store.transact(0, lambda ws: command(ws))
+    assert store.read().revision == 1
+    applied = store.transact(0, command)
+    assert applied.desk.get("INC001").owner == "Jo"
+    assert applied.revision == 2

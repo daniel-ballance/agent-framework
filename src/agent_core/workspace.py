@@ -485,8 +485,6 @@ class Store:
         self,
         revision: int | None = None,
         change: Callable[[Workspace], str] | None = None,
-        *,
-        record_versioned: bool = False,
     ) -> Workspace:
         """Read the workspace, or apply ``change`` if ``revision`` is still current.
 
@@ -501,13 +499,18 @@ class Store:
             tab = CURRENT_TAB.get()
             original = visit_tab(db, state, tab) if tab is not None else None
             if change:
+                from agent_core.domain.record_commands import RECORD_COMMANDS
+
                 # A record command checks its own version under this same lock.
                 # Never allow a missing or future revision, even on that path.
                 if (
                     revision is None
                     or revision < 0
                     or revision > state.revision
-                    or (not record_versioned and state.revision != revision)
+                    or (
+                        state.revision != revision
+                        and type(change) not in RECORD_COMMANDS
+                    )
                 ):
                     raise ValueError(
                         "Workspace changed. Read the latest view and retry."

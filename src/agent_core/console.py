@@ -44,11 +44,9 @@ class Console:
         self,
         revision: int,
         apply: Callable[[Workspace], str],
-        *,
-        record_versioned: bool = False,
     ) -> Snapshot:
         """Apply one revision-checked change and answer with the new snapshot."""
-        state = self.store.transact(revision, apply, record_versioned=record_versioned)
+        state = self.store.transact(revision, apply)
         return snapshot(
             state,
             self.level,

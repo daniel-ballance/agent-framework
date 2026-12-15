@@ -15,6 +15,7 @@ from agent_core.domain.incidents import (
     Review,
     Value,
 )
+from agent_core.domain.record_commands import DecideIncident, UndoIncident
 from agent_core.levels import OBSERVE, OPERATE
 from agent_core.surface import Snapshot
 from agent_core.workspace import CURRENT_ACTOR, Workspace
@@ -49,10 +50,7 @@ def register_incidents(server: FastMCP, console: Console) -> None:
         """Record the person's decision and apply an approved change exactly once."""
         require_person()
 
-        def apply(ws: Workspace) -> str:
-            return ws.desk.decide(proposal, confirm, ws.revision + 1)
-
-        result = console.change(revision, apply, record_versioned=True)
+        result = console.change(revision, DecideIncident(proposal, confirm))
         if confirm and console.interrupt:
             raise ValueError("Practice interruption. Check the saved result.")
         return result
@@ -62,10 +60,7 @@ def register_incidents(server: FastMCP, console: Console) -> None:
         """Reverse an assignment or status while the record is unchanged."""
         require_person()
 
-        def apply(ws: Workspace) -> str:
-            return ws.desk.undo(operation, ws.revision + 1)
-
-        return console.change(revision, apply, record_versioned=True)
+        return console.change(revision, UndoIncident(operation))
 
     @server.tool(tags={OPERATE, "person"})
     def reset_incidents(revision: int) -> Snapshot:
