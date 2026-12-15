@@ -160,6 +160,103 @@
 .branch-marker button b {
   font-weight: 620;
 }
+.ask-user-card {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  accent-color: var(--accent, #14365d);
+}
+.ask-user-heading {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.ask-user-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.ask-user-group legend {
+  padding: 0;
+  margin-block-end: 4px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.ask-user-header {
+  font-weight: 650;
+}
+.ask-user-options {
+  display: grid;
+  gap: 6px;
+}
+.ask-user-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-block-size: 36px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.ask-user-option input {
+  flex: none;
+  margin-block-start: 3px;
+  min-inline-size: 18px;
+  min-block-size: 18px;
+}
+.ask-user-option label {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.ask-user-desc {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.ask-user-custom {
+  display: grid;
+  gap: 4px;
+}
+.ask-user-custom label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.ask-user-custom input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-block-size: 36px;
+}
+.ask-user-error {
+  margin: 0;
+  color: #a62626;
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+.ask-user-actions {
+  justify-content: flex-start;
+}
+@media (pointer: coarse) {
+  .ask-user-option,
+  .ask-user-custom input {
+    min-block-size: 48px;
+  }
+}
+@supports not (accent-color: #14365d) {
+  .ask-user-option input:focus-visible {
+    outline: 2px solid var(--accent, #14365d);
+    outline-offset: 2px;
+  }
+}
 .intro {
   display: grid;
   gap: 12px;

@@ -51,3 +51,31 @@ test("WireLog places Clear in footer.panel-actions, keeps no actions in summary/
   const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
   expect(audit.violations.map((v) => v.id)).toEqual([]);
 });
+
+test("WireLog badges nested Code Mode calls and speculative hits, and passes axe", async () => {
+  const { container } = render(<WireLog />);
+  act(() => {
+    recordCall({
+      caller: "agent",
+      tool: "filter_stack",
+      args: { revision: 0, layer: "Web" },
+      revision: 1,
+      via: "code_mode",
+    });
+    recordCall({
+      caller: "agent",
+      tool: "inspect_access",
+      args: { person: "maya" },
+      via: "code_mode",
+      speculative: true,
+    });
+  });
+  const list = screen.getByRole("list", { name: "Recent tool calls" });
+  const rows = within(list).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(within(list).getAllByText("via Code Mode")).toHaveLength(2);
+  expect(rows[0]?.textContent).toContain("speculative");
+  expect(rows[1]?.textContent).toContain("revision 1");
+  const audit = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+});

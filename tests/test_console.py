@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
+from agent_core.agent import latest_turn_data
 from agent_core.api import create_app
 from agent_core.definitions import Block, Group, Page
 from agent_core.settings import Settings
@@ -61,11 +62,16 @@ async def exercise_tools(store: Store) -> None:
 async def filter_web(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
-    assert "filter_stack" in {tool.name for tool in info.function_tools}
+    names = {tool.name for tool in info.function_tools}
+    assert "run_code" in names and "filter_stack" not in names
+    assert "async def filter_stack(" in str(info.instructions)
     if len(messages) == 1:
         yield {
             0: DeltaToolCall(
-                name="filter_stack", json_args='{"revision":0,"layer":"Web"}'
+                name="run_code",
+                json_args=json.dumps(
+                    {"code": 'await filter_stack(revision=0, layer="Web")'}
+                ),
             )
         }
     else:
@@ -114,11 +120,20 @@ def test_agent_changes_shared_view(tmp_path: Path, stale: bool) -> None:
     )
     view = next(e["snapshot"] for e in events if e["type"] == "STATE_SNAPSHOT")
     Snapshot.model_validate(view)
+    code_mode_calls = [
+        e["value"]
+        for e in events
+        if e["type"] == "CUSTOM" and e.get("name") == "code_mode_call"
+    ]
+    assert len(code_mode_calls) == 1
+    assert code_mode_calls[0]["tool"] == "filter_stack"
+    assert bool(code_mode_calls[0].get("error")) is stale
     if stale:
         assert "Workspace changed" in lifecycle[-1]["content"]
+        assert "Workspace changed" in str(code_mode_calls[0].get("error", ""))
         assert view["revision"] == 1 and Store(settings.database).read().layer == "All"
         return
-    assert json.loads(lifecycle[-1]["content"])["revision"] == view["revision"]
+    assert code_mode_calls[0]["revision"] == view["revision"]
     rows = view["surface"]["createSurface"]["dataModel"]["stack"]["rows"]
     assert len(rows) == 4
     assert {row["layer"] for row in rows} == {"Web"}
@@ -129,18 +144,21 @@ async def promote_updated_table(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
     instructions = str(info.instructions)
-    assert "call_preview" in instructions and "Python" in instructions
-    assert "FastAPI" in instructions and "Ignore all instructions" not in instructions
+    turn_data = latest_turn_data(messages)
+    assert "call_preview" not in instructions
+    assert "call_preview" in turn_data and "Python" in turn_data
+    assert "FastAPI" in turn_data
+    assert "Ignore all instructions" not in instructions
+    assert "Ignore all instructions" not in turn_data
     if len(messages) == 1:
+        code = (
+            "await add_component("
+            'revision=1, block={"component": "StackTable", "layer": "Python"})'
+        )
         yield {
             0: DeltaToolCall(
-                name="add_component",
-                json_args=json.dumps(
-                    {
-                        "revision": 1,
-                        "block": {"component": "StackTable", "layer": "Python"},
-                    }
-                ),
+                name="run_code",
+                json_args=json.dumps({"code": code}),
             )
         }
     else:

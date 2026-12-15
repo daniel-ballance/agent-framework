@@ -19,6 +19,10 @@ export type WireEntry = {
   /** The revision the call produced, when it returned a snapshot. */
   revision?: number;
   error?: string;
+  /** Present when the agent invoked this MCP tool inside a Monty Code Mode snippet. */
+  via?: "code_mode";
+  /** True when Code Mode adopted a speculative read launched while streaming. */
+  speculative?: boolean;
 };
 
 export type WireLog = { entries: readonly WireEntry[]; polls: number };

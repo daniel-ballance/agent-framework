@@ -16,6 +16,7 @@ from pydantic_ai.usage import UsageLimits
 
 from agent_core.agent import Cursor, create_agent
 from agent_core.applications import Target
+from agent_core.capabilities import executed_tool_calls
 from agent_core.domain.incidents import Query, Selection
 from agent_core.domain.pages import EXAMPLES
 from agent_core.domain.record_commands import directory
@@ -311,18 +312,17 @@ async def play(report: Report, path: Path) -> None:
         )
         history = result.all_messages()
         after = store.read()
+        answer = result.output if isinstance(result.output, str) else ""
         turn = Replay(
             step=s,
-            answer=result.output,
+            answer=answer,
             before=before.revision,
             after=after.revision,
-            words=len(result.output.split()),
+            words=len(answer.split()),
             outcome=outcome(after, report.scene, s.selected),
             calls=[
                 Call(tool=p.tool_name, arguments=p.args_as_dict())
-                for m in result.new_messages()
-                for p in m.parts
-                if p.part_kind == "tool-call"
+                for p in executed_tool_calls(result.new_messages())
             ],
         )
         assess(turn, before, after)

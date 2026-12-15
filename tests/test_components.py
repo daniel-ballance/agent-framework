@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
+from pydantic_ai.capabilities import CombinedCapability, Thinking
 
 from agent_core.agent import create_agent
 from agent_core.api import create_app
@@ -25,7 +26,11 @@ def test_terra_and_manual_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert settings.model == "chatgpt:gpt-6.1-terra"
     server = create_server(Store(settings.database), True)
     agent = create_agent(server, resolve_model(settings.model))
-    assert agent.model_settings == {"openai_reasoning_effort": "low"}
+    assert isinstance(agent.root_capability, CombinedCapability)
+    assert any(
+        isinstance(cap, Thinking) and cap.effort == "low"
+        for cap in agent.root_capability.capabilities
+    )
     monkeypatch.setenv("AGENT_CORE_MODEL", "")
     with TestClient(create_app(Settings())) as client:
         assert client.post("/ag-ui", json={}).status_code == 503

@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
 from pydantic_ai.messages import (
@@ -15,11 +15,50 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
+from agent_core.agent import latest_turn_context
+from agent_core.capabilities import RUN_CODE_TOOL_NAME
 from agent_core.domain.incidents import Detail, Query, Selection
 
 
 def call(name: str, **args: Any) -> dict[int, DeltaToolCall]:
     return {0: DeltaToolCall(name=name, json_args=json.dumps(args))}
+
+
+def code_call(name: str, **args: Any) -> dict[int, DeltaToolCall]:
+    """Invoke a sandboxed MCP tool through Monty `run_code`."""
+    params = ", ".join(f"{key}={value!r}" for key, value in args.items())
+    return call(RUN_CODE_TOOL_NAME, code=f"await {name}({params})")
+
+
+def sandbox_has(name: str, info: AgentInfo) -> bool:
+    """Whether `name` is declared in the `CodeMode` function catalog."""
+    pattern = rf"\b(?:async\s+)?def\s+{re.escape(name)}\("
+    if re.search(pattern, str(info.instructions)):
+        return True
+    return any(
+        t.name == RUN_CODE_TOOL_NAME and bool(re.search(pattern, t.description or ""))
+        for t in info.function_tools
+    )
+
+
+def is_user_prompt(part: object) -> bool:
+    """Distinguish a person's prompt from framework-rendered capability parts."""
+    return (
+        type(part) is UserPromptPart
+        and isinstance(part.content, str)
+        and not part.content.startswith(("<system>", "<pyai:context"))
+    )
+
+
+def nested_tool_name(part: ToolReturnPart) -> str:
+    """Return the innermost tool name for a `run_code` result, else `part.tool_name`."""
+    if part.tool_name == RUN_CODE_TOOL_NAME and isinstance(part.metadata, Mapping):
+        calls = part.metadata.get("tool_calls")
+        if isinstance(calls, Mapping) and calls:
+            last = list(calls.values())[-1]
+            if isinstance(last, ToolCallPart):
+                return last.tool_name
+    return part.tool_name
 
 
 def answer(detail: Detail, question: str) -> str:
@@ -75,9 +114,9 @@ def requested_change(text: str, question: str) -> tuple[str, str] | None:
 
 
 def tour(
-    question: str, tools: set[str], info: AgentInfo
+    question: str, tools: set[str], info: AgentInfo, context: str
 ) -> str | dict[int, DeltaToolCall]:
-    if "This is an automatic explanation." in str(info.instructions):
+    if "This is an automatic explanation." in context:
         return "Your action is in Recent activity. Choose Build it to see the call."
     if "render_inline" not in tools:
         return "Practice report. Review the matching rows in Automations."
@@ -89,11 +128,14 @@ def tour(
         ),
         None,
     )
-    rev = re.search(
-        r"Current workspace view \(revision (\d+)\)", str(info.instructions)
-    )
-    if layer and "filter" in question and "filter_stack" in tools and rev:
-        return call("filter_stack", layer=layer, revision=int(rev[1]))
+    rev = re.search(r"Current workspace view \(revision (\d+)\)", context)
+    if (
+        layer
+        and "filter" in question
+        and ("filter_stack" in tools or sandbox_has("filter_stack", info))
+        and rev
+    ):
+        return code_call("filter_stack", layer=layer, revision=int(rev[1]))
     else:
         return call(
             "render_inline",
@@ -106,8 +148,9 @@ def tour(
 async def respond(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+    context = latest_turn_context(messages, info.instructions)
     parts = [part for message in messages for part in message.parts]
-    index = max(i for i, p in enumerate(parts) if isinstance(p, UserPromptPart))
+    index = max(i for i, p in enumerate(parts) if is_user_prompt(p))
     prompt = parts[index]
     assert isinstance(prompt, UserPromptPart)
     text = str(prompt.content).strip()
@@ -122,31 +165,32 @@ async def respond(
     results = [p for p in parts[index + 1 :] if isinstance(p, ToolReturnPart)]
     if results:
         result = results[-1]
+        name = nested_tool_name(result)
         content = result.content
-        if result.tool_name == "inspect_incident":
+        if name == "inspect_incident":
             detail = (
                 Detail.model_validate_json(content)
                 if isinstance(content, str)
                 else Detail.model_validate(content)
             )
             yield answer(detail, question)
-        elif result.tool_name == "propose_incident":
+        elif name == "propose_incident":
             yield "Only you can approve an update."
-        elif result.tool_name == "find_incidents":
+        elif name == "find_incidents":
             yield "Saved views follow changes to the queue."
-        elif result.tool_name == "filter_stack":
+        elif name == "filter_stack":
             yield "Filter updated. Choose Build it to compare the calls."
         else:
             yield "This is a local demo. Refresh the card to check for changes."
         return
     if "find_incidents" not in tools:
-        yield tour(question, tools, info)
+        yield tour(question, tools, info, context)
         return
     if "handover label" in question:
         labels = [
             match[1]
             for part in parts
-            if isinstance(part, UserPromptPart)
+            if is_user_prompt(part) and isinstance(part, UserPromptPart)
             if (
                 match := re.search(
                     r"remember the handover label (\w+)", str(part.content), re.I
@@ -164,32 +208,30 @@ async def respond(
             (p.content for p in reversed(parts[:index]) if isinstance(p, TextPart)), ""
         )
         if previous.startswith("I'd ask Jo to take INC001.") and (
-            selected_incident(info).selected == "INC001"
+            selected_incident(context).selected == "INC001"
         ):
             question = "give this to jo"
         else:
             yield "Which incident and change should I prepare?"
             return
-    yield incident_request(text, question, tools, info)
+    yield incident_request(text, question, tools, context)
 
 
-def selected_incident(info: AgentInfo) -> Selection:
-    match = re.search(
-        r"^Incident selection: (.+)$", str(info.instructions), re.MULTILINE
-    )
+def selected_incident(context: str) -> Selection:
+    match = re.search(r"^Incident selection: (.+)$", context, re.MULTILINE)
     return (
         Selection.model_validate_json(match[1]) if match else Selection(query=Query())
     )
 
 
 def incident_request(
-    text: str, question: str, tools: set[str], info: AgentInfo
+    text: str, question: str, tools: set[str], context: str
 ) -> str | dict[int, DeltaToolCall]:
     if "sort this out" in question:
         return "Do you want me to check the cause or prepare an assignment?"
     if "leave payroll alone" in question:
         return "I'll leave payroll unchanged."
-    selection = selected_incident(info)
+    selection = selected_incident(context)
     if re.search(
         r"\b(email|send|call|message|text)\b", question
     ) and not question.startswith(("add ", "leave ")):
@@ -293,7 +335,7 @@ def guide_model() -> FunctionModel:
             p
             for m in reversed(messages)
             for p in reversed(m.parts)
-            if isinstance(p, UserPromptPart)
+            if is_user_prompt(p) and isinstance(p, UserPromptPart)
         )
         yield lesson_answer(str(prompt.content).lower())
 

@@ -256,6 +256,7 @@ export function AgentDrawer({ view, thread, draft, wake, drawer, actions }: Agen
           running={thread.running}
           progress={thread.progress}
           send={thread.send}
+          answerQuestion={thread.answerQuestion}
           draftPrompt={(value) => {
             draft.setText(value);
             drawer.composerRef.current?.focus();

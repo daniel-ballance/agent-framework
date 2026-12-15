@@ -12,6 +12,7 @@ from pydantic_ai.usage import UsageLimits
 
 from agent_core.agent import Cursor, create_agent
 from agent_core.applications import Application, Target
+from agent_core.capabilities import executed_tool_calls
 from agent_core.domain.pages import EXAMPLES
 from agent_core.levels import Level
 from agent_core.tools import create_server
@@ -40,12 +41,8 @@ async def exercise(app: Application, path: Path) -> list[str]:
             usage_limits=UsageLimits(request_limit=6),
         )
         history = result.all_messages()
-        calls = tuple(
-            p.tool_name
-            for m in result.new_messages()
-            for p in m.parts
-            if p.part_kind == "tool-call"
-        )
+        answer = result.output if isinstance(result.output, str) else ""
+        calls = tuple(p.tool_name for p in executed_tool_calls(result.new_messages()))
         problems = []
         if calls != case.calls:
             problems.append(f"expected {case.calls}, got {calls}")
@@ -54,9 +51,9 @@ async def exercise(app: Application, path: Path) -> list[str]:
         problems.extend(
             f"missing {term!r}"
             for term in case.evidence
-            if term.lower() not in result.output.lower()
+            if term.lower() not in answer.lower()
         )
-        if len(result.output.split()) > 60:
+        if len(answer.split()) > 60:
             problems.append("over 60 words")
         if problems:
             failures.append(f"{app.key} / {case.prompt} — {', '.join(problems)}")

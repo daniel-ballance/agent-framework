@@ -28,6 +28,7 @@ from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
 from pydantic_ai.messages import UserPromptPart
 from pydantic_ai.ui.ag_ui import AGUIAdapter
+from pydantic_ai_harness.ask_user import TOOL_NAME as ASK_USER_TOOL_NAME
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
 from agent_core.applications import active_application
@@ -482,16 +483,30 @@ def project_messages(
     conversation: Conversation, filters: dict[str, list[Any]], cards: frozenset[str]
 ) -> tuple[list[dict[str, Any]], dict[str, Preview]]:
     """Keep what a reader may see. ``cards`` names the tools drawn as cards."""
+    dumped = [
+        msg.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for msg in AGUIAdapter.dump_messages(conversation.messages)
+    ]
+    answered = {
+        item["toolCallId"]
+        for item in dumped
+        if item["role"] == "tool" and item.get("toolCallId")
+    }
     public: list[dict[str, Any]] = []
     changes: dict[str, Preview] = {}
     calls: set[str] = set()
-    for msg in AGUIAdapter.dump_messages(conversation.messages):
-        item = msg.model_dump(mode="json", by_alias=True, exclude_none=True)
+    for item in dumped:
         if item["role"] == "assistant":
             inline = [
-                t for t in item.get("toolCalls", []) if t["function"]["name"] in cards
+                t
+                for t in item.get("toolCalls", [])
+                if t["function"]["name"] in cards
+                or (
+                    t["function"]["name"] == ASK_USER_TOOL_NAME
+                    and t["id"] not in answered
+                )
             ]
-            calls.update(t["id"] for t in inline)
+            calls.update(t["id"] for t in inline if t["function"]["name"] in cards)
             item["toolCalls"] = inline
             if not inline and not item.get("content"):
                 continue

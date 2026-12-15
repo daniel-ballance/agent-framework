@@ -16,6 +16,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai_harness.step_persistence import SqliteStepStore
 
+from agent_core.agent import latest_turn_data
 from agent_core.api import create_app
 from agent_core.conversations import Directory, History, Thread
 from agent_core.definitions import Block, Group, Page
@@ -279,16 +280,19 @@ def test_any_thread_sees_active_page_and_can_act_on_it(tmp_path: Path) -> None:
     async def add_summary(
         messages: list[ModelMessage], info: AgentInfo
     ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
-        if len(messages) == 1:
-            yield {0: DeltaToolCall(name="read_console", json_args="{}")}
-        elif len(messages) == 3:
+        del info
+        step = sum(m.kind == "response" for m in messages)
+        if step == 0:
             yield {
                 0: DeltaToolCall(
-                    name="add_component",
-                    json_args=json.dumps(
-                        {"revision": 1, "block": {"component": "Summary"}}
-                    ),
+                    name="run_code",
+                    json_args=json.dumps({"code": "await read_console()"}),
                 )
+            }
+        elif step == 1:
+            code = 'await add_component(revision=1, block={"component": "Summary"})'
+            yield {
+                0: DeltaToolCall(name="run_code", json_args=json.dumps({"code": code}))
             }
         else:
             yield "Added a summary to Ops."
@@ -329,13 +333,13 @@ def send_simple_turn(
     run_id: str,
     *,
     state: dict[str, Any] | None = None,
-) -> str:
-    captured: list[str] = []
+) -> tuple[str, str]:
+    captured: list[tuple[str, str]] = []
 
     async def respond(
         messages: list[ModelMessage], info: AgentInfo
     ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
-        captured.append(str(info.instructions))
+        captured.append((str(info.instructions), latest_turn_data(messages)))
         yield "Noted."
 
     app = create_app(Settings(database=path), FunctionModel(stream_function=respond))
@@ -391,14 +395,16 @@ def test_per_turn_locations_and_activity_since_last_turn(tmp_path: Path) -> None
     call("open_page", revision=rev, title="Web Platform")
 
     # Turn 1 on Web Platform gets the full trail since Turn 0 with actor + time.
-    inst = send_simple_turn(
+    # Untrusted activity data stays out of operator instructions.
+    inst, turn_data = send_simple_turn(
         path, "ongoing", "What have I been doing since we last spoke?", "t1"
     )
-    assert "Opened Web Platform" in inst
-    assert "Filtered to Web" in inst
-    assert "Selected React 19" in inst
-    assert "'person'" in inst
-    assert "UTC" in inst
+    assert "Opened Web Platform" not in inst
+    assert "Opened Web Platform" in turn_data
+    assert "Filtered to Web" in turn_data
+    assert "Selected React 19" in turn_data
+    assert "'person'" in turn_data
+    assert "UTC" in turn_data
 
     ongoing = load("ongoing")
     assert [(t.index, t.location) for t in ongoing.turns] == [
@@ -545,11 +551,12 @@ def test_automatic_explanation_and_an_edit_during_the_reply(tmp_path: Path) -> N
     assert saved.turns[-1].automatic
     assert "render_inline" in offered and "update_demo_status" not in offered
     assert "save_group" not in offered and "open_page" not in offered
-    next_turn = send_simple_turn(path, "ongoing", "What changed?", "after")
-    assert "Opened The Bets" in next_turn
+    next_inst, next_turn = send_simple_turn(path, "ongoing", "What changed?", "after")
+    assert "Opened The Bets" not in next_inst and "Opened The Bets" in next_turn
     for i in range(2, 54):
         store.transact(i, lambda ws: ws.navigate("Live Forms", 0))
-    later = send_simple_turn(path, "ongoing", "What changed?", "later")
+    later_inst, later = send_simple_turn(path, "ongoing", "What changed?", "later")
+    assert "activity is incomplete" not in later_inst
     assert "activity is incomplete" in later
 
 
@@ -563,27 +570,30 @@ def test_the_server_resolves_a_table_selection_on_the_current_page(
         "record": {"dataset": "MCP Form Demos", "key": "Layer filter"},
         "builder": False,
     }
-    instructions = send_simple_turn(
+    instructions, turn_data = send_simple_turn(
         path, "ongoing", "What is this?", "row", state=state
     )
-    assert "Selected row" in instructions and "A2UI + FastMCP" in instructions
-    assert "delete_group" not in instructions
+    assert "Selected row" not in instructions
+    assert "Selected row" in turn_data and "A2UI + FastMCP" in turn_data
+    assert "delete_group" not in instructions and "delete_group" not in turn_data
     store.transact(1, lambda ws: ws.navigate("The Bets", 0))
-    instructions = send_simple_turn(
+    instructions, turn_data = send_simple_turn(
         path, "ongoing", "What is this?", "gone", state=state
     )
-    assert "unavailable or ambiguous" in instructions
+    assert "unavailable or ambiguous" not in instructions
+    assert "unavailable or ambiguous" in turn_data
 
 
 def test_agent_resolves_a_selected_row_from_mcp_discovery(tmp_path: Path) -> None:
     path = tmp_path / "registry.db"
     Store(path).transact(0, lambda ws: ws.navigate("MCP Drives the UI", 1))
-    instructions = send_simple_turn(
+    instructions, turn_data = send_simple_turn(
         path,
         "ongoing",
         "What is this?",
         "row",
         state={"record": {"dataset": "MCP Tool Registry", "key": "filter_stack"}},
     )
-    assert "Selected row" in instructions
-    assert "Filter the stack by layer" in instructions
+    assert "Selected row" not in instructions
+    assert "Selected row" in turn_data
+    assert "Filter the stack by layer" in turn_data

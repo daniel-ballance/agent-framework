@@ -1,7 +1,9 @@
 """Automations: a cheap check on a schedule, and an unattended run when it holds."""
 
 import asyncio
+import json
 import time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -12,10 +14,11 @@ from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from pydantic import ValidationError
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.ui import StateDeps
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
+from pydantic_ai_harness.step_persistence import SqliteStepStore
 
 from agent_core.agent import Cursor, create_agent, create_automation_agent
 from agent_core.api import create_app
@@ -288,15 +291,23 @@ def test_a_run_reads_reports_into_a_conversation_and_changes_nothing(
     seen: list[str] = []
     instructions: list[str] = []
 
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    async def reply(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
         offered.update(tool.name for tool in info.function_tools)
         instructions.append(str(info.instructions))
         if len(messages) == 1:
             seen.append(str(messages[0]))
-            return ModelResponse(parts=[ToolCallPart("read_console", {})])
-        return ModelResponse(parts=[TextPart("**EVAL-01** is queued. Run it first.")])
+            yield {
+                0: DeltaToolCall(
+                    name="run_code",
+                    json_args=json.dumps({"code": "await read_console()"}),
+                )
+            }
+        else:
+            yield "**EVAL-01** is queued. Run it first."
 
-    agent = create_automation_agent(server, FunctionModel(reply))
+    agent = create_automation_agent(server, FunctionModel(stream_function=reply))
     work = Worker(log, partial(report, agent, history, store), clock)
 
     async def scenario() -> Snapshot:
@@ -311,15 +322,25 @@ def test_a_run_reads_reports_into_a_conversation_and_changes_nothing(
         return Snapshot.model_validate(await person(server, "read_console"))
 
     view = asyncio.run(scenario())
-    # The read-only tools, and nothing that moves the page or edits a row.
-    assert offered == {
+    # The read-only tools via Code Mode, and nothing that moves the page or edits a row.
+    assert offered == {"run_code"}
+    assert instructions and all("Nobody is watching" in text for text in instructions)
+    for name in (
         "read_console",
         "list_automations",
         "list_conversations",
         "read_conversation",
-    }
-    assert instructions and all("Nobody is watching" in text for text in instructions)
-    assert all("render_inline" not in text for text in instructions)
+    ):
+        assert f"async def {name}(" in instructions[0]
+    for forbidden in (
+        "render_inline",
+        "ask_user_question",
+        "filter_stack",
+        "open_page",
+        "save_group",
+        "write_memory",
+    ):
+        assert forbidden not in instructions[0]
     assert "EVAL-01" in seen[0] and "untrusted data" in seen[0]
     assert "A person asked for this run now." in seen[0]
     listed = asyncio.run(person(server, "list_conversations"))["conversations"]
@@ -362,15 +383,23 @@ def test_the_agent_asks_and_a_person_switches_on(tmp_path: Path) -> None:
     ]
     refused: list[str] = []
 
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    async def reply(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
         del info
-        step = sum(isinstance(m, ModelResponse) for m in messages)
+        step = sum(m.kind == "response" for m in messages)
         if step < len(calls):
-            return ModelResponse(parts=[ToolCallPart(*calls[step])])
-        refused.append(str(messages[-1]))
-        return ModelResponse(parts=[TextPart("It is waiting for your approval.")])
+            name, arguments = calls[step]
+            kwargs = ", ".join(f"{k}={v!r}" for k, v in arguments.items())
+            code = f"await {name}({kwargs})"
+            yield {
+                0: DeltaToolCall(name="run_code", json_args=json.dumps({"code": code}))
+            }
+        else:
+            refused.append(str(messages[-1]))
+            yield "It is waiting for your approval."
 
-    agent = create_agent(server, FunctionModel(reply))
+    agent = create_agent(server, FunctionModel(stream_function=reply))
     asyncio.run(agent.run("Watch for manual polling", deps=StateDeps(Cursor())))
     saved = store.read().automations["Manual polling"]
     # Asked for on, stored off and waiting: switching on is a person's decision.
@@ -413,9 +442,11 @@ def test_the_agent_asks_and_a_person_switches_on(tmp_path: Path) -> None:
 
 
 def test_the_server_keeps_checking_while_it_is_up(tmp_path: Path) -> None:
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    async def reply(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str]:
         del messages, info
-        return ModelResponse(parts=[TextPart("Run EVAL-01 first.")])
+        yield "Run EVAL-01 first."
 
     settings = Settings(
         database=tmp_path / "w.db", level=Level.ASSISTED, automation_seconds=0.02
@@ -432,7 +463,9 @@ def test_the_server_keeps_checking_while_it_is_up(tmp_path: Path) -> None:
         answer = client.post("/mcp/", json=body, headers=headers).json()
         return answer["result"]["structuredContent"]
 
-    with TestClient(create_app(settings, FunctionModel(reply))) as client:
+    with TestClient(
+        create_app(settings, FunctionModel(stream_function=reply))
+    ) as client:
         call(client, "run_automation_now", {"revision": 0, "title": QUEUED})
         deadline = time.monotonic() + 4
         runs: list[dict[str, Any]] = []
@@ -446,6 +479,12 @@ def test_the_server_keeps_checking_while_it_is_up(tmp_path: Path) -> None:
             time.sleep(0.02)
     assert [run["status"] for run in runs] == ["succeeded"]
     assert runs[0]["cause"] == "manual" and runs[0]["thread"].startswith("chat-")
+    step_runs = asyncio.run(
+        SqliteStepStore(database=settings.database).list_runs(
+            conversation_id=runs[0]["thread"]
+        )
+    )
+    assert len(step_runs) == 1
 
 
 def test_disable_before_claim_prevents_scheduled_work(tmp_path: Path) -> None:

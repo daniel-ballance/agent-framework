@@ -1,5 +1,11 @@
 import { tabHeaders } from "./lib/tab";
-import type { Target } from "./lib/conversation";
+import {
+  runTurn,
+  type ChatLine,
+  type PendingAnswer,
+  type RecordRef,
+  type Target,
+} from "./lib/conversation";
 import type { Selection } from "./lib/incidents";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { v4 } from "uuid";
@@ -16,7 +22,6 @@ import {
   type TopicSummary,
   type TurnMeta,
 } from "./lib/history";
-import { runTurn, type RecordRef, type ChatLine } from "./lib/conversation";
 import type { Preview, View } from "./lib/console";
 
 type SendOptions = {
@@ -398,6 +403,45 @@ export function useThread(
     }
   }
 
+  async function answerQuestion(answer: PendingAnswer) {
+    const revision = view?.revision;
+    if (!view?.agentEnabled || revision === undefined || !active || turn.current) return;
+    turn.current = true;
+    setPending({});
+    setProgress("");
+    setError("");
+    try {
+      const { HttpAgent } = await import("@ag-ui/client");
+      const agent = new HttpAgent({ url: "/ag-ui", headers: tabHeaders, threadId: active.id });
+      const baseLines = active.lines.filter(
+        (line) => !(line.role === "Question" && line.id === answer.callId),
+      );
+      const handlers = {
+        accept,
+        setProgress,
+        setLines(lines: ChatLine[]) {
+          setSession((prev) =>
+            prev?.id === active.id ? { ...prev, lines: [...baseLines, ...lines] } : prev,
+          );
+        },
+      };
+      await runTurn(agent, "", revision, handlers, active.changes, undefined, {
+        builder: options.builder,
+        application: options.application,
+        incident: options.incident,
+        record: options.record,
+        answer,
+      });
+    } catch {
+      setSession((prev) => (prev?.id === active.id ? active : prev));
+      setError("Couldn’t submit your answer. Try again.");
+    } finally {
+      await refresh();
+      turn.current = false;
+      setPending(undefined);
+    }
+  }
+
   function preserveTopic(nextOngoingId: string) {
     const previous = active;
     const earlier = previous?.earlier ?? [];
@@ -468,6 +512,7 @@ export function useThread(
     isDraft,
     contentVersion: active?.contentVersion ?? null,
     send,
+    answerQuestion,
     running,
     progress,
     failed: failures.items.filter((f) => f.thread === id && f.id !== pending?.retryId),

@@ -14,10 +14,16 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
+from agent_core.agent import latest_turn_context
 from agent_core.applications import Target
 from agent_core.domain.access import OPEN, Grant, Request
 from agent_core.domain.access_tools import Inspection
-from agent_core.domain.demo import call
+from agent_core.domain.demo import (
+    code_call,
+    is_user_prompt,
+    nested_tool_name,
+    sandbox_has,
+)
 
 type Reply = str | dict[int, DeltaToolCall]
 
@@ -103,7 +109,7 @@ def explain(check: Inspection, question: str) -> str:
     return f"{summary} {focus} {unusual}".strip()
 
 
-def decide(check: Inspection, question: str, previous: str, tools: set[str]) -> Reply:
+def decide(check: Inspection, question: str, previous: str, can_request: bool) -> Reply:
     row = check.person
     active = [g for g in row.grants if g.active]
     if "leave payroll alone" in question:
@@ -124,7 +130,7 @@ def decide(check: Inspection, question: str, previous: str, tools: set[str]) -> 
         question = "request removal of all access on friday"
     if not re.match(r"(?:please )?(request|remove|revoke|send|submit)\b", question):
         return explain(check, question)
-    if "request_access_change" not in tools:
+    if not can_request:
         if not check.operator_enabled:
             return "The operator is suspended. A manager must restore permission first."
         return "I can only read here. An operator can send a request to a manager."
@@ -143,7 +149,7 @@ def decide(check: Inspection, question: str, previous: str, tools: set[str]) -> 
             f"Check the selection for {row.name}. Choose specific items on the page "
             "or ask me to request removal of all access on Friday."
         )
-    return call(
+    return code_call(
         "request_access_change",
         revision=check.revision,
         person=row.id,
@@ -156,15 +162,14 @@ def decide(check: Inspection, question: str, previous: str, tools: set[str]) -> 
 async def respond(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[Reply]:
-    match = re.search(
-        r"^Application selection: (.+)$", str(info.instructions), re.MULTILINE
-    )
+    context = latest_turn_context(messages, info.instructions)
+    match = re.search(r"^Application selection: (.+)$", context, re.MULTILINE)
     target = Target.model_validate_json(match[1]) if match else None
     if not target or target.selected is None:
         yield "Choose a person so I know whose access to check."
         return
     parts = [p for m in messages for p in m.parts]
-    index = max(i for i, p in enumerate(parts) if isinstance(p, UserPromptPart))
+    index = max(i for i, p in enumerate(parts) if is_user_prompt(p))
     prompt = parts[index]
     assert isinstance(prompt, UserPromptPart)
     question = str(prompt.content).lower().strip().rstrip(".!")
@@ -178,8 +183,8 @@ async def respond(
     ):
         yield "I couldn't verify the change. Check the latest access and requests."
         return
-    if not results or results[-1].tool_name == "request_access_change":
-        yield call("inspect_access", person=target.selected)
+    if not results or nested_tool_name(results[-1]) == "request_access_change":
+        yield code_call("inspect_access", person=target.selected)
         return
     raw = results[-1].content
     check = (
@@ -190,7 +195,10 @@ async def respond(
     if len(results) > 1:
         yield outcome(check, check.requests[-1] if check.requests else None)
         return
-    yield decide(check, question, previous, {t.name for t in info.function_tools})
+    can_request = "request_access_change" in {
+        t.name for t in info.function_tools
+    } or sandbox_has("request_access_change", info)
+    yield decide(check, question, previous, can_request)
 
 
 async def complete(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:

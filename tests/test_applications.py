@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -10,15 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client, FastMCP
 from fastmcp.exceptions import ToolError
-from pydantic_ai.messages import (
-    ModelMessage,
-    ModelResponse,
-    TextPart,
-    ToolCallPart,
-    ToolReturnPart,
-)
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
+from agent_core.agent import latest_turn_context
 from agent_core.api import create_app
 from agent_core.applications import (
     DELEGATED,
@@ -111,9 +107,16 @@ class Window:
             str(e["delta"]) for e in events if e["type"] == "TEXT_MESSAGE_CONTENT"
         )
         assert 0 < len(answer.split()) <= 60
-        return answer, [
-            e["toolCallName"] for e in events if e["type"] == "TOOL_CALL_START"
-        ]
+        calls: list[str] = []
+        for event in events:
+            if event["type"] == "CUSTOM" and event.get("name") == "code_mode_call":
+                calls.append(event["value"]["tool"])
+            elif (
+                event["type"] == "TOOL_CALL_START"
+                and event["toolCallName"] != "run_code"
+            ):
+                calls.append(event["toolCallName"])
+        return answer, calls
 
 
 def test_advice_then_request_and_check_from_another_window(tmp_path: Path) -> None:
@@ -265,13 +268,32 @@ def test_register_a_records_application_without_a_new_block(
             """Find the renewal date of a contract."""
             return next(r[1] for r in table.rows if r[0] == contract)
 
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        assert {t.name for t in info.function_tools} == {"renewal_date"}
-        assert '"selected":"W-52"' in str(info.instructions)
-        last = messages[-1].parts[-1]
-        if isinstance(last, ToolReturnPart):
-            return ModelResponse(parts=[TextPart(str(last.content))])
-        return ModelResponse(parts=[ToolCallPart("renewal_date", {"contract": "W-52"})])
+    async def reply(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        assert "run_code" in {t.name for t in info.function_tools}
+        assert "async def renewal_date(" in str(info.instructions)
+        assert '"selected":"W-52"' in latest_turn_context(messages, info.instructions)
+        returned = next(
+            (
+                part
+                for message in reversed(messages)
+                for part in reversed(message.parts)
+                if isinstance(part, ToolReturnPart)
+            ),
+            None,
+        )
+        if returned is not None:
+            yield str(returned.content)
+        else:
+            yield {
+                0: DeltaToolCall(
+                    name="run_code",
+                    json_args=json.dumps(
+                        {"code": 'await renewal_date(contract="W-52")'}
+                    ),
+                )
+            }
 
     panel = Panel(
         key="procurement",
@@ -292,7 +314,7 @@ def test_register_a_records_application_without_a_new_block(
             frozenset({"renewal_date"}), "Check the deadline.", panel
         ),
         register,
-        lambda: FunctionModel(reply),
+        lambda: FunctionModel(stream_function=reply),
         examples=(Example(panel.questions[0], ("Friday",), ("renewal_date",)),),
     )
     monkeypatch.setattr(pages, "APPLICATIONS", (*pages.APPLICATIONS, app))

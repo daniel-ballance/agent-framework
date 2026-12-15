@@ -2,12 +2,13 @@
 
 import asyncio
 import re
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.ui import StateDeps
@@ -58,19 +59,36 @@ def test_a_level_one_agent_is_told_its_reach_and_cannot_change_anything(
     store = Store(tmp_path / "w.db")
     server = create_server(store, True, level=Level.ASSISTED)
     offered: list[str] = []
+    seen_instructions: list[str] = []
 
-    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    async def reply(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str]:
         del messages
         offered.extend(tool.name for tool in info.function_tools)
-        assert "level 1 of 3" in str(info.instructions)
-        return ModelResponse(parts=[TextPart("Click the Web bar.")])
+        instructions = str(info.instructions)
+        seen_instructions.append(instructions)
+        assert "level 1 of 3" in instructions
+        yield "Click the Web bar."
 
-    agent = create_agent(server, FunctionModel(reply), level=Level.ASSISTED)
+    agent = create_agent(
+        server, FunctionModel(stream_function=reply), level=Level.ASSISTED
+    )
     asyncio.run(agent.run("Filter to Web", deps=StateDeps(Cursor(revision=0))))
-    assert set(offered) == {
-        tool.name
-        for tool in asyncio.run(agent_view(server, Level.ASSISTED).list_tools())
-    }
+    level_one = asyncio.run(agent_view(server, Level.ASSISTED).list_tools())
+    all_tools = asyncio.run(server.list_tools())
+    level_one_names = {tool.name for tool in level_one}
+    card_names = {tool.name for tool in level_one if CARD in tool.tags}
+    sandboxed_names = level_one_names - card_names
+    forbidden_names = {tool.name for tool in all_tools} - level_one_names
+    assert "run_code" in offered and card_names <= set(offered)
+    assert not (forbidden_names & set(offered))
+    assert "write_memory" not in offered and "delete_memory" not in offered
+    catalog = seen_instructions[0]
+    for name in sandboxed_names:
+        assert f"async def {name}(" in catalog
+    for name in forbidden_names:
+        assert f"async def {name}(" not in catalog
     assert store.read().revision == 0
 
 

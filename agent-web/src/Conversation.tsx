@@ -1,11 +1,12 @@
 import { Component, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { AskUserCard } from "./AskUserCard";
 import { Builder } from "./LabContext";
 import { IncidentCard } from "./IncidentCard";
 import { FailedPrompt, type Failure } from "./FailedPrompt";
 import { PreviewCard, type PreviewContext } from "./PreviewCard";
 import { Prose } from "./catalog/Prose";
 import { formatLocation, type Preview } from "./lib/console";
-import type { ChatLine } from "./lib/conversation";
+import type { ChatLine, PendingAnswer } from "./lib/conversation";
 import type { BranchMarker, TurnMeta } from "./lib/history";
 import type { EarlierTopic } from "./useThread";
 
@@ -45,6 +46,7 @@ type Props = PreviewContext & {
   changes: Record<string, Preview>;
   draftPrompt?: (text: string) => void;
   send: (text: string) => Promise<void>;
+  answerQuestion?: (answer: PendingAnswer) => Promise<void>;
 };
 
 // What the agent can do at each level (agent_core.levels), in one line.
@@ -101,6 +103,7 @@ function renderLines(
   context: PreviewContext,
   openBranch?: (id: string, title: string) => void,
   optimisticCurrent = false,
+  answerQuestion?: (answer: PendingAnswer) => Promise<void>,
 ) {
   const turnLocations = new Map(turns.map((t) => [t.index, t.location]));
   const totalUsers = lines.filter((l) => l.role === "You").length;
@@ -144,6 +147,19 @@ function renderLines(
               changed={changes[line.id]}
             />
           </div>
+        </CardBoundary>,
+      );
+    } else if (line.role === "Question") {
+      nodes.push(
+        <CardBoundary key={line.id}>
+          <AskUserCard
+            callId={line.id}
+            questions={line.questions}
+            disabled={running}
+            onSubmit={async (answer) => {
+              await answerQuestion?.(answer);
+            }}
+          />
         </CardBoundary>,
       );
     } else if (line.card) {
@@ -196,6 +212,7 @@ export function Conversation({
   progress,
   changes,
   send,
+  answerQuestion,
   draftPrompt,
   failed,
   retry,
@@ -509,7 +526,18 @@ export function Conversation({
             )}
           </>
         )}
-        {renderLines(lines, threadId, changes, turns, branches, running, context, openBranch, true)}
+        {renderLines(
+          lines,
+          threadId,
+          changes,
+          turns,
+          branches,
+          running,
+          context,
+          openBranch,
+          true,
+          answerQuestion,
+        )}
         {failed.map((item) => (
           <FailedPrompt
             key={item.id}

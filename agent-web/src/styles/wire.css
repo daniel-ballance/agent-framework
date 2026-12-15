@@ -57,6 +57,17 @@
   font-weight: 650;
   color: #dbe7f3;
 }
+.wire-via {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #35587a;
+  background: #1a3754;
+  color: #e3edf7;
+  font-size: 0.72rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
 .wire-call {
   flex: 0 1 auto;
   min-inline-size: 0;

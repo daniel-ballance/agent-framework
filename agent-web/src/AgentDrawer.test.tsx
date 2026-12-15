@@ -92,6 +92,7 @@ function makeThread(
     allFailures: [],
     contentVersion: "1:",
     send: vi.fn(async () => {}),
+    answerQuestion: vi.fn(async () => {}),
     retry: vi.fn(async () => {}),
     dismiss: vi.fn(),
     updatePreview: vi.fn(),

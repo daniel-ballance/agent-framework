@@ -11,6 +11,7 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
 from agent_core.agent import Cursor, create_agent
+from agent_core.capabilities import executed_tool_calls
 from agent_core.conversations import record_turn
 from agent_core.domain.demo import demo_model
 from agent_core.domain.incidents import Proposal, Query, Review, Selection
@@ -88,7 +89,7 @@ class Practice:
         )
         messages = result.new_messages()
         parts = [p for message in messages for p in message.parts]
-        instructions = next(
+        request_instructions = next(
             (
                 message.instructions
                 for message in messages
@@ -96,6 +97,14 @@ class Practice:
             ),
             "",
         )
+        deltas = [
+            part.content
+            for part in parts
+            if part.part_kind == "instruction-delta"
+            and isinstance(part.content, str)
+            and bool(part.content)
+        ]
+        instructions = "\n\n".join(filter(None, [request_instructions, *deltas]))
         drafts: list[Proposal] = []
         for part in parts:
             if (
@@ -110,16 +119,16 @@ class Practice:
                     else Review.model_validate(content)
                 )
                 drafts.append(review.proposal)
+        answer = result.output if isinstance(result.output, str) else ""
         return Turn(
             request=request,
             selection=selection,
-            answer=result.output,
+            answer=answer,
             instructions=instructions,
             history=history,
             calls=[
                 Call(tool=p.tool_name, arguments=p.args_as_dict())
-                for p in parts
-                if p.part_kind == "tool-call"
+                for p in executed_tool_calls(messages)
             ],
             drafts=drafts,
         )

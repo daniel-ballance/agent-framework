@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +13,9 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import UsageLimitExceeded
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import check_allow_model_requests
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.ui import StateDeps
 from pydantic_ai.usage import UsageLimits
 
@@ -24,16 +24,25 @@ from agent_core.tools import create_server
 from agent_core.workspace import CURRENT_ACTOR, Store
 
 
-def scripted(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-    assert "filter_stack" in {tool.name for tool in info.function_tools}
+async def scripted(
+    messages: list[ModelMessage], info: AgentInfo
+) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+    assert "run_code" in {tool.name for tool in info.function_tools}
+    assert "async def filter_stack(" in str(info.instructions)
     if len(messages) == 1:
-        return ModelResponse(
-            parts=[ToolCallPart("filter_stack", {"revision": 0, "layer": "Web"})]
-        )
-    return ModelResponse(parts=[TextPart("private-completion-canary")])
+        yield {
+            0: DeltaToolCall(
+                name="run_code",
+                json_args=json.dumps(
+                    {"code": 'await filter_stack(revision=0, layer="Web")'}
+                ),
+            )
+        }
+    else:
+        yield "private-completion-canary"
 
 
-def instrument(local: logfire.Logfire, agent: Agent[Any, str]) -> None:
+def instrument(local: logfire.Logfire, agent: Agent[Any, Any]) -> None:
     local.instrument_pydantic_ai(
         agent,
         include_content=False,
@@ -70,7 +79,9 @@ def trace(monkeypatch: pytest.MonkeyPatch) -> Iterator[Trace]:
 def test_local_otel_trace(trace: Trace, tmp_path: Path) -> None:
     local, exporter = trace
     store = Store(tmp_path / "db")
-    agent = create_agent(create_server(store, True), FunctionModel(scripted))
+    agent = create_agent(
+        create_server(store, True), FunctionModel(stream_function=scripted)
+    )
     instrument(local, agent)
     result = asyncio.run(
         agent.run(
@@ -101,19 +112,31 @@ def test_local_otel_trace(trace: Trace, tmp_path: Path) -> None:
         ):
             for message in json.loads(str(attributes.get(field, "[]"))):
                 for part in message["parts"]:
-                    assert set(part) <= {"type", "name", "id"}
+                    assert set(part) <= {
+                        "type",
+                        "name",
+                        "id",
+                        "code_arg_name",
+                        "code_arg_language",
+                    }
     (root,) = operations["invoke_agent"]
-    (tool,) = operations["execute_tool"]
+    tool_spans = {
+        span.attributes["gen_ai.tool.name"]: span for span in operations["execute_tool"]
+    }
+    assert set(tool_spans) == {"run_code", "filter_stack"}
+    run_code_span = tool_spans["run_code"]
+    filter_span = tool_spans["filter_stack"]
     assert len(operations["chat"]) == result.usage.requests == 2
-    assert result.usage.tool_calls == 1 and store.read().layer == "Web"
-    assert tool.attributes["gen_ai.tool.name"] == "filter_stack"
+    assert result.usage.tool_calls == 2 and store.read().layer == "Web"
     assert (
         root.attributes["gen_ai.aggregated_usage.input_tokens"]
         == result.usage.input_tokens
     )
-    for child in [*operations["chat"], tool]:
+    for child in [*operations["chat"], run_code_span]:
         assert child.context.trace_id == root.context.trace_id
         assert child.parent.span_id == root.context.span_id
+    assert filter_span.context.trace_id == root.context.trace_id
+    assert filter_span.parent.span_id == run_code_span.context.span_id
 
 
 def test_request_budget_stops_a_second_model_request(
@@ -122,7 +145,9 @@ def test_request_budget_stops_a_second_model_request(
     with pytest.raises(RuntimeError, match="not allowed"):
         check_allow_model_requests()
     store = Store(tmp_path / "db")
-    agent = create_agent(create_server(store, True), FunctionModel(scripted))
+    agent = create_agent(
+        create_server(store, True), FunctionModel(stream_function=scripted)
+    )
     local, exporter = trace
     instrument(local, agent)
     with pytest.raises(UsageLimitExceeded):

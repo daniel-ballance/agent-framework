@@ -2,6 +2,7 @@ import { GALLERY } from "../catalog/gallery";
 import { cardSchema, type Selection, type Card } from "./incidents";
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
+import { z } from "zod";
 import {
   drawsCard,
   previewSchema,
@@ -14,30 +15,120 @@ import { recordCall, type WireEntry } from "./wire";
 
 export type Target = { key: string; role: string; selected: string | null };
 export type RecordRef = { dataset: string; key: string };
+
+const questionOptionSchema = z.object({
+  label: z.string(),
+  description: z.string().nullable().optional(),
+});
+
+const askUserQuestionSchema = z.object({
+  header: z.string(),
+  question: z.string(),
+  options: z.array(questionOptionSchema).min(2),
+  multi_select: z.boolean().optional(),
+  multiSelect: z.boolean().optional(),
+});
+
+const askUserArgsSchema = z.object({
+  questions: z.array(askUserQuestionSchema).min(1),
+});
+
+export type AskUserQuestion = {
+  header: string;
+  question: string;
+  options: { label: string; description?: string | null }[];
+  multiSelect: boolean;
+};
+
+export type PendingAnswer = {
+  callId: string;
+  answers: { header: string; selected: string[]; customAnswer?: string | null }[];
+  cancelled?: boolean;
+};
+
 export type ChatLine =
   | { id: string; role: "You" | "Agent"; text: string; automatic?: boolean; card?: Card }
-  | { id: string; role: "Preview"; text?: never; preview: Preview };
+  | { id: string; role: "Preview"; text?: never; preview: Preview }
+  | { id: string; role: "Question"; text?: never; questions: AskUserQuestion[] };
+
+const ASK_USER_TOOL = "ask_user_question";
+const RUN_CODE_TOOL = "run_code";
+
+const codeModeCallSchema = z.object({
+  tool: z.string(),
+  args: z.record(z.string(), z.unknown()).default({}),
+  revision: z.number().int().nullable().optional(),
+  error: z.string().nullable().optional(),
+  speculative: z.boolean().optional(),
+});
+
+const codeModeProgressSchema = z.object({
+  tool: z.string(),
+  speculative: z.boolean().optional(),
+});
 
 const incidents = GALLERY.Incidents.actions;
+
+function progressLabel(toolName: string): string {
+  const messages: Partial<Record<ToolName, string>> = {
+    inspect_access: "Checking current access…",
+    [GALLERY.Access.actions.requestChange]: "Sending the request for review…",
+    [incidents.find]: "Looking for matching incidents…",
+    [incidents.inspect]: "Reading the work notes…",
+    [incidents.propose]: "Preparing a change for review…",
+    read_console: "Checking the current page…",
+    render_inline: "Preparing a preview…",
+    [GALLERY.Automations.actions.save]: "Preparing a check for review…",
+  };
+  return messages[toolName as ToolName] ?? "Checking the result…";
+}
 
 type WireMessage = {
   id: string;
   role: string;
   content?: unknown;
-  toolCalls?: { id: string; function: { name: string } }[] | null;
+  toolCalls?: { id: string; function: { name: string; arguments?: string } }[] | null;
   toolCallId?: string;
 };
+
+function parseAskUserQuestions(raw: string | undefined): AskUserQuestion[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = askUserArgsSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return null;
+    return parsed.data.questions.map((q) => ({
+      header: q.header,
+      question: q.question,
+      options: q.options,
+      multiSelect: Boolean(q.multi_select ?? q.multiSelect),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export function transcript(
   messages: readonly WireMessage[],
   parsed: Map<string, Preview>,
 ): ChatLine[] {
   const lines: ChatLine[] = [];
   const cards = new Set<string>();
+  const answered = new Set<string>();
+  for (const message of messages) {
+    if (message.role === "tool" && message.toolCallId) {
+      answered.add(message.toolCallId);
+    }
+  }
   for (const message of messages) {
     if (message.role === "assistant") {
       // The server tags the tools whose results are drawn. No name is listed here.
       for (const tool of message.toolCalls ?? []) {
-        if (drawsCard(tool.function.name)) cards.add(tool.id);
+        if (drawsCard(tool.function.name)) {
+          cards.add(tool.id);
+        } else if (tool.function.name === ASK_USER_TOOL && !answered.has(tool.id)) {
+          const questions = parseAskUserQuestions(tool.function.arguments);
+          if (questions) lines.push({ id: tool.id, role: "Question", questions });
+        }
       }
     }
     if (
@@ -92,6 +183,7 @@ export async function runTurn(
     incident?: Selection;
     explain?: boolean;
     builder?: boolean;
+    answer?: PendingAnswer;
   },
 ) {
   const previews = Object.entries(changes)
@@ -104,7 +196,9 @@ export async function runTurn(
     ...(previews.length ? { previews } : {}),
     ...(title ? { title } : {}),
   });
-  agent.addMessage({ id: v4(), role: "user", content: text });
+  if (text) {
+    agent.addMessage({ id: v4(), role: "user", content: text });
+  }
   function show(messages: readonly WireMessage[]) {
     const lines = transcript(messages, parsed);
     if (context?.explain) for (const line of lines) if (line.role === "You") line.automatic = true;
@@ -114,6 +208,14 @@ export async function runTurn(
   let finished = false;
   let failure: string | undefined;
   const pending = new Map<string, Pick<WireEntry, "tool" | "args">>();
+  let surfacedCodeMode = 0;
+  let pendingRunCodeError: (Pick<WireEntry, "tool" | "args"> & { error: string }) | null = null;
+  function flushRunCodeError() {
+    if (pendingRunCodeError && surfacedCodeMode === 0) {
+      recordCall({ caller: "agent", ...pendingRunCodeError, via: "code_mode" });
+    }
+    pendingRunCodeError = null;
+  }
   try {
     await agent.runAgent(
       {},
@@ -126,21 +228,20 @@ export async function runTurn(
         },
         // The agent's tool calls go in the same log as the browser's (wire.ts).
         onToolCallStartEvent({ event }) {
-          const messages: Partial<Record<ToolName, string>> = {
-            inspect_access: "Checking current access…",
-            [GALLERY.Access.actions.requestChange]: "Sending the request for review…",
-            [incidents.find]: "Looking for matching incidents…",
-            [incidents.inspect]: "Reading the work notes…",
-            [incidents.propose]: "Preparing a change for review…",
-            read_console: "Checking the current page…",
-            render_inline: "Preparing a preview…",
-            [GALLERY.Automations.actions.save]: "Preparing a check for review…",
-          };
-          handlers.setProgress?.(
-            messages[event.toolCallName as ToolName] ?? "Checking the result…",
-          );
+          if (event.toolCallName === RUN_CODE_TOOL) {
+            flushRunCodeError();
+            surfacedCodeMode = 0;
+            handlers.setProgress?.("Running via Code Mode…");
+            return;
+          }
+          if (event.toolCallName === ASK_USER_TOOL) {
+            handlers.setProgress?.("Preparing a question…");
+            return;
+          }
+          handlers.setProgress?.(progressLabel(event.toolCallName));
         },
         onToolCallEndEvent({ event, toolCallName, toolCallArgs }) {
+          if (toolCallName === ASK_USER_TOOL) return;
           pending.set(event.toolCallId, { tool: toolCallName, args: toolCallArgs });
         },
         onToolCallResultEvent({ event }) {
@@ -151,7 +252,36 @@ export async function runTurn(
             typeof event.content === "string"
               ? event.content
               : event.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+          if (call.tool === RUN_CODE_TOOL) {
+            const outcome = toolOutcome(content);
+            if (outcome.error && surfacedCodeMode === 0) {
+              pendingRunCodeError = { ...call, error: outcome.error };
+            }
+            return;
+          }
           recordCall({ caller: "agent", ...call, ...toolOutcome(content) });
+        },
+        onCustomEvent({ event }) {
+          if (event.name === "code_mode_call") {
+            const parsedCall = codeModeCallSchema.safeParse(event.value);
+            if (!parsedCall.success) return;
+            surfacedCodeMode++;
+            pendingRunCodeError = null;
+            const { tool, args, revision: rev, error, speculative } = parsedCall.data;
+            recordCall({
+              caller: "agent",
+              tool,
+              args,
+              ...(rev != null ? { revision: rev } : {}),
+              ...(error ? { error } : {}),
+              via: "code_mode",
+              ...(speculative ? { speculative } : {}),
+            });
+          } else if (event.name === "code_mode_progress") {
+            const parsedProgress = codeModeProgressSchema.safeParse(event.value);
+            if (!parsedProgress.success) return;
+            handlers.setProgress?.(`${progressLabel(parsedProgress.data.tool)} (via Code Mode)`);
+          }
         },
         onRunErrorEvent({ event }) {
           failure = event.message;
@@ -162,8 +292,15 @@ export async function runTurn(
       },
     );
   } finally {
+    flushRunCodeError();
     for (const call of pending.values()) {
-      recordCall({ caller: "agent", ...call, error: "No result received" });
+      if (call.tool === RUN_CODE_TOOL && surfacedCodeMode > 0) continue;
+      recordCall({
+        caller: "agent",
+        ...call,
+        error: "No result received",
+        ...(call.tool === RUN_CODE_TOOL ? { via: "code_mode" as const } : {}),
+      });
     }
   }
   if (failure || !finished) throw new Error(failure || "Incomplete agent response");

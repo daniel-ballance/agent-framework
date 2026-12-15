@@ -50,6 +50,7 @@ def test_local_model_distinguishes_advice_ambiguity_and_a_request(
             for part in message.parts
             if part.part_kind == "tool-call"
         ]
+        assert isinstance(result.output, str)
         return result.output, names
 
     advice, calls = ask("Who could take this?", "INC001")

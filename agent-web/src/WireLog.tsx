@@ -19,6 +19,7 @@ function Call({ entry }: { entry: WireEntry }) {
   return (
     <>
       <span className={"wire-caller caller-" + entry.caller}>{entry.caller}</span>
+      {entry.via === "code_mode" && <span className="wire-via">via Code Mode</span>}
       <code className="wire-call">
         <b>{entry.tool}</b>
         {shownArgs(entry.args)}
@@ -29,6 +30,7 @@ function Call({ entry }: { entry: WireEntry }) {
           : [
               entry.revision === undefined ? null : "revision " + entry.revision,
               entry.ms === undefined ? "local call" : entry.ms + " ms",
+              entry.speculative ? "speculative" : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -67,9 +69,9 @@ export function WireLog() {
       <section className="wire-body">
         <p className="wire-about">
           Every line is one <code>tools/call</code> on the same MCP server. Yours travel over HTTP
-          to <code>/mcp/</code>; the agent&apos;s run in process during its turn. Workspace edits
-          carry the revision last seen. The server refuses stale edits. Background reads are counted
-          as polls and left out.
+          to <code>/mcp/</code>; the agent&apos;s run in process during its turn (including nested
+          calls marked <code>via Code Mode</code>). Workspace edits carry the revision last seen.
+          The server refuses stale edits. Background reads are counted as polls and left out.
         </p>
         <ol aria-label="Recent tool calls">
           {entries.map((entry) => (

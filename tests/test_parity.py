@@ -1,6 +1,8 @@
 """Evaluate direct and model-driven actions against identical isolated workspaces."""
 
 import asyncio
+import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -8,8 +10,8 @@ from typing import Any
 import pytest
 from fastmcp import Client, FastMCP
 from pydantic import BaseModel
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from pydantic_ai.ui import StateDeps
 from pydantic_ai.usage import UsageLimits
 from pydantic_evals import Case, Dataset
@@ -51,21 +53,31 @@ async def same_view(command: Command) -> bool:
         )
         arguments = {"revision": before.revision, **command.arguments}
 
-        def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-            assert command.name in {t.name for t in info.function_tools}
+        async def reply(
+            messages: list[ModelMessage], info: AgentInfo
+        ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+            assert "run_code" in {t.name for t in info.function_tools}
+            assert f"async def {command.name}(" in str(info.instructions)
             if len(messages) == 1:
-                return ModelResponse(parts=[ToolCallPart(command.name, arguments)])
-            return ModelResponse(parts=[TextPart("Done")])
+                kwargs = ", ".join(f"{k}={v!r}" for k, v in arguments.items())
+                code = f"await {command.name}({kwargs})"
+                yield {
+                    0: DeltaToolCall(
+                        name="run_code", json_args=json.dumps({"code": code})
+                    )
+                }
+            else:
+                yield "Done"
 
         async with Client(direct_server) as client:
             direct = await client.call_tool(command.name, arguments)
-        agent = create_agent(server, FunctionModel(reply))
+        agent = create_agent(server, FunctionModel(stream_function=reply))
         result_run = await agent.run(
             command.name,
             deps=StateDeps(Cursor(revision=before.revision)),
             usage_limits=UsageLimits(request_limit=2),
         )
-        assert result_run.usage.requests == 2 and result_run.usage.tool_calls == 1
+        assert result_run.usage.requests == 2 and result_run.usage.tool_calls == 2
         async with Client(server) as client:
             result = await client.call_tool("read_console")
         direct_snap = Snapshot.model_validate(direct.structured_content)

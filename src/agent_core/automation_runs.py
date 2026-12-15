@@ -29,6 +29,7 @@ from agent_core.protocols import DIRECTORY
 from agent_core.workspace import Store
 
 RUN_REQUESTS = 6
+RUN_TOOL_CALLS = 15
 RUN_SECONDS = 90.0
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,9 @@ async def report(
     result = await agent.run(
         brief(claim),
         conversation_id=thread,
-        usage_limits=UsageLimits(request_limit=RUN_REQUESTS),
+        usage_limits=UsageLimits(
+            request_limit=RUN_REQUESTS, tool_calls_limit=RUN_TOOL_CALLS
+        ),
         timeout=RUN_SECONDS,
     )
     await history.save(result)

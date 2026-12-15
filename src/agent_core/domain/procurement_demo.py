@@ -14,9 +14,15 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from agent_core.agent import latest_turn_context
 from agent_core.applications import Target
 from agent_core.domain.access_demo import Reply
-from agent_core.domain.demo import call
+from agent_core.domain.demo import (
+    code_call,
+    is_user_prompt,
+    nested_tool_name,
+    sandbox_has,
+)
 from agent_core.domain.investigation import Progress
 from agent_core.domain.procurement_tools import Inspection
 
@@ -35,10 +41,11 @@ def summarize(report: Progress) -> str:
 async def respond(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[Reply]:
-    match = re.search(r"^Application selection: (.+)$", str(info.instructions), re.M)
+    context = latest_turn_context(messages, info.instructions)
+    match = re.search(r"^Application selection: (.+)$", context, re.M)
     target = Target.model_validate_json(match[1]) if match else None
     parts = [p for m in messages for p in m.parts]
-    index = max(i for i, p in enumerate(parts) if isinstance(p, UserPromptPart))
+    index = max(i for i, p in enumerate(parts) if is_user_prompt(p))
     prompt = parts[index]
     assert isinstance(prompt, UserPromptPart)
     recent = parts[index + 1 :]
@@ -51,17 +58,18 @@ async def respond(
     question = str(prompt.content).strip().lower().rstrip(".!")
     if not results:
         if "which contracts" in question or "upcoming renewals" in question:
-            yield call("find_renewals")
+            yield code_call("find_renewals")
         elif not target or target.selected is None:
             yield "Find a supplier and choose a contract first."
         else:
-            yield call("inspect_contract", contract=target.selected)
+            yield code_call("inspect_contract", contract=target.selected)
         return
-    if results[-1].tool_name == "prepare_renewals":
+    tool_name = nested_tool_name(results[-1])
+    if tool_name == "prepare_renewals":
         yield "I prepared a draft. Review the price and deadline before you send it."
         return
     raw = results[-1].content
-    if results[-1].tool_name == "find_renewals":
+    if tool_name == "find_renewals":
         report = (
             Progress.model_validate_json(raw)
             if isinstance(raw, str)
@@ -85,8 +93,10 @@ async def respond(
     ):
         if check.draft and check.draft.result != "changed":
             yield "There's already a request here. Check its status before continuing."
-        elif "prepare_renewals" in {t.name for t in info.function_tools}:
-            yield call(
+        elif "prepare_renewals" in {t.name for t in info.function_tools} or sandbox_has(
+            "prepare_renewals", info
+        ):
+            yield code_call(
                 "prepare_renewals",
                 revision=check.revision,
                 versions={row.id: row.version},

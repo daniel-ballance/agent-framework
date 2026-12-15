@@ -26,12 +26,12 @@ else:
 if "--input-format" in sys.argv:
     payload = json.loads(payload)["message"]["content"]
 context = json.loads(payload.split("\\n", 1)[1])
-assert "filter_stack" in context["tools"]
+assert "run_code" in context["tools"] and "filter_stack" not in context["tools"]
 done = any(p["part_kind"]=="tool-return" for m in context["history"]
            for p in m["parts"])
 answer = ({"tool":"","arguments":"{}","answer":"Web selected."} if done else
-    {"tool":"filter_stack","arguments":json.dumps(
-        {"revision":0,"layer":"Web"}),"answer":""})
+    {"tool":"run_code","arguments":json.dumps(
+        {"code":'await filter_stack(revision=0, layer="Web")'}),"answer":""})
 if "--input-format" in sys.argv:
     print(json.dumps({"event":"result","result":{"structured_output":answer}}))
 elif "--prompt-file" in sys.argv:
@@ -71,6 +71,7 @@ def test_subscription_loop(
         )
     assert "Web selected." in response.text, response.text
     assert "TOOL_CALL_RESULT" in response.text
+    assert "code_mode_call" in response.text
     assert Store(settings.database).read().layer == "Web"
 
 
