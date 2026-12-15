@@ -14,9 +14,11 @@ dependencies = [
     "anyio>=4.16.0",
     "fastapi>=0.115.0",
     "fastmcp>=4.2.9",
+    "mcp>=2.3.0",
     "pydantic>=2.10.0",
     "pydantic-ai-harness>=0.77.0",
     "pydantic-ai-slim[ag-ui,mcp,openai]>=2.77.0",
+    "pydantic-evals>=2.77.0",
     "pydantic-settings>=2.8.0",
     "uvicorn>=0.34.0",
 ]
@@ -30,8 +32,11 @@ dev = [
     "deptry>=0.23.0",
     "httpx2>=2.18.0",
     "hypothesis>=6.100.0",
-    "pydantic-evals>=2.77.0",
+    "jsonschema>=4.0",
+    "logfire>=6.2.0",
+    "opentelemetry-sdk>=1.39",
     "pytest>=8.3.0",
+    "referencing>=0.37.0",
     "ruff>=0.15.0",
     "rumdl>=0.4.0",
     "ty>=1.0.0",
@@ -50,6 +55,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "C90", "PLR0912", "PLR0915
 max-complexity = 15
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pydantic.v1" = {msg = "Use Pydantic v2 BaseModel and TypeAdapter."}
 argparse = {msg = "Use Typer and Rich for CLI commands."}
 optparse = {msg = "Use Typer and Rich for CLI commands."}
 click = {msg = "Use Typer and Rich for CLI commands."}
@@ -70,6 +76,7 @@ all = "error"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
+filterwarnings = ["error::pydantic.warnings.PydanticDeprecatedSince20:agent_core"]
 
 [tool.rumdl]
 # Keep vendored Google guidance byte-for-byte intact.
@@ -90,7 +97,7 @@ DEP002 = [
 [tool.vulture]
 min_confidence = 60
 paths = ["src", "tests"]
-ignore_decorators = ["@override", "@*.instructions", "@field_serializer", "@*.tool", "@*.command", "@*.callback", "@*.get", "@*.post", "@*.put", "@*.delete", "@*.patch", "@field_validator", "@model_validator"]
+ignore_decorators = ["@override", "@pytest.fixture", "@*.instructions", "@field_serializer", "@*.tool", "@*.command", "@*.callback", "@*.get", "@*.post", "@*.put", "@*.delete", "@*.patch", "@field_validator", "@model_validator"]
 ignore_names = ["cls", "model_config", "test_*"]
 
 [tool.hypragent]

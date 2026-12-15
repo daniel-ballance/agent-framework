@@ -1,0 +1,174 @@
+{
+  "$defs": {
+    "Block": {
+      "additionalProperties": false,
+      "description": "One catalog component and its settings.\n\n``dataset``  names the data a data-bound component shows (see ``SOURCES``).\n``layer``    pins a collection block to its own filter; ``None`` follows the page.\n``notify``   whether using the block may wake the agent or only stages activity.\n``text``     the body of a Note.",
+      "properties": {
+        "component": {
+          "enum": [
+            "Summary",
+            "Layers",
+            "StackTable",
+            "Records",
+            "Bets",
+            "Flow",
+            "Ladder",
+            "Note",
+            "Experiments",
+            "Procurement",
+            "Behaviour",
+            "Access",
+            "Incidents",
+            "Automations"
+          ],
+          "title": "Component",
+          "type": "string"
+        },
+        "query": { "anyOf": [{ "$ref": "#/$defs/Query" }, { "type": "null" }], "default": null },
+        "dataset": {
+          "anyOf": [
+            {
+              "enum": [
+                "Better answers",
+                "MCP vs. Separate API",
+                "MCP Tool Registry",
+                "A2UI vs. Generated UI",
+                "A2UI Catalog",
+                "AG-UI Wire Lifecycle",
+                "Conversation Model",
+                "Pydantic AI vs. Alternatives",
+                "Agent Capabilities",
+                "Model Providers",
+                "SQLite Concurrency Guards",
+                "Sync Channels",
+                "Backend Routes & Guards",
+                "Client & Shared State",
+                "Web Platform Primitives",
+                "Verification Toolchain",
+                "Project Map",
+                "Recipes",
+                "Tools by Level",
+                "Before Production",
+                "MCP Form Demos",
+                "Testing & Evals",
+                "Sync & Polling Sandbox",
+                "All bets",
+                "One tool surface",
+                "Pages are data",
+                "The workbench outlives the chat",
+                "The agent is told what happened",
+                "The server owns the conversation",
+                "Python runs the agent",
+                "The server picks the model",
+                "One file, one revision",
+                "Shared truth on the server",
+                "Deterministic proof first",
+                "The clock runs code, not a model",
+                "One action, two callers",
+                "A page becomes a surface",
+                "One turn",
+                "One write",
+                "What the agent knows",
+                "From answer to page",
+                "A form with no frontend code",
+                "Where your backend plugs in",
+                "When an automation fires",
+                "Four levels",
+                "Level 0: Human driven",
+                "Level 1: Human driven, agent assisted",
+                "Level 2: Agent driven, human supervised",
+                "Level 3: Agent driven"
+              ],
+              "type": "string"
+            },
+            { "type": "null" }
+          ],
+          "default": null,
+          "title": "Dataset"
+        },
+        "notify": {
+          "default": "stage",
+          "enum": ["stage", "wake"],
+          "title": "Notify",
+          "type": "string"
+        },
+        "layer": {
+          "anyOf": [
+            { "enum": ["All", "Protocols", "Python", "Web"], "type": "string" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "title": "Layer"
+        },
+        "text": { "default": "", "maxLength": 4000, "title": "Text", "type": "string" }
+      },
+      "required": ["component"],
+      "title": "Block",
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "properties": {
+        "title": { "maxLength": 64, "minLength": 1, "title": "Title", "type": "string" },
+        "blocks": {
+          "items": { "$ref": "#/$defs/Block" },
+          "maxItems": 12,
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": ["title"],
+      "title": "Page",
+      "type": "object"
+    },
+    "Query": {
+      "additionalProperties": false,
+      "description": "A saved view contains just this query. The rows are always read afresh.",
+      "properties": {
+        "priority": {
+          "anyOf": [{ "enum": ["P1", "P2", "P3"], "type": "string" }, { "type": "null" }],
+          "default": null,
+          "title": "Priority"
+        },
+        "owner": {
+          "anyOf": [{ "enum": ["Unassigned", "Jo", "Sam"], "type": "string" }, { "type": "null" }],
+          "default": null,
+          "title": "Owner"
+        },
+        "status": {
+          "anyOf": [
+            { "enum": ["Open", "In progress", "Resolved"], "type": "string" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "search": { "default": "", "maxLength": 80, "title": "Search", "type": "string" },
+        "sort": {
+          "default": "priority",
+          "enum": ["priority", "due"],
+          "title": "Sort",
+          "type": "string"
+        }
+      },
+      "title": "Query",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A workbench. ``version`` identifies the export format.",
+  "properties": {
+    "version": { "const": 1, "default": 1, "title": "Version", "type": "integer" },
+    "title": { "maxLength": 64, "minLength": 1, "title": "Title", "type": "string" },
+    "pages": {
+      "items": { "$ref": "#/$defs/Page" },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Pages",
+      "type": "array"
+    }
+  },
+  "required": ["title", "pages"],
+  "title": "Group",
+  "type": "object"
+}

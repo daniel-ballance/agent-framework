@@ -124,6 +124,9 @@ class Workspace(BaseModel):
     ongoing_id: str = "ongoing"
     # What to watch for and what to ask the agent when it happens.
     automations: dict[str, Automation] = Field(default_factory=_examples)
+    # The old log digest lets the worker recognize a translation without
+    # treating it as a fresh save. This stays private to the workspace.
+    registry_upgrades: dict[str, str] = Field(default_factory=dict)
     # The revision at which each automation was last asked to run now. The
     # worker remembers the last one it served, so asking never needs it to write.
     automation_requests: dict[str, int] = Field(default_factory=dict)
@@ -162,6 +165,22 @@ class Workspace(BaseModel):
             data.update(page=0, layer="All", selected=None, filters={})
             data["active"] = active if known or active is None else HOME
         return data
+
+    def _resolve_registry(self, item: Automation, *, saved_v1: bool) -> Automation:
+        condition = item.condition.upgrade_registry(saved_v1=saved_v1)
+        if condition == item.condition:
+            return item
+        self.registry_upgrades[item.title] = item.fingerprint()
+        return item.model_copy(update={"condition": condition})
+
+    @model_validator(mode="after")
+    def upgrade_registry_rules(self) -> Self:
+        if "registry_upgrades" not in self.model_fields_set:
+            self.automations = {
+                title: self._resolve_registry(item, saved_v1=True)
+                for title, item in self.automations.items()
+            }
+        return self
 
     @model_validator(mode="after")
     def clamp_page(self) -> Self:
@@ -335,12 +354,17 @@ class Workspace(BaseModel):
             raise ValueError(
                 f"This workspace already has {MAX_AUTOMATIONS} automations"
             )
+        if before is not None:
+            previous = self.registry_upgrades.pop(before.title, None)
+            if previous is not None and before.condition == automation.condition:
+                self.registry_upgrades[title] = previous
         agent = CURRENT_ACTOR.get() == "agent"
         asked = agent and (automation.enabled or automation.awaiting_approval)
         stamp = {"awaiting_approval": asked, "saved_at": self.revision + 1}
         automation = automation.model_copy(
             update=stamp | ({"enabled": False} if agent else {})
         )
+        automation = self._resolve_registry(automation, saved_v1=False)
         # A run someone asked for belongs to the automation they were looking
         # at. It survives that person's own edit and nothing else.
         if agent or replace != title:
@@ -369,6 +393,7 @@ class Workspace(BaseModel):
         if title not in self.automations:
             raise ValueError("Unknown automation")
         del self.automations[title]
+        self.registry_upgrades.pop(title, None)
         self.automation_requests.pop(title, None)
         return f"Deleted automation {title}"
 

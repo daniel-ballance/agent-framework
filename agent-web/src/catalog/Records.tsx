@@ -12,7 +12,7 @@ import { Actions, blockProps, RecordFocus } from "./shared";
  * dialog is built from that tool's JSON Schema. See lib/operations.ts.
  */
 
-const reportSchema = z.object({
+export const reportSchema = z.object({
   title: z.string(),
   columns: z.array(z.string()),
   rows: z.array(z.array(z.string())),

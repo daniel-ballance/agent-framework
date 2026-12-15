@@ -8,9 +8,12 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal
+from typing import Literal, override
 
 from pydantic import BaseModel, computed_field
+from pydantic_evals import Case as EvalCase
+from pydantic_evals import Dataset
+from pydantic_evals.evaluators import EvaluationReason, Evaluator, EvaluatorContext
 
 from agent_core.domain.practice import Practice
 from agent_core.domain.trials import Decision, Outcome, Turn
@@ -189,15 +192,58 @@ async def evaluate(model: str, case: Case) -> Result:
     return result
 
 
-async def batch(model: str) -> list[Result]:
-    results = []
-    for case in CASES:
+class IncidentChecks(Evaluator[Case, Result, None]):
+    """Make deterministic outcomes assertions. Wording stays a separate review."""
+
+    @override
+    def evaluate(self, ctx: EvaluatorContext[Case, Result, None]) -> EvaluationReason:
+        result = ctx.output
+        passed = (
+            result.case == ctx.inputs.name
+            and result.status == "pass"
+            and bool(result.turns)
+            and not result.reasons
+        )
+        return EvaluationReason(value=passed, reason="; ".join(result.reasons) or None)
+
+
+async def batch(model: str, cases: list[Case] | None = None) -> list[Result]:
+    scenarios = CASES if cases is None else cases
+    dataset = Dataset[Case, Result, None](
+        name="Incident decisions",
+        cases=[EvalCase(name=c.name, inputs=c) for c in scenarios],
+        evaluators=[IncidentChecks()],
+    )
+
+    async def replay(case: Case) -> Result:
         result = await evaluate(model, case)
-        results.append(result)
         sys.stdout.write(
             f"{model} {case.name} {result.status} {' '.join(result.reasons)}\n"
         )
         sys.stdout.flush()
+        return result
+
+    report = await dataset.evaluate(
+        replay, name=model, max_concurrency=1, progress=False
+    )
+    if (
+        report.failures
+        or report.report_evaluator_failures
+        or len(report.cases) != len(scenarios)
+    ):
+        raise RuntimeError("Incomplete incident evaluation")
+    results = []
+    for row in report.cases:
+        if row.evaluator_failures or not row.assertions:
+            raise RuntimeError(f"Missing assertion for {row.name}")
+        result = row.output
+        if (
+            not all(a.value for a in row.assertions.values())
+            and result.status == "pass"
+        ):
+            result.status = "fail"
+            result.reasons.append("Incident check failed")
+        results.append(result)
     return results
 
 

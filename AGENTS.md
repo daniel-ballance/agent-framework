@@ -10,6 +10,12 @@ can be replaced and the console kept. Read this file first, then
 - Treat `pyproject.toml` (and `agent-web/package.json`), `Makefile`, and `.vscode/` as the
   source of truth for config, boundaries, and editor parity.
 - Exercise the requested behavior with a focused example or regression test.
+- Read [docs/protocols.md](docs/protocols.md) before changing protocol bindings,
+  SDK usage, evaluations or instrumentation. Apply its review questions to each change.
+  For protocol changes, check serialized messages against the versioned upstream
+  schema or SDK. Add a failing example for the rule and include the test in
+  `make check-protocols` and the normal test suites. Document local conventions
+  separately from protocol requirements.
 - Prefer public APIs. Isolate dependency workarounds in `_shims/` with
   `SHIM(package): reason` and `Remove when: package >= X.Y` comments.
 - Run `make check` during development and `make gate-full` before delivery.
@@ -34,11 +40,13 @@ The subject lives in one Python package. Everything else is the console.
 | Path | Holds | Touch it when |
 | --- | --- | --- |
 | `src/agent_core/domain/` | The subject: the collection, named datasets, built-in pages, subject tools, subject prompt, suggested requests | You change what the console is about |
-| `src/agent_core/definitions.py` | `Block`, `Page`, `Group`: the saved and exported page format | You add a block type |
+| `src/agent_core/definitions.py` | `Block`, `Page`, `Group`: the saved and exported page format | You change portable settings |
+| `src/agent_core/catalog.py` | Loads the React-generated A2UI catalog | You change how a layout declares its children |
 | `src/agent_core/workspace.py` | The one state document, the revision check, the activity log, `Store` | Rarely |
-| `src/agent_core/surface.py` | Page to A2UI surface, and `Snapshot`, the one response shape | A block needs new data, or the snapshot gains a field |
-| `src/agent_core/console.py` | `Console.read()` and `Console.change()`, which every tool returns | Rarely |
+| `src/agent_core/surface.py` | Page to A2UI surface, and `Snapshot`, the workspace response | A block needs new data, or the snapshot gains a field |
+| `src/agent_core/console.py` | Workspace reads and revision-checked changes | Rarely |
 | `src/agent_core/tools.py` | The MCP server and the core tools: read, navigate, author | You add an action that suits any subject |
+| `src/agent_core/protocols.py` | FastMCP registry projections and the A2UI MCP extension | You change discovery or capability negotiation |
 | `src/agent_core/levels.py` | The four levels of agent involvement, the tag each tool carries, and the agent's view of the server | You change what the agent may do |
 | `src/agent_core/forms.py` | Row-edit bindings carried in tool metadata | Rarely |
 | `src/agent_core/automations.py` | `Automation`: a schedule, a condition over one table, and a prompt | You change what a schedule can look at |
@@ -58,21 +66,25 @@ The subject lives in one Python package. Everything else is the console.
 
 - **Every effect is an MCP tool.** The browser and the agent call the same tools. Do not
   add REST endpoints for app behaviour. `api.py` only mounts transports.
-- **A tool that changes state takes `revision` and returns `console.change(revision, apply)`.**
-  `apply` mutates the `Workspace` and returns a one-line description, which becomes the
-  activity entry. Raise `ValueError` with a message a person can act on.
-- **Every tool carries exactly one level tag:** `OBSERVE` (reads), `OPERATE` (changes what
-  exists, as a control on a page would) or `COMPOSE` (creates or removes views and
-  workbenches). `AGENT_CORE_LEVEL` (0 to 3) decides which tags the agent gets. The person
-  always has every tool. `tests/test_levels.py` fails on an untagged tool, and on a tool
-  missing from the **Tools by Level** table or the ladder in `domain/ladder.py`.
-- **Every tool the page calls returns a `Snapshot`.** The client replaces its view with it.
-  A field added to `Snapshot` must be added to `viewSchema` in `agent-web/src/lib/console.ts`
-  (the wire is camelCase).
-- **A block type is named in three places:** `Block.component` in `definitions.py`, the
-  `component` enum in `lib/console.ts`, and a renderer in `catalog/index.ts`. TypeScript
-  fails until the second and third agree. `agent-web/src/Surface.test.tsx` renders real
-  server output through the React catalog.
+- **Workspace writes take `revision` and return `console.change(revision, apply)`.**
+  `apply` mutates the `Workspace` and returns the one-line activity entry. Raise
+  `ValueError` with an actionable message. Tag conversation-only changes `history`.
+  A supervised draft tagged `proposal` must leave the workspace unchanged.
+- **Give each tool one level tag.** Use `OBSERVE` for reads, `OPERATE` for existing
+  controls or supervised drafts, and `COMPOSE` for authoring. Declare `readOnlyHint`
+  for reads and drafts. Enforce scope and authority on the server. The tool tables
+  and ladder derive their entries from FastMCP discovery.
+- **Workspace changes return a `Snapshot`.** Keep its camelCase fields aligned with
+  `viewSchema` in `agent-web/src/lib/console.ts`. Other tools return their own
+  typed results. Validate these at the receiving boundary.
+- **React owns the A2UI catalog.** Register a renderer and data schema in
+  `catalog/index.ts`. Declare actions and capabilities in `catalog/gallery.ts`.
+  Use these action names or a discovered form binding in renderers. Python reads
+  the exported layout's `allowedChildren` and metadata. Never duplicate a list.
+- **Pydantic owns the portable format.** After changing either contract run
+  `make export-catalog`. Review and commit both generated files as needed,
+  `src/agent_core/catalog.json` and `agent-web/src/lib/portable.json`. Never edit
+  them by hand. `make check-protocols` checks both and exercises a React-only addition.
 - **Pages are data.** A workbench is JSON that names catalog components and datasets. It
   never carries markup, URLs or tool names.
 - **Shared state is on the server; window state is in the browser.** If two tabs should

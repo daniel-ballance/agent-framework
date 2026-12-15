@@ -1,0 +1,426 @@
+{
+  "$id": "urn:agent-core:console:v1",
+  "protocolVersion": "1.0",
+  "catalogId": "urn:agent-core:console:v1",
+  "components": {
+    "Column": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Column" },
+        "children": { "$ref": "common_types.json#/$defs/ChildList" }
+      },
+      "required": ["component", "children"],
+      "allowedParents": ["Surface"],
+      "allowedChildren": [
+        "Summary",
+        "Layers",
+        "StackTable",
+        "Records",
+        "Bets",
+        "Flow",
+        "Ladder",
+        "Note",
+        "Experiments",
+        "Procurement",
+        "Behaviour",
+        "Access",
+        "Incidents",
+        "Automations"
+      ],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "binding": "Child ids",
+            "actions": {},
+            "description": "Root layout. Wraps each block in edit controls."
+          }
+        }
+      }
+    },
+    "Summary": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Summary" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Summary",
+            "description": "Counts for the stack under the current filter.",
+            "binding": "/stack or /scopeN",
+            "actions": {}
+          }
+        }
+      }
+    },
+    "Layers": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Layers" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Stack layers",
+            "description": "A bar per layer. Clicking one filters the page.",
+            "binding": "/stack or /scopeN",
+            "actions": { "filterLayer": "filter_stack" }
+          }
+        }
+      }
+    },
+    "StackTable": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "StackTable" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Technology catalog",
+            "description": "The stack as a table, with details for the selected row.",
+            "binding": "/stack or /scopeN",
+            "actions": { "filterLayer": "filter_stack", "selectRow": "select_technology" }
+          }
+        }
+      }
+    },
+    "Records": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Records" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Records",
+            "description": "A named table, with row actions where a tool offers them.",
+            "binding": "/dataN",
+            "actions": {},
+            "forms": true
+          }
+        }
+      }
+    },
+    "Bets": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Bets" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Bets",
+            "description": "One decision record, or the whole ledger.",
+            "binding": "/dataN",
+            "actions": { "open": "open_page" }
+          }
+        }
+      }
+    },
+    "Flow": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Flow" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Flow",
+            "description": "A step-by-step diagram that names the code involved.",
+            "binding": "/dataN",
+            "actions": {}
+          }
+        }
+      }
+    },
+    "Ladder": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Ladder" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Levels",
+            "description": "The four levels of agent involvement, or one of them.",
+            "binding": "/dataN",
+            "actions": {}
+          }
+        }
+      }
+    },
+    "Note": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Note" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Note",
+            "description": "Prose with headings, lists, callouts and code.",
+            "binding": "text",
+            "actions": {}
+          }
+        }
+      }
+    },
+    "Experiments": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Experiments" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Experiments",
+            "description": "Try six ways people and assistants work together on a sample incident.",
+            "binding": "Local copy",
+            "actions": { "run": "run_experiment" }
+          }
+        }
+      }
+    },
+    "Procurement": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Procurement" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Procurement",
+            "description": "Review renewal deadlines and prepare approval requests.",
+            "binding": "/dataN (active application)",
+            "actions": {
+              "prepare": "prepare_renewals",
+              "browse": "browse_contracts",
+              "review": "review_contracts",
+              "progress": "review_progress",
+              "decide": "decide_renewals",
+              "simulate": "simulate_purchasing"
+            }
+          }
+        }
+      }
+    },
+    "Behaviour": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Behaviour" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Agent behaviour lab",
+            "description": "Replay messy conversations and check what actually changed.",
+            "binding": "Local copy",
+            "actions": { "replay": "replay_behaviour" }
+          }
+        }
+      }
+    },
+    "Access": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Access" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Access review",
+            "description": "Check who has access and practice a contractor’s departure.",
+            "binding": "/dataN (active application)",
+            "actions": {
+              "switchRole": "switch_access_role",
+              "requestChange": "request_access_change",
+              "manage": "manage_access"
+            }
+          }
+        }
+      }
+    },
+    "Incidents": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Incidents" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Incident queue",
+            "queueFilter": true,
+            "description": "Practice reviewing an assistant’s proposed changes to sample incidents.",
+            "binding": "/dataN",
+            "actions": {
+              "find": "find_incidents",
+              "inspect": "inspect_incident",
+              "propose": "propose_incident",
+              "reset": "reset_incidents",
+              "open": "open_page",
+              "decide": "decide_incident",
+              "undo": "undo_incident",
+              "save": "save_group"
+            }
+          }
+        }
+      }
+    },
+    "Automations": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Automations" },
+        "data": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "notify": { "type": "string", "enum": ["wake", "stage"] },
+        "text": { "type": "string" },
+        "scope": { "type": "integer" }
+      },
+      "required": ["component", "data", "notify", "text"],
+      "metadata": {
+        "extensions": {
+          "fieldwork": {
+            "title": "Automations",
+            "description": "Scheduled checks, what matches now and how the last run went.",
+            "binding": "/dataN",
+            "actions": {
+              "save": "save_automation",
+              "remove": "delete_automation",
+              "run": "run_automation_now"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        { "$ref": "#/components/Column" },
+        { "$ref": "#/components/Summary" },
+        { "$ref": "#/components/Layers" },
+        { "$ref": "#/components/StackTable" },
+        { "$ref": "#/components/Records" },
+        { "$ref": "#/components/Bets" },
+        { "$ref": "#/components/Flow" },
+        { "$ref": "#/components/Ladder" },
+        { "$ref": "#/components/Note" },
+        { "$ref": "#/components/Experiments" },
+        { "$ref": "#/components/Procurement" },
+        { "$ref": "#/components/Behaviour" },
+        { "$ref": "#/components/Access" },
+        { "$ref": "#/components/Incidents" },
+        { "$ref": "#/components/Automations" }
+      ],
+      "discriminator": { "propertyName": "component" }
+    },
+    "anyFunction": { "not": {} }
+  }
+}

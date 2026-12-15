@@ -573,3 +573,17 @@ def test_the_server_resolves_a_table_selection_on_the_current_page(
         path, "ongoing", "What is this?", "gone", state=state
     )
     assert "unavailable or ambiguous" in instructions
+
+
+def test_agent_resolves_a_selected_row_from_mcp_discovery(tmp_path: Path) -> None:
+    path = tmp_path / "registry.db"
+    Store(path).transact(0, lambda ws: ws.navigate("MCP Drives the UI", 1))
+    instructions = send_simple_turn(
+        path,
+        "ongoing",
+        "What is this?",
+        "row",
+        state={"record": {"dataset": "MCP Tool Registry", "key": "filter_stack"}},
+    )
+    assert "Selected row" in instructions
+    assert "Filter the stack by layer" in instructions

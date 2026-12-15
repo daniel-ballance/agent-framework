@@ -1,9 +1,10 @@
+import { layoutKey } from "./lib/console";
 import { createContext, useState } from "react";
 import type { Action, View } from "./lib/console";
 import { querySchema, type Selection, type Query } from "./lib/incidents";
 
 export function useIncidentSelection(view?: View) {
-  const key = view?.surface?.createSurface.surfaceId;
+  const key = layoutKey(view?.surface);
   const [scope, setScope] = useState<{ key?: string; selection: Selection }>();
   const preset =
     view?.group?.pages[view.page]?.blocks.find((b) => b.component === "Incidents")?.query ??

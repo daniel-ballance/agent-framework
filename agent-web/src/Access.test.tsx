@@ -12,7 +12,7 @@ import { viewSchema, type Action, type View } from "./lib/console";
 
 afterEach(cleanup);
 
-function makeSurface(component = "Access") {
+function makeSurface(component: string, data: unknown) {
   const catalog = new Catalog("urn:test:access:v1", "1.0", [access, procurement], []);
   const processor = new MessageProcessor([catalog]);
   processor.processMessages({
@@ -21,15 +21,9 @@ function makeSurface(component = "Access") {
       surfaceId: "access-test",
       catalogId: "urn:test:access:v1",
       components: [
-        {
-          id: "root",
-          component,
-          data: {},
-          notify: "stage",
-          text: "",
-        },
+        { id: "root", component, data: { "@path": "/data" }, notify: "stage", text: "" },
       ],
-      dataModel: {},
+      dataModel: { data: data ?? {} },
     },
   });
   const surface = processor.model.surfacesMap.get("access-test");
@@ -146,7 +140,7 @@ function makeView(data: unknown, overrides: Partial<View> = {}): View {
             key: "access",
             title: "Access review",
             role: parsed.success ? parsed.data.role : "operator",
-            data,
+            data: {}, // Only the A2UI binding supplies the records.
             targets,
             selected: "maya",
             questions: [],
@@ -175,7 +169,7 @@ function renderAccess(
   const select = options.select ?? vi.fn();
   const ask = options.ask ?? vi.fn();
   const withContext = options.withContext ?? true;
-  const { surface, processor } = makeSurface();
+  const { surface, processor } = makeSurface("Access", data);
   const view = makeView(data, { agentEnabled });
   const ui = withContext ? (
     <ApplicationContext value={{ view, act, selected, select, ask }}>
@@ -199,6 +193,10 @@ function renderAccess(
       ask?: () => void;
     }) {
       const nextData = "data" in next ? next.data : data;
+      processor.processMessages({
+        version: "1.0",
+        updateDataModel: { surfaceId: surface.id, path: "/data", value: nextData ?? {} },
+      });
       const nextView = makeView(nextData, {
         agentEnabled: next.agentEnabled ?? agentEnabled,
       });
@@ -722,7 +720,8 @@ test("procurement panels each have one title, footers for actions and one primar
     privateChat: false,
   };
   const act = vi.fn(async () => true);
-  const { surface, processor } = makeSurface("Procurement");
+  const { surface, processor } = makeSurface("Procurement", view.application.data);
+  view.application.data = {}; // The renderer must use its A2UI binding.
   const { container } = render(
     <ApplicationContext value={{ view, act, selected: "C-101", select: vi.fn(), ask: vi.fn() }}>
       <A2uiSurface surface={surface} />

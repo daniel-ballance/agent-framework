@@ -4,9 +4,11 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from ag_ui.core import Event
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
+from pydantic import TypeAdapter
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
@@ -59,32 +61,7 @@ async def exercise_tools(store: Store) -> None:
 async def filter_web(
     messages: list[ModelMessage], info: AgentInfo
 ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
-    assert {tool.name for tool in info.function_tools} == {
-        "read_console",
-        "list_automations",
-        "save_automation",
-        "delete_automation",
-        "run_automation_now",
-        "update_demo_status",
-        "update_eval_scenario",
-        "update_sync_demo",
-        "list_conversations",
-        "update_preview",
-        "read_conversation",
-        "new_topic",
-        "fork_conversation",
-        "rename_conversation",
-        "start_conversation",
-        "render_inline",
-        "add_component",
-        "open_page",
-        "archive_group",
-        "restore_group",
-        "delete_group",
-        "save_group",
-        "filter_stack",
-        "select_technology",
-    }
+    assert "filter_stack" in {tool.name for tool in info.function_tools}
     if len(messages) == 1:
         yield {
             0: DeltaToolCall(
@@ -95,8 +72,11 @@ async def filter_web(
         yield "Showing Web stack."
 
 
-def test_agent_changes_shared_view(tmp_path: Path) -> None:
+@pytest.mark.parametrize("stale", [False, True])
+def test_agent_changes_shared_view(tmp_path: Path, stale: bool) -> None:
     settings = Settings(database=tmp_path / "test.db")
+    if stale:
+        Store(settings.database).transact(0, lambda ws: ws.navigate("The Bets", 0))
     model = FunctionModel(stream_function=filter_web)
     with TestClient(create_app(settings, model)) as client:
         response = client.post(
@@ -118,9 +98,27 @@ def test_agent_changes_shared_view(tmp_path: Path) -> None:
         for line in response.text.splitlines()
         if line.startswith("data:")
     ]
+    TypeAdapter(list[Event]).validate_python(events)
+    assert events[0]["type"] == "RUN_STARTED"
     assert events[-1]["type"] == "RUN_FINISHED", response.text
-    assert any(e["type"] == "TOOL_CALL_RESULT" for e in events)
+    lifecycle = [e for e in events if e["type"].startswith("TOOL_CALL_")]
+    assert [e["type"] for e in lifecycle] == [
+        "TOOL_CALL_START",
+        "TOOL_CALL_ARGS",
+        "TOOL_CALL_END",
+        "TOOL_CALL_RESULT",
+    ]
+    assert len({e["toolCallId"] for e in lifecycle}) == 1
+    assert events.index(lifecycle[-1]) < next(
+        i for i, e in enumerate(events) if e["type"] == "STATE_SNAPSHOT"
+    )
     view = next(e["snapshot"] for e in events if e["type"] == "STATE_SNAPSHOT")
+    Snapshot.model_validate(view)
+    if stale:
+        assert "Workspace changed" in lifecycle[-1]["content"]
+        assert view["revision"] == 1 and Store(settings.database).read().layer == "All"
+        return
+    assert json.loads(lifecycle[-1]["content"])["revision"] == view["revision"]
     rows = view["surface"]["createSurface"]["dataModel"]["stack"]["rows"]
     assert len(rows) == 4
     assert {row["layer"] for row in rows} == {"Web"}

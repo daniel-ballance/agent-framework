@@ -94,9 +94,11 @@ The three CLI adapters launch a fresh process per model step, pass structured in
 
 ## Reach it from another device
 
-`make web` listens on loopback. To open the console from another device on a private network, bind Vite to that interface and name the host the browser will use. The API stays on loopback and Vite proxies to it.
+`make web` listens on loopback. To open the console from another device on a private network, bind Vite to that interface and name the host the browser will use. The API stays on loopback and Vite proxies to it. Allow the exact browser origin when starting FastMCP. In another terminal start Vite with the same host name.
 
 ```sh
+FASTMCP_HTTP_ALLOWED_ORIGINS='["http://<host name the browser will use>:8888"]' make api
+
 TAILNET_HOST=<host name the browser will use> \
   pnpm --dir agent-web run dev --host <address to bind> --port 8888 --strictPort
 ```
@@ -106,10 +108,17 @@ TAILNET_HOST=<host name the browser will use> \
 ## Verification
 
 ```sh
+make check-protocols
 make test
 make check
 make gate-full
 ```
+
+`make check-protocols` checks the React catalog and Pydantic exports, serialized
+A2UI and AG-UI messages, FastMCP discovery, Pydantic AI runs, Pydantic Evals
+outcomes and in-memory Logfire traces. The same tests run in the normal gates.
+After changing either schema run `make export-catalog` and review both outputs.
+See [Protocol checks and review guidance](docs/protocols.md) for coverage and limitations.
 
 `make check`, `make gate-full` and the Git hooks run [Hypragent](https://github.com/daniel-ballance/hypragent). Install it with `uv tool install git+https://github.com/daniel-ballance/hypragent.git`. The Makefile prefers a checkout under `~/Code/hypragent` when one exists and otherwise uses `hypragent` on PATH; the hooks look on PATH or in the local virtual environment. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
 

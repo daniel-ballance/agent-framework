@@ -7,7 +7,7 @@ HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hyprage
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
-.PHONY: rehearse rehearse-ux rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits
+.PHONY: rehearse rehearse-ux rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits export-catalog check-protocols lint-protocols
 
 ##@ General
 help: ## Show available targets
@@ -35,6 +35,9 @@ web: ## Run the local development UI
 
 hooks: ## Sync and activate managed git hooks (.githooks/)
 	$(HYPRAGENT) hooks sync
+
+export-catalog: ## Export the React catalog and Pydantic workbench schema
+	$(PNPM) --dir agent-web run export-catalog
 
 ##@ Practice
 .PHONY: contracts rehearse-procurement behaviour workshop workshop-reference workshop-check workshop-demo
@@ -89,15 +92,32 @@ fmt: ## Auto-format source and Markdown files
 	$(PNPM) --dir agent-web run fmt
 	$(UV) run rumdl fmt .
 
-test: ## Run test suite (override via PYTEST_ARGS="-k ...")
+lint-protocols: ## Check Python SDK call sites and renderer action references
+	$(UV) run --locked python scripts/lint_protocols.py
+	$(PNPM) --dir agent-web run lint:actions
+
+test: lint-protocols ## Run test suite (override via PYTEST_ARGS="-k ...")
 	$(UV) run pytest $(PYTEST_ARGS)
 	$(PNPM) --dir agent-web test
+
+check-protocols: lint-protocols ## Check wire contracts and SDK conventions without live providers
+	$(PNPM) --dir agent-web exec vitest run src/a2ui.test.ts src/portable.test.ts src/protocols.test.ts \
+		src/Surface.test.tsx src/Access.test.tsx src/Conversation.test.tsx src/WireLog.test.tsx
+	$(UV) run --locked pytest tests/test_a2ui.py tests/test_protocols.py tests/test_registry_rules.py tests/test_conventions.py \
+		tests/test_console.py tests/test_levels.py tests/test_operations.py tests/test_parity.py \
+		tests/test_instrumentation.py tests/test_providers.py tests/test_recovery.py \
+		tests/test_domain.py::test_every_tool_declares_one_level_and_the_content_agrees \
+		tests/test_history.py::test_each_turn_gets_its_own_request_budget \
+		tests/test_history.py::test_agent_resolves_a_selected_row_from_mcp_discovery \
+		tests/test_automations.py::test_clock_sees_the_same_registry_rows_as_the_page \
+		tests/test_automations.py::test_a_run_reads_reports_into_a_conversation_and_changes_nothing \
+		tests/test_practice.py::test_pydantic_evals_reports_a_failing_incident_case
 
 check-commits: ## Validate commits since merge-base with target branch
 	$(HYPRAGENT) commits check --range $(if $(COMMIT_BASE),--base "$(COMMIT_BASE)")
 
-check: ## Run full Stage 1 verification gate
+check: lint-protocols ## Run full Stage 1 verification gate
 	$(HYPRAGENT) gate
 
-gate-full: ## Run full Stages 0-4 verification pipeline
+gate-full: lint-protocols ## Run full Stages 0-4 verification pipeline
 	$(HYPRAGENT) gate --full

@@ -10,6 +10,8 @@ responses and put them in ``REPORTS``. Nothing else needs to know.
 
 from pydantic import BaseModel
 
+from agent_core.catalog import CATALOG
+
 
 class Report(BaseModel):
     title: str
@@ -21,6 +23,22 @@ def report(title: str, columns: str, *rows: str) -> Report:
     """Build a table from pipe-separated strings. The first column is the row key."""
     return Report(
         title=title, columns=columns.split("|"), rows=[row.split("|") for row in rows]
+    )
+
+
+def catalog_report() -> Report:
+    """Describe exactly the renderers that exported this catalog."""
+    rows = []
+    for name, component in CATALOG.components.items():
+        entry = (component.metadata or {})["extensions"]["fieldwork"]
+        actions = ", ".join(entry["actions"].values())
+        if entry.get("forms"):
+            actions = "Discovered from MCP form bindings"
+        rows.append([name, entry["binding"], actions or "None", entry["description"]])
+    return Report(
+        title=f"Components registered under {CATALOG.id}",
+        columns=["Component", "Bound data", "Actions", "Purpose"],
+        rows=rows,
     )
 
 
@@ -84,30 +102,9 @@ REFERENCE: dict[str, Report] = {
         "What you pay|Glue code and duplicated tests|"
         "JSON-RPC framing, and discipline about what is not a tool",
     ),
+    # Saved automation rules address Tools, Group and Contract by name.
     "MCP Tool Registry": report(
-        "Shared tools by task",
-        "Group|Tools|Contract",
-        "Read|read_console, render_inline|"
-        "Read-only. Return the snapshot or a preview card.",
-        "Incident lab|find_incidents, inspect_incident, propose_incident|"
-        "Search, cite evidence or draft a change. None writes a record.",
-        "Incident decisions|decide_incident, undo_incident, reset_incidents|"
-        "Only a person can confirm, cancel, undo or restore the sample data.",
-        "Practice|run_experiment, study_step|"
-        "Try a disposable example or advance an isolated study session.",
-        "Navigate|open_page|Revision-checked. Clears page filters and selection.",
-        "Author|save_group, add_component, archive_group, restore_group, "
-        "delete_group|Revision-checked. Built-in workbenches refuse edits.",
-        "Collection|filter_stack, select_technology|"
-        "Revision-checked. Subject-specific; lives in domain/tools.py.",
-        "Row forms|update_demo_status, update_eval_scenario, update_sync_demo|"
-        "Carry a form binding so the browser can build the dialog.",
-        "Conversations|start_conversation, fork_conversation, "
-        "rename_conversation, new_topic, list_conversations, read_conversation, "
-        "update_preview|Stored by the harness conversation store.",
-        "Automations|list_automations, save_automation, delete_automation, "
-        "run_automation_now|Definitions are revision-checked. The agent's copy "
-        "waits for a person to switch it on.",
+        "Registered MCP tools", "Tools|Group|Required arguments|Contract"
     ),
     "A2UI vs. Generated UI": report(
         "Three ways for an agent to produce an interface",
@@ -121,29 +118,7 @@ REFERENCE: dict[str, Report] = {
         "Safe to save and import|No|Yes|Yes, and unknown fields are refused",
         "New kind of visual|Free|Compose primitives|An engineer adds a component",
     ),
-    "A2UI Catalog": report(
-        "Components registered under urn:agent-core:console:v1",
-        "Component|Bound data|Actions|Purpose",
-        "Column|Child ids|None|Root layout. Wraps each block in edit chrome.",
-        "Summary|/stack or /scopeN|None|Counts for the visible collection",
-        "Layers|/stack or /scopeN|filter_stack|"
-        "Bars per layer; clicking one filters the page",
-        "StackTable|/stack or /scopeN|filter_stack, select_technology|"
-        "The collection, with a detail strip for the selected row",
-        "Records|/dataN|Any tool with a form binding|"
-        "A named table with optional row actions",
-        "Experiments|Local copy|Run an isolated exercise|Six interactive lessons",
-        "Procurement|Application|Review supplier renewals|Procurement",
-        "Behaviour|Local copy|Replay conversations|Agent behaviour lab",
-        "Access|Application|Review a departure with a manager|Access review",
-        "Incidents|/dataN|Review, assign, update, save query|The practice queue",
-        "Ladder|/dataN|None|What each level allows",
-        "Bets|/dataN|open_page|One decision record, or the whole ledger",
-        "Flow|/dataN|None|Tracks of steps, each naming a file",
-        "Automations|/dataN|save_automation, delete_automation, "
-        "run_automation_now|Each automation, what matches now and its last run",
-        "Note|text|None|Prose: headings, lists, callouts, code",
-    ),
+    "A2UI Catalog": catalog_report(),
     "AG-UI Wire Lifecycle": report(
         "What crosses /ag-ui during one turn",
         "Event|Direction|Carries|Used for",
@@ -316,7 +291,7 @@ REFERENCE: dict[str, Report] = {
         "The collection, datasets, built-in pages, subject tools, prompt, "
         "suggested requests|Replace",
         "Definitions|src/agent_core/definitions.py|"
-        "Block, Page, Group: the portable format|Extend for a new block type",
+        "Block, Page, Group: the portable format|Extend for new settings",
         "Workspace|src/agent_core/workspace.py|"
         "The state document, the revision check, activity|Keep",
         "Surface|src/agent_core/surface.py|"
@@ -332,7 +307,7 @@ REFERENCE: dict[str, Report] = {
         "automation_runs.py|Conditions, what has run, the unattended worker|Keep",
         "HTTP|src/agent_core/api.py|/mcp, /ag-ui, /health|Keep",
         "Renderers|agent-web/src/catalog/|"
-        "One React component per block type|Extend alongside definitions",
+        "One React component per block type|Run make export-catalog after changes",
         "Client contract|agent-web/src/lib/console.ts|"
         "Zod mirror of the snapshot; the MCP client|Extend with the snapshot",
         "Shell|agent-web/src/|Navigation, edit mode, agent drawer, wire log|Keep",
@@ -351,9 +326,9 @@ REFERENCE: dict[str, Report] = {
         "Add an action|A tool with one level tag that takes revision and returns "
         "console.change()|Call act(name, args) from a renderer|"
         "A case in tests/test_parity.py; tests/test_levels.py",
-        "Add a block type|Name it in Block.component; give it data in "
-        "domain/sources.py|A renderer in catalog/ and a gallery entry|"
-        "agent-web/src/Surface.test.tsx",
+        "Add a block type|Supply any new data in domain/sources.py|"
+        "Register a renderer and gallery entry, then run make export-catalog|"
+        "make check-protocols",
         "Change the collection|Rows and Layer in domain/stack.py|"
         "Columns in catalog/Stack.tsx|tests/test_components.py",
         "Change what the agent is told|INSTRUCTIONS in domain/tools.py; "
@@ -364,54 +339,7 @@ REFERENCE: dict[str, Report] = {
         "one of your tables|Nothing|tests/test_automations.py",
     ),
     "Tools by Level": report(
-        "Tool levels and restrictions",
-        "Tool|Level tag|Kind|What it does",
-        "replay_behaviour|Level 1|Observe|Person only · Replay a conversation",
-        "find_renewals|Level 1|Observe|Buyer · Find upcoming decisions",
-        "inspect_contract|Level 1|Observe|Buyer · Check a contract",
-        "review_progress|Level 1|Observe|Person only · Read findings",
-        "describe_application|Level 1|Observe|Person only · Inspect agent tools",
-        "run_experiment|Level 1|Observe|Person only · Try an isolated lesson",
-        "read_console|Level 1|Observe|The open page, its data and recent activity",
-        "list_conversations|Level 1|Observe|Saved conversations, newest first",
-        "read_conversation|Level 1|Observe|The public messages of one conversation",
-        "list_automations|Level 1|Observe|Automations, what matches now, recent runs",
-        "render_inline|Level 1|Observe|Show a block in the conversation",
-        "inspect_access|Level 1|Observe|Access review · Check visible grants",
-        "request_access_change|Level 2|Operate|Operator · Submit a request for review",
-        "browse_contracts|Level 2|Operate|Person only · Search Purchasing",
-        "review_contracts|Level 2|Operate|Person only · Start a review",
-        "prepare_renewals|Level 2|Operate|Buyer · Draft requests",
-        "decide_renewals|Level 2|Operate|Person only · Send or reconcile",
-        "simulate_purchasing|Level 2|Operate|Person only · Try a failure",
-        "switch_access_role|Level 2|Operate|Person only · Try another role in this tab",
-        "manage_access|Level 2|Operate|Person only · Decide, retry or undo a request",
-        "find_incidents|Level 1|Observe|Lab only · Search the sample queue",
-        "inspect_incident|Level 1|Observe|Lab only · Read a record and its notes",
-        "propose_incident|Level 2|Operate|Lab only · Draft an update for review",
-        "decide_incident|Level 2|Operate|Person only · Approve or cancel a draft",
-        "undo_incident|Level 2|Operate|Person only · Reverse an assignment or status",
-        "study_step|Level 2|Operate|Person only · Advance a local study",
-        "reset_incidents|Level 2|Operate|Person only · Restore sample data",
-        "open_page|Level 2|Operate|Go to a page or to Conversations",
-        "filter_stack|Level 2|Operate|Filter the stack by layer",
-        "select_technology|Level 2|Operate|Select or clear a row",
-        "update_demo_status|Level 2|Operate|Edit a row of the demo checklist",
-        "update_eval_scenario|Level 2|Operate|Edit a row of the scenario table",
-        "update_sync_demo|Level 2|Operate|Edit a row of the polling sandbox",
-        "start_conversation|Level 2|Operate|Start a named conversation",
-        "new_topic|Level 2|Operate|Start a fresh topic in Ongoing",
-        "rename_conversation|Level 2|Operate|Rename a conversation",
-        "fork_conversation|Level 2|Operate|Branch a thread into a conversation",
-        "update_preview|Level 2|Operate|Change the filter on a card in the chat",
-        "run_automation_now|Level 2|Operate|Run a switched-on automation once",
-        "add_component|Level 3|Compose|Add a block to an editable page",
-        "save_group|Level 3|Compose|Create or rewrite a workbench",
-        "archive_group|Level 3|Compose|Put a workbench away",
-        "restore_group|Level 3|Compose|Bring an archived workbench back",
-        "delete_group|Level 3|Compose|Delete an archived workbench for good",
-        "save_automation|Level 3|Compose|Write an automation; a person switches it on",
-        "delete_automation|Level 3|Compose|Delete an automation",
+        "Tool levels and restrictions", "Tool|Level tag|Kind|What it does"
     ),
     "Before Production": report(
         "What this prototype leaves out on purpose",

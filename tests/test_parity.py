@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.ui import StateDeps
+from pydantic_ai.usage import UsageLimits
 from pydantic_evals import Case, Dataset
 from pydantic_evals.evaluators import EqualsExpected
 
@@ -37,7 +38,12 @@ async def same_view(command: Command) -> bool:
             direct = await client.call_tool(command.name, command.arguments)
         server = create_server(automated, True)
         agent = create_agent(server, FunctionModel(reply))
-        await agent.run(command.name, deps=StateDeps(Cursor(revision=0)))
+        result_run = await agent.run(
+            command.name,
+            deps=StateDeps(Cursor(revision=0)),
+            usage_limits=UsageLimits(request_limit=2),
+        )
+        assert result_run.usage.requests == 2 and result_run.usage.tool_calls == 1
         async with Client(server) as client:
             result = await client.call_tool("read_console")
         direct_snap = Snapshot.model_validate(direct.structured_content)
@@ -50,11 +56,19 @@ async def same_view(command: Command) -> bool:
         actors_attributed = all(e.actor == "person" for e in direct_ws.recent) and all(
             e.actor == "agent" for e in model_ws.recent
         )
+
+        # IDs are fresh for each independently replayable response. Compare
+        # the entire graph, bindings and data, including the stable layout key.
+        def normalized(view: Snapshot) -> dict[str, Any]:
+            wire = view.model_dump(mode="json", exclude={"recent"})
+            if wire["surface"] is not None:
+                del wire["surface"]["createSurface"]["surfaceId"]
+            return wire
+
         return (
             same_events
             and actors_attributed
-            and direct_snap.model_copy(update={"recent": []})
-            == model_snap.model_copy(update={"recent": []})
+            and normalized(direct_snap) == normalized(model_snap)
             and direct_ws.model_copy(update={"recent": []})
             == model_ws.model_copy(update={"recent": []})
         )
@@ -87,8 +101,10 @@ def test_parity() -> None:
         evaluators=[EqualsExpected()],
     )
     report = dataset.evaluate_sync(same_view, progress=False)
-    assert not report.failures
+    assert not report.failures and not report.report_evaluator_failures
+    assert sorted(c.name for c in report.cases) == sorted(c.name for c in commands)
     for case in report.cases:
+        assert not case.evaluator_failures
         assert case.assertions and all(a.value for a in case.assertions.values()), (
             case.name
         )

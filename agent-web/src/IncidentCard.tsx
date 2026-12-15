@@ -1,3 +1,4 @@
+import { GALLERY } from "./catalog/gallery";
 import { useContext, useState } from "react";
 import { LabContext, filterSummary } from "./LabContext";
 import { request, uniqueWorkbenchTitle } from "./lib/console";
@@ -39,7 +40,7 @@ export function SaveQueue({ query }: { query: Query }) {
     setBusy(true);
     try {
       if (
-        await act("save_group", {
+        await act(GALLERY.Incidents.actions.save, {
           group: {
             version: 1,
             title: name,
@@ -93,8 +94,8 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
     setBusy(true);
     try {
       const ok = undo
-        ? await act("undo_incident", { operation: p.operation })
-        : await act("decide_incident", { proposal: p, confirm });
+        ? await act(GALLERY.Incidents.actions.undo, { operation: p.operation })
+        : await act(GALLERY.Incidents.actions.decide, { proposal: p, confirm });
       setUncertain(!ok);
     } finally {
       setBusy(false);
@@ -220,7 +221,9 @@ export function IncidentCard({ original }: { original: Card }) {
         <footer className="panel-actions">
           <button
             type="button"
-            onClick={() => void lab.act("open_page", { title: "Incident lab", page: 0 })}
+            onClick={() =>
+              void lab.act(GALLERY.Incidents.actions.open, { title: "Incident lab", page: 0 })
+            }
           >
             Open incident lab
           </button>
@@ -236,8 +239,8 @@ export function IncidentCard({ original }: { original: Card }) {
       if (result.kind === "proposal") return;
       const data =
         result.kind === "results"
-          ? await request("find_incidents", { query: result.query })
-          : await request("inspect_incident", { record: result.row.id });
+          ? await request(GALLERY.Incidents.actions.find, { query: result.query })
+          : await request(GALLERY.Incidents.actions.inspect, { record: result.row.id });
       setResult(cardSchema.parse(data));
     } catch {
       setIssue("Couldn’t refresh. The previous result is still here.");

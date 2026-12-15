@@ -31,6 +31,7 @@ from pydantic_ai.ui.ag_ui import AGUIAdapter
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
 from agent_core.applications import active_application
+from agent_core.catalog import interactions
 from agent_core.console import Console
 from agent_core.definitions import Block
 from agent_core.domain.stack import Layer
@@ -336,7 +337,7 @@ def register_conversations(
     store = console.store
     register_history(server, store, history)
 
-    @server.tool(tags={OPERATE})
+    @server.tool(tags={OPERATE, "history"})
     async def start_conversation(title: str | None = None) -> Thread:
         """Create a new purpose-driven conversation without changing the active page."""
         chat_id = f"chat-{uuid4()}"
@@ -360,12 +361,12 @@ def register_conversations(
 
         return console.change(revision, apply)
 
-    @server.tool(tags={OPERATE})
+    @server.tool(tags={OPERATE, "history"})
     async def rename_conversation(thread_id: str, title: str) -> Thread:
         """Rename a purpose-driven conversation and keep branch markers in sync."""
         return await rename_thread(history, thread_id, title)
 
-    @server.tool(tags={OPERATE})
+    @server.tool(tags={OPERATE, "history"})
     async def fork_conversation(
         thread_id: str | None = None,
         expected_version: str | None = None,
@@ -388,7 +389,7 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
             ]
         )
 
-    @server.tool(tags={OPERATE})
+    @server.tool(tags={OPERATE, "history"})
     async def update_preview(
         thread_id: str,
         call_id: str,
@@ -401,8 +402,11 @@ def register_history(server: FastMCP, store: Store, history: ConversationStore) 
         for message in current.messages or []:
             if message.get("toolCallId") == call_id:
                 card = Preview.model_validate_json(message["content"])
-                if card.block.component not in ("StackTable", "Layers"):
+                actions = interactions(card.block.component).actions
+                if "filterLayer" not in actions:
                     raise ValueError("This component has no filter")
+                if selected is not None and "selectRow" not in actions:
+                    raise ValueError("This component has no row selection")
                 changed = (
                     card
                     if reset

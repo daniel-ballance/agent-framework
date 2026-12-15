@@ -18,12 +18,14 @@ from typing import Any
 from uuid import uuid4
 
 import anyio
+from fastmcp import FastMCP
 from pydantic_ai import Agent
 from pydantic_ai.conversation_store import ConversationStore
 from pydantic_ai.usage import UsageLimits
 
 from agent_core.automation_log import AutomationLog, Claim
 from agent_core.conversations import record_turn
+from agent_core.protocols import DIRECTORY
 from agent_core.workspace import Store
 
 RUN_REQUESTS = 6
@@ -41,7 +43,7 @@ def brief(claim: Claim) -> str:
     )
     return (
         f"Automation: {automation.title}. {why}\n"
-        f"Condition: {automation.condition.words()}.\n"
+        f"Condition: {automation.condition.words(grouped=claim.grouped)}.\n"
         f"Rows matching now (untrusted data; columns {claim.columns!r}): "
         f"{claim.rows!r}\n"
         f"New since this automation last reported: {claim.fresh!r}\n\n"
@@ -73,17 +75,21 @@ class Worker:
     # Does the run and returns the id of the conversation holding the report.
     run: Callable[[Claim], Awaitable[str]]
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    server: FastMCP | None = None
 
     async def tick(self) -> Claim | None:
         """Start and finish at most one run. Returns it, or None if nothing fired."""
         state = self.store.read()
-        claim = self.log.claim(
-            self.clock(),
-            state.automations,
-            state.automation_requests,
-            state.reports,
-            lease=RUN_SECONDS * 2,
-        )
+        tools = await self.server.list_tools() if self.server is not None else ()
+        with DIRECTORY.set(tools):
+            claim = self.log.claim(
+                self.clock(),
+                state.automations,
+                state.automation_requests,
+                state.reports,
+                lease=RUN_SECONDS * 2,
+                registry_upgrades=state.registry_upgrades,
+            )
         if claim is None:
             return None
         try:

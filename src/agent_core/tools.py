@@ -1,7 +1,7 @@
 """The MCP server. The browser and the agent both discover exactly these tools.
 
 The browser connects over Streamable HTTP (``api.py`` mounts it at ``/mcp``);
-the agent connects in process (``agent.py``). A tool that changes anything
+the agent connects in process (``agent.py``). A tool that changes the workspace
 takes the caller's ``revision`` and returns the new ``Snapshot``, so neither
 caller has to ask what happened.
 
@@ -20,6 +20,7 @@ from agent_core.conversations import register_conversations
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain import tools as domain_tools
 from agent_core.levels import COMPOSE, OBSERVE, OPERATE, Level
+from agent_core.protocols import A2UIExtension, Protocols
 from agent_core.surface import Preview, Snapshot, Watch, preview, watches
 from agent_core.workspace import Store, Workspace
 
@@ -42,7 +43,9 @@ def create_server(
     study: bool = False,
 ) -> FastMCP:
     """Build the server. ``enabled`` says whether a model is configured at all."""
-    server = FastMCP("agent-core")
+    # Keep Pydantic's local $defs. Expanding every nested Snapshot on each
+    # discovery call is expensive and duplicates the same schemas across tools.
+    server = FastMCP("agent-core", dereference_schemas=False)
     store.path.parent.mkdir(parents=True, exist_ok=True)
     console = Console(
         store, level if enabled else Level.HUMAN, label, local_lab, interrupt, study
@@ -53,6 +56,8 @@ def create_server(
         server, console, SqliteConversationStore(database=store.path)
     )
     domain_tools.register(server, console)
+    server.add_extension(A2UIExtension())
+    server.add_middleware(Protocols(server))
     return server
 
 

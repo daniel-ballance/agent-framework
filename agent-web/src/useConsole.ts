@@ -8,7 +8,7 @@ import { forkConversation, renameConversation, type Entry } from "./lib/history"
 import { urlThread } from "./lib/routes";
 import { useThread } from "./useThread";
 import { useWorkspace } from "./useWorkspace";
-import type { Action } from "./lib/console";
+import { layoutKey, type Action } from "./lib/console";
 
 const threadStorageKey = "fieldwork.agent.thread";
 const draftIdStorageKey = "fieldwork.agent.draft-id";
@@ -75,7 +75,7 @@ export function useConsole(builder = true) {
   const appSelection = useApplication(view);
   const app = view?.application;
   const [row, setRow] = useState<{ layout?: string; record?: RecordRef }>();
-  const layout = view?.surface?.createSurface.surfaceId;
+  const layout = layoutKey(view?.surface);
   const record = layout && row?.layout === layout ? row.record : undefined;
   const focus = { record, select: (next?: RecordRef) => setRow({ layout, record: next }) };
   const [wake, setWake] = useState(false);

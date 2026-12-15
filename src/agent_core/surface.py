@@ -8,23 +8,31 @@ block a component id and binds it to a path in the surface's data model:
 ``/dataN``    the named dataset block N asked for, or the automations
 
 The client renders the message with components it registered itself under
-``CATALOG``. ``Snapshot`` is the one response shape: every tool returns it as
+``CATALOG``. ``Snapshot`` is the response to workspace tools, delivered as
 MCP structured content and every agent run ends with it as AG-UI state.
 """
 
 from datetime import UTC, datetime
 from typing import Any, Literal
+from uuid import uuid4
 
-from a2ui.core.schema.v1_0 import CreateSurface, CreateSurfaceMessage
+from a2ui.core.schema.v1_0 import (
+    ROOT_ID,
+    CreateSurface,
+    CreateSurfaceMessage,
+    CreateSurfaceMetadata,
+)
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from pydantic.alias_generators import to_camel
 
 from agent_core.applications import DELEGATED, Panel, active_application
 from agent_core.automation_log import Runs, Status
-from agent_core.automations import Automation, matching
+from agent_core.automations import Automation, matching, table
+from agent_core.catalog import CATALOG, ROOT
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain.incidents import Desk
 from agent_core.domain.pages import BLOCKS, BUILT_INS, EXAMPLES, SECTIONS, Section
+from agent_core.domain.registry_v1 import REGISTRY
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import LAYERS, stack_model, visible
 from agent_core.domain.starters import STARTERS
@@ -32,8 +40,6 @@ from agent_core.domain.study import Phase
 from agent_core.domain.trials import Experiment
 from agent_core.levels import Autonomy, Level, Starter, autonomy
 from agent_core.workspace import CURRENT_ACTOR, CURRENT_TAB, Activity, Workspace
-
-CATALOG = "urn:agent-core:console:v1"
 
 
 def bound(block: Block, state: Workspace) -> dict[str, Any]:
@@ -43,7 +49,7 @@ def bound(block: Block, state: Workspace) -> dict[str, Any]:
         return SOURCES[block.component][dataset].model_dump()
     # An edited copy on the workspace wins. Otherwise the source is read now,
     # which is where a mapping backed by another system gets asked for rows.
-    report = state.reports.get(dataset) or SOURCES["Records"][dataset]
+    report = table(dataset, state.reports)
     # A revision marks the table as live, which lets the client offer row
     # actions. Preview cards have no page, so they stay read-only.
     revision = state.revision if state.group else None
@@ -61,13 +67,21 @@ class Watch(BaseModel):
     status: Status | None
 
 
+def automation_summary(state: Workspace, automation: Automation) -> str:
+    grouped = (
+        automation.title in state.registry_upgrades
+        and automation.condition.dataset == REGISTRY
+    )
+    return automation.words(grouped=grouped)
+
+
 def watches(state: Workspace, runs: Runs | None) -> dict[str, Any]:
     """Every automation with its live match and its last run."""
     status = runs.status if runs else {}
     listed = [
         Watch(
             automation=automation,
-            summary=automation.words(),
+            summary=automation_summary(state, automation),
             matching=[row[0] for row in matching(automation.condition, state.reports)],
             status=status.get(title),
         ).model_dump(mode="json")
@@ -78,7 +92,11 @@ def watches(state: Workspace, runs: Runs | None) -> dict[str, Any]:
 
 
 def project(
-    surface_id: str, blocks: list[Block], state: Workspace, runs: Runs | None = None
+    layout: str,
+    blocks: list[Block],
+    state: Workspace,
+    runs: Runs | None = None,
+    panel: Panel | None = None,
 ) -> CreateSurfaceMessage:
     data: dict[str, Any] = {}
     if any(block.component not in BLOCKS for block in blocks):
@@ -88,9 +106,14 @@ def project(
         path = "stack"
         if application := BLOCKS.get(block.component):
             path = f"data{index}"
-            data[path] = (
-                application.project(state, block) if application.project else {}
-            )
+            # Only the caller-authorized panel may supply live application data.
+            # Detached previews and redacted agent reads have no panel.
+            if application.project:
+                data[path] = application.project(state, block)
+            elif panel is not None and application.key == panel.key:
+                data[path] = panel.data
+            else:
+                data[path] = {"available": False}
         elif block.component == "Automations":
             path = f"data{index}"
             data[path] = watches(state, runs)
@@ -111,14 +134,17 @@ def project(
             }
         )
     root = {
-        "id": "root",
-        "component": "Column",
+        "id": ROOT_ID,
+        "component": ROOT.name,
         "children": [b["id"] for b in components],
     }
     return CreateSurfaceMessage(
         createSurface=CreateSurface(
-            surfaceId=surface_id,
-            catalogId=CATALOG,
+            surfaceId=str(uuid4()),
+            metadata=CreateSurfaceMetadata.model_validate(
+                {"extensions": {"fieldwork": {"layout": layout}}}
+            ),
+            catalogId=CATALOG.id,
             components=[root, *components],
             dataModel=data,
         )
@@ -258,12 +284,13 @@ def snapshot(
         page=state.page,
         locked=state.active in BUILT_INS,
         page_context=state.page_context,
-        # The id changes only with the layout, so data-only updates reuse it.
+        # A new, independently replayable surface with a stable layout key.
         surface=project(
             f"page-{state.surface_revision}",
             group.pages[state.page].blocks,
             state,
             runs,
+            panel,
         )
         if group is not None
         else None,
@@ -271,7 +298,12 @@ def snapshot(
         application=panel,
         examples=[a.introduction() for a in EXAMPLES],
         pending_checks=[
-            Watch(automation=a, summary=a.words(), matching=[], status=None)
+            Watch(
+                automation=a,
+                summary=automation_summary(state, a),
+                matching=[],
+                status=None,
+            )
             for a in state.automations.values()
             if a.awaiting_approval
         ],

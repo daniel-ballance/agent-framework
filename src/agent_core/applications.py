@@ -95,7 +95,7 @@ class Application:
     component: str | None = None
     guide: bool = False
     examples: tuple[Example, ...] = ()
-    # Static data safe to embed in a preview. Live private data stays on Panel.
+    # Safe for previews. Live private data comes from the authorized Panel.
     project: Callable[[Workspace, Block], dict[str, Any]] | None = None
     task: str = ""
     detail: str = ""

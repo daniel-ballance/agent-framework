@@ -1,6 +1,6 @@
 """What every tool module is handed: the store, and how to answer.
 
-Tools do not build responses themselves. A read returns ``console.read()``; a
+For workspace operations, a read returns ``console.read()``; a
 change returns ``console.change(revision, apply)``. Both produce the same
 ``Snapshot``, so the browser and the agent always receive the full current
 state after anything they do.

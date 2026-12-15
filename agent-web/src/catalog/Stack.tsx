@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { useContext, useId } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { Actions, blockProps } from "./shared";
  * All three bind to the same model (agent_core.domain.stack.stack_model). A
  * pinned block carries `scope`, which the tools use to filter that block alone.
  */
-const stack = z.object({
+export const stack = z.object({
   rows: z.array(
     z.object({
       name: z.string(),
@@ -67,7 +68,7 @@ export const layers = createComponentImplementation(
               aria-pressed={name === layer}
               onClick={() =>
                 void act(
-                  "filter_stack",
+                  GALLERY.Layers.actions.filterLayer,
                   { ...scope, layer: layer === name ? "All" : name },
                   props.notify,
                 )
@@ -103,7 +104,11 @@ export const stackTable = createComponentImplementation(
             aria-label="Stack layer"
             value={layer}
             onChange={(e) =>
-              void act("filter_stack", { ...scope, layer: e.target.value }, props.notify)
+              void act(
+                GALLERY.StackTable.actions.filterLayer,
+                { ...scope, layer: e.target.value },
+                props.notify,
+              )
             }
           >
             {["All", ...Object.keys(counts)].map((item) => (
@@ -134,7 +139,7 @@ export const stackTable = createComponentImplementation(
                       aria-pressed={row.name === selected}
                       onClick={() =>
                         void act(
-                          "select_technology",
+                          GALLERY.StackTable.actions.selectRow,
                           { ...scope, name: row.name === selected ? null : row.name },
                           props.notify,
                         )

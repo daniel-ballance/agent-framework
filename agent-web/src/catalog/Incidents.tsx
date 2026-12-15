@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { Experience } from "../Modes";
 import { task } from "../Study";
 import { useContext, useState } from "react";
@@ -21,7 +22,11 @@ import {
 import { blockProps } from "./shared";
 import "../styles/incidents.css";
 
-const dataSchema = z.object({ rows: z.array(incident), query: querySchema, live: z.boolean() });
+export const dataSchema = z.object({
+  rows: z.array(incident),
+  query: querySchema,
+  live: z.boolean(),
+});
 
 function Update({ row }: { row: Incident }) {
   const [field, setField] = useState<Proposal["field"]>("owner");
@@ -44,7 +49,7 @@ function Update({ row }: { row: Incident }) {
         setIssue("");
         try {
           const draft = reviewSchema.parse(
-            await request("propose_incident", { record: row.id, field, value }),
+            await request(GALLERY.Incidents.actions.propose, { record: row.id, field, value }),
           );
           setProposal(draft.proposal);
         } catch {
@@ -229,7 +234,7 @@ function Queue({ data }: { data: unknown }) {
                   <button
                     type="button"
                     onClick={async () => {
-                      if (await live.act("reset_incidents", {})) {
+                      if (await live.act(GALLERY.Incidents.actions.reset, {})) {
                         live.update({ selected: null, query: live.preset });
                         setReset(false);
                       }
@@ -319,7 +324,10 @@ function Queue({ data }: { data: unknown }) {
                       <button
                         type="button"
                         onClick={() =>
-                          void live.act("open_page", { title: "Incident lab", page: 1 })
+                          void live.act(GALLERY.Incidents.actions.open, {
+                            title: "Incident lab",
+                            page: 1,
+                          })
                         }
                       >
                         How it works
@@ -327,7 +335,10 @@ function Queue({ data }: { data: unknown }) {
                       <button
                         type="button"
                         onClick={() =>
-                          void live.act("open_page", { title: "Incident lab", page: 2 })
+                          void live.act(GALLERY.Incidents.actions.open, {
+                            title: "Incident lab",
+                            page: 2,
+                          })
                         }
                       >
                         Try six experiments

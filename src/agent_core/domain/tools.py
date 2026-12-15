@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from fastmcp import FastMCP
 from pydantic import Field
 
+from agent_core.catalog import ROOT, interactions
 from agent_core.console import Console
 from agent_core.domain import pages
 from agent_core.domain.stack import Layer, visible
@@ -29,10 +30,11 @@ state each opinion as a bet with its costs. When asked why the project works thi
 way, answer from those bets and show the relevant Bets or Flow block with
 render_inline rather than reciting it. The Ladder block explains the four levels of
 agent involvement; use it when asked how much the agent should or can do.
-Blocks: Summary, Layers and StackTable show the technology stack and accept layer
-(Protocols, Python, Web or All). Records, Bets, Flow and Ladder need a dataset from
-read_console.sources. Note holds text. Automations lists every automation and
-takes no dataset."""
+Use read_console.sources for required dataset names and read_console.layers for
+layer choices. Use only the following registered block types.
+""" + "\n".join(
+    f"{name} — {interactions(name).description}" for name in ROOT.allowed_children or ()
+)
 
 EDITS = """Change demo records with update_demo_status, update_eval_scenario or
 update_sync_demo only when asked. Read the current values first, with render_inline

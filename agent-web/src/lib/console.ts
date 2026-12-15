@@ -1,3 +1,4 @@
+import { limits } from "./limits";
 import { experimentSchema } from "./trials";
 import { tabHeaders } from "./tab";
 import { deskSchema, querySchema } from "./incidents";
@@ -13,41 +14,35 @@ import { deskSchema, querySchema } from "./incidents";
 import { CreateSurfaceMessageSchema } from "@a2ui/web_core/v1_0";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
+import { blockNames, CATALOG_ID } from "../catalog/gallery";
 import { recordCall } from "./wire";
 
 // Mirrors agent_core.definitions. `layer` and `dataset` are open strings: the
 // legal values arrive in the snapshot (`layers`, `sources`), not in this file.
 const block = z
   .object({
-    component: z.enum([
-      "Summary",
-      "Layers",
-      "StackTable",
-      "Records",
-      "Bets",
-      "Flow",
-      "Ladder",
-      "Note",
-      "Automations",
-      "Incidents",
-      "Experiments",
-      "Access",
-      "Procurement",
-      "Behaviour",
-    ]),
-    notify: z.enum(["stage", "wake"]),
-    text: z.string(),
+    component: z.enum(blockNames),
+    notify: z.enum(["stage", "wake"]).default("stage"),
+    text: z
+      .string()
+      .refine((text) => Array.from(text).length <= limits.note)
+      .default(""),
     dataset: z.string().nullish(),
     query: querySchema.nullish(),
     layer: z.string().nullish(),
   })
   .strict();
-const page = z.object({ title: z.string(), blocks: z.array(block) }).strict();
+const title = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => Array.from(value).length <= limits.title);
+const page = z.object({ title, blocks: z.array(block).max(limits.blocks).default([]) }).strict();
 export const groupSchema = z
   .object({
-    version: z.literal(1),
-    title: z.string(),
-    pages: z.array(page).nonempty(),
+    version: z.literal(1).default(1),
+    title,
+    pages: z.array(page).nonempty().max(limits.pages),
   })
   .strict();
 export type Group = z.infer<typeof groupSchema>;
@@ -175,45 +170,43 @@ export function uniqueWorkbenchTitle(
   view: Pick<View, "groups" | "archived">,
 ): string {
   const taken = new Set([...view.groups, ...(view.archived ?? [])]);
-  const clean = base.trim().slice(0, 64) || "Untitled workbench";
+  const clean = Array.from(base.trim()).slice(0, limits.title).join("") || "Untitled workbench";
   if (!taken.has(clean)) return clean;
   for (let n = 2; n < 1000; n++) {
     const suffix = ` ${n}`;
-    const candidate = clean.slice(0, 64 - suffix.length).trimEnd() + suffix;
+    const candidate =
+      Array.from(clean)
+        .slice(0, limits.title - suffix.length)
+        .join("")
+        .trimEnd() + suffix;
     if (!taken.has(candidate)) return candidate;
   }
-  return clean.slice(0, 56) + " " + Date.now().toString().slice(-6);
+  return (
+    Array.from(clean)
+      .slice(0, limits.title - 8)
+      .join("") +
+    " " +
+    Date.now().toString().slice(-6)
+  );
 }
 
-/** Tools that change the workspace and answer with a snapshot. */
-type WorkspaceTool =
-  | "open_page"
-  | "save_group"
-  | "add_component"
-  | "archive_group"
-  | "restore_group"
-  | "delete_group"
-  | "new_topic"
-  | "filter_stack"
-  | "select_technology"
-  | "save_automation"
-  | "delete_automation"
-  | "run_automation_now";
-type ConversationTool =
-  | "start_conversation"
-  | "fork_conversation"
-  | "rename_conversation"
-  | "update_preview"
-  | "list_conversations"
-  | "read_conversation";
+/** A snapshot has a fresh A2UI identity. Local selections follow the page layout. */
+export function layoutKey(message?: View["surface"]) {
+  const create = message?.createSurface;
+  if (!create) return undefined;
+  const metadata = z
+    .object({ layout: z.string() })
+    .safeParse(create.metadata?.extensions?.fieldwork);
+  return metadata.success ? metadata.data.layout : create.surfaceId;
+}
 
-/**
- * How a block or shell control changes the workspace. The current revision is
- * added for the caller. Form tools are discovered at runtime (operations.ts),
- * so any tool name is accepted; the union keeps the known ones checked.
- */
+const A2UI = "org.a2ui/ui";
+const capabilities = { rendererCapabilities: { "1.0": { supportedCatalogIds: [CATALOG_ID] } } };
+const envelopes = z.object({ messages: z.tuple([CreateSurfaceMessageSchema]) });
+
+/** The MCP server owns the tool names, including dynamic form tools. */
 export type Action = (
-  name: WorkspaceTool | (string & {}),
+  name: string,
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -222,7 +215,17 @@ let connection: Promise<Client> | undefined;
 async function connect() {
   const client = new Client(
     { name: "agent-web", version: "0.1.0" },
-    { versionNegotiation: { mode: "auto" } },
+    {
+      versionNegotiation: { mode: "auto" },
+      extensions: [
+        {
+          id: A2UI,
+          setup(ctx) {
+            ctx.capability(capabilities);
+          },
+        },
+      ],
+    },
   );
   await client.connect(
     new StreamableHTTPClientTransport(new URL("/mcp/", location.origin), {
@@ -241,25 +244,32 @@ export function getClient() {
 }
 
 /** Call any MCP tool. Returns its structured content or throws its message. */
-export async function request(
-  name: Parameters<Action>[0] | ConversationTool | "read_console",
-  args: Record<string, unknown> = {},
-): Promise<unknown> {
+export async function request(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const started = performance.now();
-  const client = await getClient();
-  const result = await client.callTool({ name, arguments: args });
-  const ms = Math.round(performance.now() - started);
-  const entry = { caller: "you" as const, tool: name, args, ms };
-  if (result.isError) {
-    const error = Array.isArray(result.content) ? result.content[0] : undefined;
-    const raw = error?.type === "text" ? error.text : "Console operation failed";
-    const message = raw.replace(/^Error calling tool '[^']+':\s*/, "");
-    recordCall({ ...entry, error: message });
-    throw new Error(message);
+  const entry = { caller: "you" as const, tool: name, args };
+  const elapsed = () => Math.round(performance.now() - started);
+  try {
+    const client = await getClient();
+    const result = await client.callTool({ name, arguments: args, _meta: { a2ui: capabilities } });
+    if (result.isError) {
+      const error = Array.isArray(result.content) ? result.content[0] : undefined;
+      const raw = error?.type === "text" ? error.text : "Console operation failed";
+      throw new Error(raw.replace(/^Error calling tool '[^']+':\s*/, ""));
+    }
+    const payload = z.record(z.unknown()).parse(result.structuredContent);
+    const ui = result._meta?.[A2UI];
+    if (ui !== undefined) payload.surface = envelopes.parse(ui).messages[0];
+    recordCall({
+      ...entry,
+      ms: elapsed(),
+      revision: typeof payload.revision === "number" ? payload.revision : undefined,
+    });
+    return payload;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Console operation failed";
+    recordCall({ ...entry, ms: elapsed(), error: message });
+    throw error;
   }
-  const revision = (result.structuredContent as { revision?: unknown } | undefined)?.revision;
-  recordCall({ ...entry, revision: typeof revision === "number" ? revision : undefined });
-  return result.structuredContent;
 }
 
 /** Call a tool that answers with a snapshot, and validate it. */

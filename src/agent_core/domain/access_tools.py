@@ -108,7 +108,7 @@ def checked_role(ws: Workspace, person: str | None = None) -> Role:
 
 
 def register_access(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def inspect_access(person: str) -> Inspection:
         """Read active and removed permissions, impacts and requests for one person."""
         ws = console.store.read()

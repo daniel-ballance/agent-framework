@@ -17,7 +17,7 @@ Mode = Literal["manual", "ask", "memory", "decide"]
 
 
 def register_experiments(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "person"})
+    @server.tool(tags={OBSERVE, "person"}, annotations={"readOnlyHint": True})
     async def run_experiment(
         mode: Mode,
         level: Level = Level.ASSISTED,
@@ -70,7 +70,7 @@ def register_experiments(server: FastMCP, console: Console) -> None:
 
 
 def register_inspection(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "person"})
+    @server.tool(tags={OBSERVE, "person"}, annotations={"readOnlyHint": True})
     async def replay_behaviour(scene: int = 0, play: bool = False) -> Snapshot:
         """Replay one local script or inspect previously recorded provider traces."""
         from agent_core.behaviour import SCENES, run, saved
@@ -89,7 +89,7 @@ def register_inspection(server: FastMCP, console: Console) -> None:
         }
         return console.read().model_copy(update={"behaviour": data})
 
-    @server.tool(tags={OBSERVE, "person"})
+    @server.tool(tags={OBSERVE, "person"}, annotations={"readOnlyHint": True})
     async def describe_application() -> Snapshot:
         """Show the current example's instructions and actual filtered input schemas."""
         from agent_core.applications import active_application

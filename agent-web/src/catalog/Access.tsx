@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Clock } from "lucide-react";
@@ -77,18 +78,18 @@ function AccessWorkspace({
 
   async function switchRole(role: AccessRole) {
     if (role === data.role) return;
-    await runAction("switch_access_role", { role });
+    await runAction(GALLERY.Access.actions.switchRole, { role });
   }
 
   async function advanceClock() {
-    await runAction("manage_access", {
+    await runAction(GALLERY.Access.actions.manage, {
       action: "advance",
       ...(simulateFailure ? { simulate_failure: true } : {}),
     });
   }
 
   async function resetScenario() {
-    const ok = await runAction("manage_access", { action: "reset" });
+    const ok = await runAction(GALLERY.Access.actions.manage, { action: "reset" });
     if (ok) {
       setSimulateFailure(false);
     }
@@ -245,7 +246,7 @@ function AccessWorkspace({
               agentEnabled={agentEnabled}
               busy={busy}
               onAsk={ask}
-              onSubmitRequest={(args) => runAction("request_access_change", args)}
+              onSubmitRequest={(args) => runAction(GALLERY.Access.actions.requestChange, args)}
             />
           )}
         </div>
@@ -255,7 +256,7 @@ function AccessWorkspace({
             data={data}
             busy={busy}
             simulateFailure={simulateFailure}
-            onManage={(args) => runAction("manage_access", args)}
+            onManage={(args) => runAction(GALLERY.Access.actions.manage, args)}
           />
 
           {data.role === "manager" && data.can_approve && (
@@ -305,7 +306,9 @@ function AccessWorkspace({
                           type="button"
                           data-testid="access-revoke-operator"
                           disabled={busy}
-                          onClick={() => void runAction("manage_access", { action: "revoke" })}
+                          onClick={() =>
+                            void runAction(GALLERY.Access.actions.manage, { action: "revoke" })
+                          }
                         >
                           Revoke operator authority
                         </button>
@@ -314,7 +317,9 @@ function AccessWorkspace({
                           type="button"
                           data-testid="access-restore-operator"
                           disabled={busy}
-                          onClick={() => void runAction("manage_access", { action: "restore" })}
+                          onClick={() =>
+                            void runAction(GALLERY.Access.actions.manage, { action: "restore" })
+                          }
                         >
                           Restore operator authority
                         </button>
@@ -355,9 +360,9 @@ function AccessWorkspace({
   );
 }
 
-function AccessBlock() {
+function AccessBlock({ data }: { data: unknown }) {
   const app = useContext(ApplicationContext);
-  const parsed = accessSchema.safeParse(app?.view.application?.data);
+  const parsed = accessSchema.safeParse(data);
   if (!app || !parsed.success) {
     return <AccessFallback />;
   }
@@ -373,6 +378,7 @@ function AccessBlock() {
   );
 }
 
-export const access = createComponentImplementation({ name: "Access", schema: blockProps }, () => (
-  <AccessBlock />
-));
+export const access = createComponentImplementation(
+  { name: "Access", schema: blockProps },
+  ({ props }) => <AccessBlock data={props.data} />,
+);

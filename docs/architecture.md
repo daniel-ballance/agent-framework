@@ -22,12 +22,12 @@ The [MCP tools specification](https://modelcontextprotocol.io/specification/late
 | [FastMCP](https://gofastmcp.com/) | One registry for every read and every change. The browser connects over Streamable HTTP at `/mcp/`. The agent connects in process. |
 | [Pydantic AI](https://pydantic.dev/docs/ai/mcp/client/) | The agent loop, with the local MCP server as a capability and a second capability that supplies per-turn context. Tool schemas come from the same server. |
 | [AG-UI](https://pydantic.dev/docs/ai/integrations/ui/ag-ui/) | One chat run at `/ag-ui`: streamed text, tool progress, and a final state snapshot read back through `read_console`. |
-| [A2UI](https://a2ui.org/concepts/messages/) | A v1.0 surface for the open page: a flat component list and a bound data model. Data changes reuse the surface so focus and scroll survive. |
+| [A2UI](https://a2ui.org/concepts/messages/) | A v1.0 surface for the open page: a flat component list and a bound data model. React updates a mounted layout in place to retain focus and scroll. |
 | [React renderer](https://a2ui.org/reference/renderers/) | Implements this app's catalog. React also owns the shell, edit mode, panel sizes, focus and the file picker. |
 
 A click on a layer bar calls `filter_stack` with the revision the tab last saw. `Store.transact` opens a SQLite write transaction, refuses a stale revision, applies the change, appends an activity entry with the actor, and commits. The tool returns a `Snapshot`. An agent call runs the same function. The only difference is the actor recorded, which a Pydantic AI capability sets around each agent tool call.
 
-Workspace tools return `Snapshot` as MCP structured content and every chat run ends with it as AG-UI state. Read tools can also return typed evidence and proposal cards. Carrying the A2UI surface inside it is this project's convention. The browser validates it with Zod (`agent-web/src/lib/console.ts`) before anything renders.
+Workspace tools return `Snapshot` as MCP structured content and a successful chat run can send it as AG-UI state. Read tools can also return typed evidence and proposal cards. Carrying the A2UI surface inside it is this project's convention. The browser validates it with Zod (`agent-web/src/lib/console.ts`) before anything renders.
 
 In **Build it**, the **Wire** strip at the bottom of the app lists these calls as they happen, from both callers.
 
@@ -39,7 +39,7 @@ How much the agent does is a setting, `AGENT_CORE_LEVEL`, and each value is a co
 | --- | --- | --- | --- |
 | 0 | Human driven | Nothing. No model runs. | Every capability as a typed tool a person can call |
 | 1 | Human driven, agent assisted | Read the page, data, activity and conversations and show previews | The current view as data, an activity log with actors, a cursor per thread |
-| 2 | Agent driven, human supervised | Use the controls on existing pages | One tool surface for both callers, a revision on every write, visible actors |
+| 2 | Agent driven, human supervised | Use the controls on existing pages | One tool surface for both callers, a revision on every workspace write, visible actors |
 | 3 | Agent driven | Compose blocks and workbenches in Build it | A closed catalog, pages as data, structural limits |
 
 Every tool has one level tag. The agent view starts from an allowlist of permitted tags. Untagged tools and person-only tools stay hidden. Build it exposes the permission level and, at level 3, layout tools. The ordinary tour hides layout and conversation management tools. The incident lab offers only search and inspection, plus proposals at levels 2 and 3. The person's connection has every tool.
@@ -60,9 +60,21 @@ Whether anyone is watching is a separate question from the level. A turn in the 
 
 A workbench is a list of pages and a page is a list of blocks (`src/agent_core/definitions.py`). A block names a registered catalog component and for data-bound components a dataset from `domain.sources.SOURCES`. That is the whole saved and exported format. It carries no markup, URLs or tool names, so an imported or agent-written workbench cannot execute anything.
 
-`surface.project` compiles a page into a `createSurface` message. The app registers its own components with the official A2UI React renderer and does not register A2UI's [Basic Catalog](https://a2ui.org/specification/v1.0-basic-catalog-implementation-guide/). A component name the client has not registered does not render.
+### How Python learns what React can render
+
+A2UI 1.0 supports [custom catalogs](https://a2ui.org/concepts/components/) and allows a paired client and server to [agree on a catalog in advance](https://a2ui.org/reference/messages/). Fieldwork does this at build time. The API can validate stored workbenches and expose tool schemas before anyone opens a browser. Deploy the renderer and Python package together.
+
+`make export-catalog` loads the [registered React catalog](../agent-web/src/Surface.tsx) and writes the SDK's `Catalog.toJson()` document into the Python package. [The loader](../src/agent_core/catalog.py) uses the A2UI SDK to read the catalog ID, the root layout and its allowed children. The layout is structural. Only its children are valid `Block.component` values. Python still supplies the data and enforces dataset and query constraints.
+
+`surface.project` compiles a page into a `createSurface` message. The [protocol tests](../tests/test_a2ui.py) validate serialized pages and previews against the SDK's [A2UI 1.0 schemas](https://a2ui.org/specification/v1.0/schemas/) and strict message processor, resolve their data bindings and check the MCP input schemas. [The renderer test](../agent-web/src/a2ui.test.ts) checks the full export and sends Python a temporary catalog with one extra block. Each snapshot gets a fresh surface ID. When the local layout key and component definitions match, React updates the mounted surface's data model in place.
+
+The [MCP middleware](../src/agent_core/protocols.py) checks the renderer capabilities on each stateless call. When the client advertises the packaged catalog, successful surface results also carry a self-contained message in `_meta["org.a2ui/ui"].messages`. Other clients retain text and structured results. The server never installs a client's catalog. [Transport tests](../tests/test_protocols.py) cover both negotiation and fallback.
+
+The export also writes the Pydantic `Group` schema to the browser for file validation and editor limits. [Protocol checks and review guidance](protocols.md) explain which contracts come from the SDKs and which apply locally.
 
 Built-in workbenches come from code and are locked. Custom ones are stored in the workspace. Both callers author them with `save_group`, `add_component`, `archive_group`, `restore_group` and `delete_group`. A block can follow the page filter or pin its own. Opening a page clears temporary filters and selection; the browser keeps them in each history entry and restores them through one revision-checked `open_page` call.
+
+The MCP Tool Registry now has one row per registered tool. It keeps the column names used by saved automation conditions. `Tools` holds a single tool name, `Group` combines the audience and level tag, and `Contract` contains the tool description. On load, Fieldwork translates previous group names, tool lists and contract text into tool names. The same migration handles the old descriptions in **Tools by Level**. Only registered tools can match. A saved threshold of two groups still requires two distinct groups, and previously reported groups count as handled. The next workspace change persists the translated filters. Reading the page or checking the clock leaves the workspace revision unchanged.
 
 ## Row actions from tool schemas
 
