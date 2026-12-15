@@ -1,7 +1,7 @@
 import { GALLERY } from "./gallery";
 import { Experience } from "../Modes";
 import { task } from "../Study";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
 import { LabContext, filterSummary } from "../LabContext";
@@ -20,6 +20,7 @@ import {
   type Query,
 } from "../lib/incidents";
 import { blockProps } from "./shared";
+import { useBusy, useShared } from "./state";
 import "../styles/incidents.css";
 
 export const dataSchema = z.object({
@@ -29,34 +30,43 @@ export const dataSchema = z.object({
 });
 
 function Update({ row }: { row: Incident }) {
-  const [field, setField] = useState<Proposal["field"]>("owner");
-  const [proposal, setProposal] = useState<Proposal>();
-  const [busy, setBusy] = useState(false);
-  const [issue, setIssue] = useState("");
-  const values = field === "owner" ? owners : statuses;
+  const [field, setField] = useShared("Incidents", "field", "owner" as Proposal["field"]);
+  const [proposal, setProposal] = useShared(
+    "Incidents",
+    "proposal",
+    undefined as Proposal | undefined,
+  );
+  const [draft, setDraft] = useShared("Incidents", "draft", "");
+  const [busy, work] = useBusy();
+  const [issue, setIssue] = useShared("Incidents", "problem", "");
+  const values: readonly string[] = field === "owner" ? owners : statuses;
+  const current = field === "note" ? undefined : row[field];
+  const choices = values.filter((v) => v !== current);
+  // A choice that the record has since taken falls back to the first one left.
+  const entered = field === "note" || choices.includes(draft) ? draft : (choices[0] ?? "");
   if (proposal) return <Decision proposal={proposal} onDone={() => setProposal(undefined)} />;
   return (
     <form
       className="lab-update"
       onSubmit={async (e) => {
         e.preventDefault();
-        const value = String(new FormData(e.currentTarget).get("value")).trim();
+        const value = entered.trim();
         if (!value) {
           setIssue("Enter a work note.");
           return;
         }
-        setBusy(true);
         setIssue("");
-        try {
-          const draft = reviewSchema.parse(
-            await request(GALLERY.Incidents.actions.propose, { record: row.id, field, value }),
-          );
-          setProposal(draft.proposal);
-        } catch {
-          setIssue("Couldn’t prepare the change. Check the current value and try again.");
-        } finally {
-          setBusy(false);
-        }
+        await work(async () => {
+          try {
+            const review = reviewSchema.parse(
+              await request(GALLERY.Incidents.actions.propose, { record: row.id, field, value }),
+            );
+            setProposal(review.proposal);
+            setDraft("");
+          } catch {
+            setIssue("Couldn’t prepare the change. Check the current value and try again.");
+          }
+        });
       }}
     >
       <label>
@@ -66,6 +76,7 @@ function Update({ row }: { row: Incident }) {
           value={field}
           onChange={(e) => {
             setIssue("");
+            setDraft("");
             setField(e.target.value as Proposal["field"]);
           }}
         >
@@ -77,17 +88,22 @@ function Update({ row }: { row: Incident }) {
       {field === "note" ? (
         <label>
           Work note
-          <textarea required name="value" rows={2} maxLength={500} />
+          <textarea
+            required
+            name="value"
+            rows={2}
+            maxLength={500}
+            value={entered}
+            onChange={(e) => setDraft(e.target.value)}
+          />
         </label>
       ) : (
         <label>
           {field === "owner" ? "New owner" : "New status"}
-          <select key={field + row.version} name="value">
-            {values
-              .filter((v) => v !== row[field])
-              .map((v) => (
-                <option key={v}>{v}</option>
-              ))}
+          <select name="value" value={entered} onChange={(e) => setDraft(e.target.value)}>
+            {choices.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
           </select>
         </label>
       )}
@@ -152,7 +168,7 @@ function Queue({ data }: { data: unknown }) {
   const mode = useContext(Experience);
   const lab = useContext(LabContext);
   const live = model.live && lab?.view.desk ? lab : null;
-  const [reset, setReset] = useState(false);
+  const [reset, setReset] = useShared("Incidents", "confirmingReset", false);
   const query = live?.selection.query ?? model.query;
   const rows = matches(model.rows, query);
   const row = model.rows.find((r) => r.id === live?.selection.selected);

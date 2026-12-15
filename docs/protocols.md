@@ -6,8 +6,8 @@ dependency, exercise its public API against serialized examples from this projec
 Keep a rejected example next to the successful one. If the SDK accepts something
 Fieldwork forbids, name the local rule and explain the consequence it prevents.
 
-The Make targets also run `make lint-protocols`. It checks Python SDK calls and
-literal tool names in renderers. Its rules recognize the call patterns used in
+The Make targets also run `make lint-protocols`. It checks Python SDK calls,
+literal tool names in renderers and where renderers keep state. Its rules recognize the call patterns used in
 this repository. When adding a wrapper or a new entry point, extend the lint
 fixtures and test the actual effect through the SDK.
 
@@ -19,6 +19,7 @@ fixtures and test the actual effect through the SDK.
 | [MCP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) and FastMCP | [Registry and HTTP tests](../tests/test_protocols.py) check origins, JSON Schemas, annotations, registered actions, sample structured results and [A2UI extension](https://a2ui.org/specification/v1.0-mcp-extension-specification/) negotiation. [Level tests](../tests/test_levels.py) exercise scoped tool visibility. |
 | [AG-UI](https://docs.ag-ui.com/concepts/events) | [Scripted runs](../tests/test_console.py) exercise SDK events, state, nested Code Mode custom events and stale changes. [Client tests](../agent-web/src/protocols.test.ts) correlate results by call ID, including missing, failed, reordered, Code Mode (`code_mode_call`/`code_mode_progress`) and deferred `ask_user_question` resume flows. Ending a tool's arguments does not establish success. |
 | Pydantic and Zod | [Boundary tests](../tests/test_conventions.py) reject validation bypasses and unknown settings. [Portable file tests](../agent-web/src/portable.test.ts) compare imports with real Pydantic output, including defaults, Unicode, dataset constraints and a fully escaped maximum layout. Snapshot keys must match the browser parser. |
+| Block state | [Renderer tests](../agent-web/src/catalog/state.test.tsx) run the lint against each place a value could hide from the agent, check what `useShared` collects and send it through Pydantic. [Server tests](../tests/test_shared_state.py) refuse undeclared names and check what the agent is told. |
 | Pydantic AI and Harness | [Budget tests](../tests/test_instrumentation.py) and [capability tests](../tests/test_capabilities.py) exercise Code Mode with declarative speculation, deferred `AskUser` pause/resume validation, SQLite memory and conversation search, guardrails, loop detection, retries, fallback and usage limits. [History](../tests/test_history.py), [recovery](../tests/test_recovery.py) and [provider](../tests/test_providers.py) tests exercise turn budgets, replay and local CLI fixtures. Normal tests disable outbound model requests through the SDK. |
 | Pydantic Evals | [Parity cases](../tests/test_parity.py) compare direct and agent effects including actor attribution. [Incident cases](../tests/test_practice.py) exercise a failing evaluation through the same dataset runner as `make evaluate`. Missing cases or broken evaluators must fail the run. |
 | [Logfire and OpenTelemetry](https://pydantic.dev/docs/ai/integrations/logfire/) | [A local Logfire instance](../tests/test_instrumentation.py) records a real Pydantic AI run in memory. The test checks agent, chat and tool span relationships, usage, tool identity and omission of prompt, completion and tool payloads. |
@@ -34,6 +35,10 @@ fixtures and test the actual effect through the SDK.
   `createSurface` per successful UI result. Keep text and structured content useful
   for clients without that catalog. `Snapshot.surface` also serves AG-UI state.
   Streaming surface patches and generic action dispatch would need their own tests.
+- A renderer keeps a person's unsaved input in `useShared` under a name the gallery
+  declares. Check that the meaning is accurate and that the value is safe to show
+  the agent in every role that can see the block. The lint proves where state is
+  held. It cannot prove that a value sent as too large was worth sending smaller.
 - Decide whether an interaction belongs to a form discovered through `tools/list`
   or to a named catalog action. Check that the action is appropriate for every
   role that can see the block. Detached previews must not disclose private records.

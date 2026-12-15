@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import axe from "axe-core";
-import { PrimitiveSettings } from "./catalog/PrimitiveSettings";
+import { PrimitiveSettings } from "./PrimitiveSettings";
 import { AgentLevel, OpenThread } from "./catalog/shared";
 import { LabContext, useIncidentSelection } from "./LabContext";
 import { ChatContext } from "./ChatTools";

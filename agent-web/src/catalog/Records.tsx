@@ -1,10 +1,11 @@
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { ApplicationContext } from "../ApplicationContext";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
 import { formBinding, operations, type Operation } from "../lib/operations";
 import type { Action, Block } from "../lib/console";
 import { Actions, blockProps, RecordFocus } from "./shared";
+import { useBusy, useLoaded, useShared } from "./state";
 
 /**
  * Records: a named table. When the table is live (it carries a revision) and a
@@ -20,11 +21,8 @@ export const reportSchema = z.object({
   // Present only on a page. Preview cards are snapshots and offer no actions.
   revision: z.number().nullish(),
 });
-type Edit = {
-  operation: Operation;
-  revision: number;
-  values: Record<string, string>;
-};
+type Editing = { tool: string; revision: number; values: Record<string, string> };
+type Edit = Editing & { operation: Operation };
 type Actions = { act: Action; notify: Block["notify"] };
 
 function OperationForm({
@@ -38,12 +36,22 @@ function OperationForm({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [saving, save] = useBusy();
+  const [error, setError] = useShared("Records", "problem", null as string | null);
   const { operation, revision, values } = edit;
   const { key, columns } = formBinding(operation);
   const { properties, required } = operation.inputSchema;
   const target = values[columns[key]!]!;
+  const fields = Object.entries(properties).filter(([name]) => name !== "revision" && name !== key);
+  const [draft, setDraft] = useShared("Records", "draft", () =>
+    Object.fromEntries(
+      fields.map(([name, field]) => {
+        const start = values[columns[name]!] ?? "";
+        // A select shows its first option when the row holds another value.
+        return [name, field.enum && !field.enum.includes(start) ? (field.enum[0] ?? "") : start];
+      }),
+    ),
+  );
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -66,7 +74,7 @@ function OperationForm({
           const data = new FormData(e.currentTarget);
           // The revision from when the dialog opened: a newer change wins.
           const args: Record<string, unknown> = { revision, [key]: target };
-          const changed = [];
+          const changed: string[] = [];
           for (const [name, value] of data) {
             args[name] = properties[name]?.type === "integer" ? Number(value) : value;
             const column = columns[name]!;
@@ -76,31 +84,31 @@ function OperationForm({
             setError("Choose at least one different value.");
             return;
           }
-          setSaving(true);
-          if (await act(operation.name, args, notify)) {
-            ref.current?.close(target + " · " + changed.join(", "));
-          } else {
-            setError(
-              "Couldn’t save changes. Close and reopen the form to check the latest values.",
-            );
-          }
-          setSaving(false);
+          await save(async () => {
+            if (await act(operation.name, args, notify)) {
+              ref.current?.close(target + " · " + changed.join(", "));
+            } else {
+              setError(
+                "Couldn’t save changes. Close and reopen the form to check the latest values.",
+              );
+            }
+          });
         }}
       >
         <h1 id={id}>
           {operation.title} · {target}
         </h1>
         <p>{operation.description}</p>
-        {Object.entries(properties).map(([name, field]) => {
-          if (name === "revision" || name === key) return null;
+        {fields.map(([name, field]) => {
           const column = columns[name]!;
           const control = {
             name,
             id: id + name,
-            defaultValue: values[column],
             required: required.includes(name),
             "aria-describedby": field.description ? id + name + "-hint" : undefined,
           };
+          const value = draft[name] ?? "";
+          const change = (next: string) => setDraft({ ...draft, [name]: next });
           return (
             <div key={name}>
               <label htmlFor={control.id}>
@@ -108,7 +116,7 @@ function OperationForm({
                 {control.required && <small>Required</small>}
               </label>
               {field.enum ? (
-                <select {...control}>
+                <select {...control} value={value} onChange={(e) => change(e.target.value)}>
                   {field.enum.map((value) => (
                     <option key={value}>{value}</option>
                   ))}
@@ -116,6 +124,8 @@ function OperationForm({
               ) : (
                 <input
                   {...control}
+                  value={value}
+                  onChange={(e) => change(e.target.value)}
                   type={field.type === "integer" ? "number" : "text"}
                   min={field.minimum}
                   max={field.maximum}
@@ -154,29 +164,19 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
         }
       : shared;
   const caption = useId();
-  const [available, setAvailable] = useState<Operation[]>([]);
-  const [edit, setEdit] = useState<Edit>();
-  const [receipt, setReceipt] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useShared("Records", "editing", null as Editing | null);
+  const [receipt, setReceipt] = useShared("Records", "receipt", null as string | null);
   const live = revision != null;
-  useEffect(() => {
-    if (!dataset || !live) return;
-    let disposed = false;
-    void operations().then(
-      (forms) => {
-        if (!disposed) setAvailable(forms.get(dataset) ?? []);
-      },
-      () => {
-        if (!disposed) setFailed(true);
-      },
-    );
-    return () => {
-      disposed = true;
-    };
-  }, [dataset, live]);
+  const forms = useLoaded(dataset && live ? dataset : null, async () =>
+    dataset ? ((await operations()).get(dataset) ?? []) : [],
+  );
+  const available = forms.value ?? [];
+  const failed = forms.failed;
   const operation = available[0];
   const binding = operation && formBinding(operation);
-  useEffect(() => setReceipt(""), [revision]);
+  const opened = available.find((op) => op.name === editing?.tool);
+  const edit: Edit | null = editing && opened ? { ...editing, operation: opened } : null;
+  useEffect(() => setReceipt(null), [revision, setReceipt]);
   function actionButton(op: Operation, values: Record<string, string>) {
     const spec = formBinding(op);
     const target = values[spec.columns[spec.key]!];
@@ -187,8 +187,8 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
         type="button"
         aria-label={op.title + " · " + target}
         onClick={() => {
-          setReceipt("");
-          setEdit({ operation: op, revision, values });
+          setReceipt(null);
+          setEditing({ tool: op.name, revision, values });
         }}
       >
         {op.title}
@@ -273,7 +273,7 @@ export function Report({ data, act, notify }: Actions & { data: unknown }) {
           act={act}
           notify={notify}
           close={(message) => {
-            setEdit(undefined);
+            setEditing(null);
             if (message) setReceipt(message);
           }}
         />

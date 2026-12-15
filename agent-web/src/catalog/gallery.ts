@@ -10,6 +10,11 @@ type Entry = {
   description: string;
   binding: string;
   actions: Record<string, string>;
+  /**
+   * What the block holds before any tool saves it, and what each value means.
+   * `useShared` sends these with the next turn (catalog/state.ts).
+   */
+  state?: Record<string, string>;
   forms?: boolean;
   queueFilter?: true;
   /** Which settings the block takes. Python rejects any other (definitions.py). */
@@ -75,6 +80,12 @@ export const GALLERY = {
     description: "A named table, with row actions where a tool offers them.",
     binding: "/dataN",
     actions: {},
+    state: {
+      editing: "The row whose form is open, with the values it started from",
+      draft: "Values entered in the open form and not yet saved",
+      problem: "The message shown when the open form could not be saved",
+      receipt: "The confirmation shown after the last saved change",
+    },
     forms: true,
     settings: ["notify"],
     setup: true,
@@ -110,6 +121,17 @@ export const GALLERY = {
     description: "Try six ways people and assistants work together on a sample incident.",
     binding: "Local copy",
     actions: { run: "run_experiment" },
+    state: {
+      lesson: "Which of the six exercises is open, counting from 0",
+      level: "The assistant level chosen for the exercise",
+      owner: "The owner chosen in the exercise form",
+      selected: "The incident selected for the exercise, or empty for none",
+      manual: "The result of the form the person submitted",
+      result: "The result of the last assistant run",
+      runs: "The assistant's results at each level tried",
+      problem: "The message shown when an exercise could not finish",
+      outcome: "The one-line outcome announced after the last run",
+    },
   },
   Procurement: {
     title: "Procurement",
@@ -123,12 +145,21 @@ export const GALLERY = {
       decide: "decide_renewals",
       simulate: "simulate_purchasing",
     },
+    state: {
+      search: "Search text entered and not yet submitted",
+      excluded: "Contracts unticked from the batch being prepared",
+    },
   },
   Behaviour: {
     title: "Agent behaviour lab",
     description: "Replay messy conversations and check what actually changed.",
     binding: "Local copy",
     actions: { replay: "replay_behaviour" },
+    state: {
+      scene: "Which conversation is chosen, counting from 0",
+      report: "Which run of that conversation is shown, counting from 0",
+      plays: "How many times the person has replayed the conversation",
+    },
   },
   Access: {
     title: "Access review",
@@ -138,6 +169,13 @@ export const GALLERY = {
       switchRole: "switch_access_role",
       requestChange: "request_access_change",
       manage: "manage_access",
+    },
+    state: {
+      simulateFailure: "Whether the next clock advance is set to fail",
+      chosen: "Permissions ticked for a removal request not yet submitted",
+      timing: "When the drafted removal would take effect",
+      reviewing: "Whether the person is on the review step before submitting",
+      problem: "The message shown when the drafted request is incomplete",
     },
   },
   Incidents: {
@@ -155,12 +193,23 @@ export const GALLERY = {
       undo: "undo_incident",
       save: "save_group",
     },
+    state: {
+      field: "Which field the update form is set to change",
+      draft: "The new value entered in the update form",
+      proposal: "A prepared change waiting for the person's decision",
+      problem: "The message shown when a change could not be prepared or decided",
+      uncertain: "Whether the outcome of the last decision is unknown",
+      saved: "The workbench the filtered queue was just saved as",
+      confirmingReset: "Whether the person is being asked to confirm a reset",
+      card: "The latest result shown in an incident chat card",
+    },
   },
   Automations: {
     title: "Automations",
     description: "Scheduled checks, what matches now and how the last run went.",
     binding: "/dataN",
     actions: { save: "save_automation", remove: "delete_automation", run: "run_automation_now" },
+    state: { deleting: "The automation the person is being asked to confirm deleting" },
   },
   ...primitives,
 } as const satisfies Record<string, Entry>;

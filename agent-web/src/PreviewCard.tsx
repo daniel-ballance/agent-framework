@@ -211,7 +211,7 @@ export function PreviewCard({
       aria-busy={busy}
     >
       {block.component === "Summary" && <h3 className="preview-title">{title}</h3>}
-      <Surface message={surface} act={interact} />
+      <Surface message={surface} act={interact} card />
       {changed && (
         <p className="preview-change" role="status">
           Original · {original.block.layer ?? "All layers"}

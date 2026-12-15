@@ -1,5 +1,6 @@
 import { GALLERY } from "./catalog/gallery";
-import { useContext, useState } from "react";
+import { useContext } from "react";
+import { useBusy, useShared } from "./catalog/state";
 import { LabContext, filterSummary } from "./LabContext";
 import { request, uniqueWorkbenchTitle } from "./lib/console";
 import {
@@ -25,8 +26,8 @@ function timestamp(at: string) {
 
 export function SaveQueue({ query }: { query: Query }) {
   const lab = useContext(LabContext);
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState("");
+  const [busy, work] = useBusy();
+  const [saved, setSaved] = useShared("Incidents", "saved", "");
   if (!lab) return null;
   const { view, act } = lab;
   const pinned =
@@ -37,8 +38,7 @@ export function SaveQueue({ query }: { query: Query }) {
   if (pinned) return <small role="status">Saved view · {view.group?.title}</small>;
   const name = uniqueWorkbenchTitle(queryTitle(query), view);
   async function save() {
-    setBusy(true);
-    try {
+    await work(async () => {
       if (
         await act(GALLERY.Incidents.actions.save, {
           group: {
@@ -51,9 +51,7 @@ export function SaveQueue({ query }: { query: Query }) {
         setSaved(name);
         lab?.reveal();
       }
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   return saved && view.groups.includes(saved) ? (
     <span role="status">Saved as {saved}</span>
@@ -81,8 +79,8 @@ export function Notes({ row }: { row: Incident }) {
 
 export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?: () => void }) {
   const lab = useContext(LabContext);
-  const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
+  const [busy, work] = useBusy();
+  const [uncertain, setUncertain] = useShared("Incidents", "uncertain", false);
   const desk = lab?.view.desk;
   if (!lab || !desk) return null;
   const receipt = desk.receipts[p.operation];
@@ -91,15 +89,12 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
   const verb = p.field === "owner" ? "Assign" : p.field === "status" ? "Change status" : "Add note";
   const { act, refresh } = lab;
   async function decide(confirm: boolean, undo = false) {
-    setBusy(true);
-    try {
+    await work(async () => {
       const ok = undo
         ? await act(GALLERY.Incidents.actions.undo, { operation: p.operation })
         : await act(GALLERY.Incidents.actions.decide, { proposal: p, confirm });
       setUncertain(!ok);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   const outcome =
     receipt?.result === "cancelled"
@@ -204,9 +199,11 @@ export function Decision({ proposal: p, onDone }: { proposal: Proposal; onDone?:
 
 export function IncidentCard({ original }: { original: Card }) {
   const lab = useContext(LabContext);
-  const [result, setResult] = useState(original);
-  const [issue, setIssue] = useState("");
-  const [busy, setBusy] = useState(false);
+  // The transcript already holds the original. Only a refresh is news.
+  const [refreshed, setResult] = useShared("Incidents", "card", null as Card | null);
+  const result = refreshed ?? original;
+  const [issue, setIssue] = useShared("Incidents", "problem", "");
+  const [busy, work] = useBusy();
   if (!lab) return null;
   if (!lab.view.desk)
     return (
@@ -233,20 +230,19 @@ export function IncidentCard({ original }: { original: Card }) {
   if (result.kind === "proposal") return <Decision proposal={result.proposal} />;
   const rows = result.kind === "results" ? result.rows : [result.row];
   async function refresh() {
-    setBusy(true);
     setIssue("");
-    try {
-      if (result.kind === "proposal") return;
-      const data =
-        result.kind === "results"
-          ? await request(GALLERY.Incidents.actions.find, { query: result.query })
-          : await request(GALLERY.Incidents.actions.inspect, { record: result.row.id });
-      setResult(cardSchema.parse(data));
-    } catch {
-      setIssue("Couldn’t refresh. The previous result is still here.");
-    } finally {
-      setBusy(false);
-    }
+    await work(async () => {
+      try {
+        if (result.kind === "proposal") return;
+        const data =
+          result.kind === "results"
+            ? await request(GALLERY.Incidents.actions.find, { query: result.query })
+            : await request(GALLERY.Incidents.actions.inspect, { record: result.row.id });
+        setResult(cardSchema.parse(data));
+      } catch {
+        setIssue("Couldn’t refresh. The previous result is still here.");
+      }
+    });
   }
   return (
     <section className="lab-card" aria-label="Incident result">

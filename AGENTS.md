@@ -60,6 +60,8 @@ Start with the Python domain package for content and policy. The practice applic
 | `src/agent_core/api.py` | FastAPI: mounts `/mcp` and `/ag-ui`. The only module that imports FastAPI | You add transport, auth or middleware |
 | `src/agent_core/providers/` | Model selection and subscription CLI adapters | You add a provider |
 | `agent-web/src/catalog/` | One React renderer per block type, the block gallery, their shared context | You add or restyle a block |
+| `agent-web/src/catalog/state.ts` | `useShared`, `useBusy` and `useLoaded`: the only place a renderer keeps state | A block needs to remember something |
+| `agent-web/lint-state.mjs` | The rules that keep renderer state where the agent is told about it | You approve a package or a shell module for renderers |
 | `agent-web/src/lib/` | Framework-free client code: the MCP client and Zod mirror of `Snapshot` (`console.ts`), routes, notes, the wire log | The snapshot or a tool changes |
 | `agent-web/src/*.tsx`, `use*.ts` | The shell: navigation, edit mode, agent drawer, conversations, wire log | You change console behaviour, not content |
 | `agent-web/src/styles/` | `base.css` tokens and shell, `catalog.css` blocks, one file per feature | With the component it styles |
@@ -75,6 +77,14 @@ Start with the Python domain package for content and policy. The practice applic
   for the person and recheck authority when committing.
 - Keep shared records in the workspace, tab-specific navigation and practice roles
   in server-side visits, and transient UI choices in the browser.
+- **A block holds nothing the agent is not told.** In a renderer, keep any value a
+  person can set in `useShared` and declare its name and meaning under `state` in
+  `catalog/gallery.ts`. It is sent with the next turn. Use `useBusy` for a flag
+  around work and `useLoaded` for a tool result. `make lint-protocols` rejects
+  `useState`, refs that hold values, browser storage, uncontrolled fields and
+  unapproved packages in `catalog/` and in any shell module a renderer imports.
+  Python refuses a name the catalog does not declare. Never work around the lint
+  with a new shell module. Move the value into `useShared` or into a tool.
 - Keep page definitions declarative. Use the catalog for rendering and the
   server for data and tool bindings. Treat model and imported content as untrusted.
 - A scheduled report must leave open forms valid. A person's approval belongs

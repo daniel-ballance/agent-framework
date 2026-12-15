@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
+import { useShared } from "./state";
 import { AlertTriangle, ShieldAlert, User, Users } from "lucide-react";
 import {
   grantRequestTags,
@@ -78,11 +79,17 @@ function GrantBody({ grant }: { grant: Grant }) {
 
 export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmitRequest }: Props) {
   const baseId = useId();
-  const [draftIds, setDraftIds] = useState<string[]>([]);
+  const [draftIds, setDraftIds] = useShared("Access", "chosen", [] as string[]);
   const atFriday = data.now.startsWith("Friday");
-  const [timing, setTiming] = useState<RequestTiming>(atFriday ? "now" : "friday");
-  const [reviewing, setReviewing] = useState(false);
-  const [validationError, setValidationError] = useState("");
+  const [timing, setTiming] = useShared("Access", "timing", (): RequestTiming =>
+    atFriday ? "now" : "friday",
+  );
+  const [reviewing, setReviewing] = useShared("Access", "reviewing", false);
+  const [validationError, setValidationError] = useShared(
+    "Access",
+    "problem",
+    null as string | null,
+  );
   const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const activeGrants = person.grants.filter((grant) => grant.active);
@@ -110,7 +117,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
   }, [isReviewOpen]);
 
   function toggleGrant(grantId: string) {
-    setValidationError("");
+    setValidationError(null);
     setDraftIds((prev) =>
       prev.includes(grantId) ? prev.filter((id) => id !== grantId) : [...prev, grantId],
     );
@@ -121,7 +128,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
       setValidationError("Select at least one active grant to remove before reviewing.");
       return;
     }
-    setValidationError("");
+    setValidationError(null);
     setReviewing(true);
   }
 
@@ -140,7 +147,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
     if (ok) {
       setDraftIds([]);
       setReviewing(false);
-      setValidationError("");
+      setValidationError(null);
     }
   }
 
@@ -291,7 +298,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                         data-testid="access-select-unusual"
                         disabled={busy}
                         onClick={() => {
-                          setValidationError("");
+                          setValidationError(null);
                           setDraftIds(activeUnusualIds);
                         }}
                       >
@@ -303,7 +310,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                       data-testid="access-select-all"
                       disabled={busy}
                       onClick={() => {
-                        setValidationError("");
+                        setValidationError(null);
                         setDraftIds(activeGrants.map((grant) => grant.id));
                       }}
                     >
@@ -315,7 +322,7 @@ export function AccessDetail({ person, data, agentEnabled, busy, onAsk, onSubmit
                         data-testid="access-clear-selection"
                         disabled={busy}
                         onClick={() => {
-                          setValidationError("");
+                          setValidationError(null);
                           setDraftIds([]);
                         }}
                       >

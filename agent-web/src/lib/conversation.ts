@@ -11,6 +11,7 @@ import {
   type ToolName,
   type View,
 } from "./console";
+import { pageState } from "./shared";
 import { recordCall, type WireEntry } from "./wire";
 
 export type Target = { key: string; role: string; selected: string | null };
@@ -190,9 +191,12 @@ export async function runTurn(
     .slice(-12)
     .map(([callId, { block, selected }]) => ({ callId, block, selected }));
   const parsed = new Map<string, Preview>();
+  // What the blocks hold that no tool has saved (catalog/state.ts).
+  const shared = pageState.entries();
   agent.setState({
     ...context,
     revision,
+    ...(shared.length ? { shared } : {}),
     ...(previews.length ? { previews } : {}),
     ...(title ? { title } : {}),
   });

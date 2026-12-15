@@ -268,6 +268,7 @@ name its options. The server generates component IDs and data bindings.
 
 Input values survive refreshes of the same mounted layout. They disappear on
 reset or when the surface is replaced. The button only resets local inputs.
+The SDK renderers hold these values, so the agent is not told them.
 The icon shows an information symbol. URL-based media, custom events and
 arbitrary data paths are outside this portable format.
 
@@ -283,13 +284,20 @@ React supplies the block names, schemas and catalog ID to Python.
    List in `settings` which of `layer`, `notify` and `text` the block takes. The editor
    offers only those, the agent is told about them, and Python refuses any other. Set
    `setup` when a new block should open its settings straight away.
-3. Run `make export-catalog`. Review and commit the generated `src/agent_core/catalog.json`
+3. Keep anything the block remembers in the hooks from `catalog/state.ts`. A value a
+   person can set goes in `useShared("YourBlock", "name", initial)`, with the name and
+   its meaning under `state` in the gallery entry. The agent receives it with the next
+   turn. `useBusy` covers a flag around work and `useLoaded` a tool result. Give every
+   `input`, `select` and `textarea` a `value` or `checked` from that state.
+   `make lint-protocols` fails on `useState`, a ref that holds a value, browser storage
+   or an uncontrolled field, and on a declared name that no renderer holds.
+4. Run `make export-catalog`. Review and commit the generated `src/agent_core/catalog.json`
    and `agent-web/src/lib/portable.json` alongside the renderer. Restart the API to reload it and rebuild MCP tool schemas.
-4. If it uses named data, add its datasets to `SOURCES`. The model you register is
+5. If it uses named data, add its datasets to `SOURCES`. The model you register is
    dumped to JSON and handed to the renderer as `props.data`.
-5. Style it in `agent-web/src/styles/catalog.css` with container queries. A block renders
+6. Style it in `agent-web/src/styles/catalog.css` with container queries. A block renders
    full width on a page and narrow in a chat card.
-6. Add a render assertion to `agent-web/src/Surface.test.tsx` and run `make check-protocols`.
+7. Add a render assertion to `agent-web/src/Surface.test.tsx` and run `make check-protocols`.
    The check compares the full catalog with the renderer's advertised capabilities
    and tests a new component in a temporary catalog to catch a hard-coded server list.
 

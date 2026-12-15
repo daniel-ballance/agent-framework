@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { blockSettings, primitiveNames, primitives } from "./gallery";
-import { withinBudget, type Primitive } from "../lib/console";
-import { limits } from "../lib/limits";
+import { blockSettings, primitiveNames, primitives } from "./catalog/gallery";
+import { withinBudget, type Primitive } from "./lib/console";
+import { limits } from "./lib/limits";
 
 function Fields({
   item,

@@ -101,9 +101,10 @@ fmt: ## Auto-format source and Markdown files
 	$(PNPM) --dir agent-web run fmt
 	$(UV) run rumdl fmt .
 
-lint-protocols: ## Check Python SDK call sites and renderer action references
+lint-protocols: ## Check Python SDK call sites, renderer action references and renderer state
 	$(UV) run --locked python scripts/lint_protocols.py
 	$(PNPM) --dir agent-web run lint:actions
+	$(PNPM) --dir agent-web run lint:state
 
 test: lint-protocols ## Run test suite (override via PYTEST_ARGS="-k ...")
 	$(UV) run pytest $(PYTEST_ARGS)
@@ -111,11 +112,12 @@ test: lint-protocols ## Run test suite (override via PYTEST_ARGS="-k ...")
 
 check-protocols: lint-protocols ## Check wire contracts and SDK conventions without live providers
 	$(PNPM) --dir agent-web exec vitest run src/lib/contract.test.ts src/a2ui.test.ts src/portable.test.ts src/protocols.test.ts \
-		src/Surface.test.tsx src/Access.test.tsx src/Conversation.test.tsx src/WireLog.test.tsx src/AskUserCard.test.tsx
+		src/Surface.test.tsx src/Access.test.tsx src/Conversation.test.tsx src/WireLog.test.tsx src/AskUserCard.test.tsx \
+		src/catalog/state.test.tsx
 	$(UV) run --locked pytest tests/test_a2ui.py tests/test_protocols.py tests/test_registry_rules.py tests/test_conventions.py \
 		tests/test_console.py tests/test_levels.py tests/test_operations.py tests/test_parity.py \
 		tests/test_instrumentation.py tests/test_providers.py tests/test_recovery.py tests/test_capabilities.py \
-		tests/test_capabilities_interactive.py \
+		tests/test_capabilities_interactive.py tests/test_shared_state.py \
 		tests/test_domain.py::test_shared_contract_matches_registered_mcp_and_models tests/test_domain.py::test_every_tool_declares_one_level_and_the_content_agrees \
 		tests/test_history.py::test_each_turn_gets_its_own_request_budget \
 		tests/test_history.py::test_agent_resolves_a_selected_row_from_mcp_discovery \

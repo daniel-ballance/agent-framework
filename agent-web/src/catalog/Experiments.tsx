@@ -1,7 +1,8 @@
 import { GALLERY } from "./gallery";
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { AgentLevel, blockProps } from "./shared";
+import { useBusy, useShared } from "./state";
 import { call } from "../lib/console";
 import type { Experiment, Turn } from "../lib/trials";
 import "../styles/experiments.css";
@@ -105,20 +106,28 @@ function Finish({ result }: { result: Experiment }) {
 
 function Lesson({ index }: { index: number }) {
   const limit = useContext(AgentLevel);
-  const [level, setLevel] = useState(Math.min(1, limit));
-  const [owner, setOwner] = useState("Jo");
-  const [selected, setSelected] = useState("INC003");
-  const [manual, setManual] = useState<Experiment>();
-  const [result, setResult] = useState<Experiment>();
-  const [runs, setRuns] = useState<Record<number, Experiment>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [level, setLevel] = useShared("Experiments", "level", Math.min(1, limit));
+  const [owner, setOwner] = useShared("Experiments", "owner", "Jo");
+  const [selected, setSelected] = useShared("Experiments", "selected", "INC003");
+  const [manual, setManual] = useShared(
+    "Experiments",
+    "manual",
+    undefined as Experiment | undefined,
+  );
+  const [result, setResult] = useShared(
+    "Experiments",
+    "result",
+    undefined as Experiment | undefined,
+  );
+  const [runs, setRuns] = useShared("Experiments", "runs", {} as Record<number, Experiment>);
+  const [busy, work] = useBusy();
+  const [error, setError] = useShared("Experiments", "problem", "");
   const topic = topics[index]!;
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useShared("Experiments", "outcome", "");
   const allowed = limit >= 2;
   const proposal = result?.proposal;
-  async function run(mode: string, decision?: string) {
-    setBusy(true);
+  const run = (mode: string, decision?: string) => work(() => attempt(mode, decision));
+  async function attempt(mode: string, decision?: string) {
     setError("");
     try {
       const { experiment } = await call(GALLERY.Experiments.actions.run, {
@@ -141,8 +150,6 @@ function Lesson({ index }: { index: number }) {
       else setResult(experiment);
     } catch {
       setError("The exercise couldn’t finish. Check the connection and try again.");
-    } finally {
-      setBusy(false);
     }
   }
   const manualCall = manual?.manual;
@@ -384,7 +391,7 @@ function Lesson({ index }: { index: number }) {
 }
 
 function Experiments() {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useShared("Experiments", "lesson", 0);
   return (
     <div className="experiments">
       <p>

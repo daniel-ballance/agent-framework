@@ -1,6 +1,6 @@
 import type { Action } from "../lib/console";
 import { GALLERY } from "./gallery";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useRef } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Clock } from "lucide-react";
 import { ApplicationContext } from "../ApplicationContext";
@@ -17,6 +17,7 @@ import { AccessDetail } from "./AccessDetail";
 import { AccessHistory } from "./AccessHistory";
 import { AccessRequests } from "./AccessRequests";
 import { blockProps } from "./shared";
+import { useBusy, useShared } from "./state";
 import "../styles/access.css";
 
 function AccessFallback() {
@@ -48,11 +49,10 @@ function AccessWorkspace({
 }) {
   const simFailId = useId();
   const roleHeadingId = useId();
-  const [busy, setBusy] = useState(false);
-  const [simulateFailure, setSimulateFailure] = useState(false);
+  const [busy, work] = useBusy();
+  const [simulateFailure, setSimulateFailure] = useShared("Access", "simulateFailure", false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const selectRef = useRef(select);
-  selectRef.current = select;
+  const follow = useEffectEvent(select);
 
   const selectedPerson =
     (selected ? findPerson(data.people, selected) : undefined) ?? data.people[0] ?? null;
@@ -60,7 +60,7 @@ function AccessWorkspace({
 
   useEffect(() => {
     if (resolvedId !== selected) {
-      selectRef.current(resolvedId);
+      follow(resolvedId);
     }
   }, [resolvedId, selected]);
 
@@ -72,12 +72,7 @@ function AccessWorkspace({
     name: Parameters<Action>[0],
     args: Record<string, unknown>,
   ): Promise<boolean> {
-    setBusy(true);
-    try {
-      return await act(name, args);
-    } finally {
-      setBusy(false);
-    }
+    return work(() => act(name, args));
   }
 
   async function switchRole(role: AccessRole) {

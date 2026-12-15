@@ -1,6 +1,6 @@
 import { GALLERY } from "./gallery";
 import { createComponentImplementation } from "@a2ui/react";
-import { useContext, useEffect, useState, type ContextType } from "react";
+import { useContext, useEffect, type ContextType } from "react";
 import { ApplicationContext } from "../ApplicationContext";
 import { Experience } from "../Modes";
 import { call, type Action } from "../lib/console";
@@ -15,6 +15,7 @@ import {
   type Finding,
 } from "../lib/procurement";
 import { blockProps } from "./shared";
+import { useBusy, useLoaded, useShared } from "./state";
 import "../styles/practice.css";
 
 type App = NonNullable<ContextType<typeof ApplicationContext>>;
@@ -86,7 +87,7 @@ function Help({ item, book, act, busy, app }: Controls & { item: Finding; app: A
 }
 
 function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"]; app: App }) {
-  const [query, setQuery] = useState(page.query);
+  const [query, setQuery] = useShared("Procurement", "search", page.query);
   const item = page.items.find((f) => f.contract.id === app.selected) ?? page.items[0];
   const { selected, select } = app;
   const current = item?.contract.id ?? null;
@@ -189,7 +190,7 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
 }
 
 function Results({ progress, book, act, busy }: Controls & { progress: Progress }) {
-  const [exclude, setExclude] = useState<string[]>([]);
+  const [exclude, setExclude] = useShared("Procurement", "excluded", [] as string[]);
   const filter = progress.mode === "exceptions";
   const findings = progress.findings.filter((f) => !filter || f.exception);
   const together = progress.mode === "delegate";
@@ -311,30 +312,18 @@ function Review(controls: Controls) {
     act,
     busy,
   } = controls;
-  const [progress, setProgress] = useState<Progress>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!job) return;
-    let stopped = false;
-    let timer: number | undefined;
-    async function read() {
-      try {
-        const value = investigation.parse(
-          (await call(GALLERY.Procurement.actions.progress)).investigation,
-        );
-        if (stopped || value.job !== job) return;
-        setProgress(value);
-        if (value.status === "running") timer = window.setTimeout(() => void read(), 500);
-      } catch {
-        if (!stopped) setError("Couldn’t retrieve the review. Start a new one.");
-      }
-    }
-    void read();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-    };
-  }, [job]);
+  const { value: progress, failed } = useLoaded<Progress>(
+    job ? String(job) : null,
+    async () => {
+      const value = investigation.parse(
+        (await call(GALLERY.Procurement.actions.progress)).investigation,
+      );
+      // Another tab may have started a newer review. Leave this one as it is.
+      return value.job === job ? value : undefined;
+    },
+    (value) => (value.status === "running" ? 500 : undefined),
+  );
+  const error = failed ? "Couldn’t retrieve the review. Start a new one." : "";
   const running = !!job && !error && (!progress || progress.status === "running");
   return (
     <section className="practice-box">
@@ -482,17 +471,12 @@ function Simulator({ book, busy, act, selected }: Controls & { selected: string 
 }
 
 function Workspace({ data, app }: { data: Purchasing; app: App }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, work] = useBusy();
   const mode = useContext(Experience);
   const { page, book } = data;
   const act: Action = async (name, args) => {
     if (busy) return false;
-    setBusy(true);
-    try {
-      return await app.act(name, args);
-    } finally {
-      setBusy(false);
-    }
+    return work(() => app.act(name, args));
   };
   const controls = { book, act, busy };
   return (

@@ -1,10 +1,11 @@
 import { GALLERY } from "./gallery";
 import { createComponentImplementation } from "@a2ui/react";
-import { useContext, useEffect, useState } from "react";
+import { useContext } from "react";
 import { z } from "zod";
 import { call } from "../lib/console";
 import { ApplicationContext } from "../ApplicationContext";
 import { blockProps } from "./shared";
+import { useLoaded, useShared } from "./state";
 import "../styles/practice.css";
 
 const step = z.object({ selected: z.string(), prompt: z.string(), expect: z.string() });
@@ -90,33 +91,18 @@ function Transcript({ trace }: { trace: Report }) {
 }
 
 function Lab() {
-  const [scene, setScene] = useState(0);
-  const [selection, setSelection] = useState(0);
-  const [run, setRun] = useState(0);
-  const [data, setData] = useState<z.infer<typeof lab>>();
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(true);
-  useEffect(() => {
-    let stopped = false;
-    async function load() {
-      try {
-        const response = await call(GALLERY.Behaviour.actions.replay, { scene, play: run > 0 });
-        if (!stopped) setData(lab.parse(response.behaviour));
-      } catch {
-        if (!stopped) setError(true);
-      } finally {
-        if (!stopped) setBusy(false);
-      }
-    }
-    void load();
-    return () => {
-      stopped = true;
-    };
-  }, [scene, run]);
+  const [scene, setScene] = useShared("Behaviour", "scene", 0);
+  const [selection, setSelection] = useShared("Behaviour", "report", 0);
+  const [run, setRun] = useShared("Behaviour", "plays", 0);
+  const {
+    value: data,
+    failed: error,
+    busy,
+  } = useLoaded(scene + ":" + run, async () =>
+    lab.parse((await call(GALLERY.Behaviour.actions.replay, { scene, play: run > 0 })).behaviour),
+  );
   function reset() {
-    setBusy(true);
     setSelection(0);
-    setError(false);
   }
   const trace = data?.reports[selection];
   return (

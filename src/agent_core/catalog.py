@@ -43,6 +43,8 @@ class Interactions(BaseModel):
     queue_filter: bool = Field(default=False, alias="queueFilter")
     # The block settings this component takes. A dataset comes from ``SOURCES``.
     settings: frozenset[Literal["children", "text", "layer", "notify"]] = frozenset()
+    # What the renderer holds before a tool saves it, and what each value means.
+    state: dict[str, str] = {}
 
 
 def interactions(component: str) -> Interactions:

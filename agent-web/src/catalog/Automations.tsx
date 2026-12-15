@@ -1,10 +1,11 @@
 import { useLightDismiss } from "../useLightDismiss";
 import { GALLERY } from "./gallery";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
 import type { Action } from "../lib/console";
 import { Actions, AgentLevel, blockProps, OpenThread } from "./shared";
+import { useBusy, useShared } from "./state";
 
 /** Mirrors agent_core.automation_log.Run. */
 const run = z.object({
@@ -97,16 +98,15 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
   const { automation, matching, status } = item;
   const level = useContext(AgentLevel);
   const openThread = useContext(OpenThread);
-  const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [busy, work] = useBusy();
+  // The title says which automation the open dialog is about.
+  const [deleting, setDeleting] = useShared("Automations", "deleting", null as string | null);
   const last = status?.last;
   const { tone, label } = state(item);
   const running = last?.status === "running";
 
   async function call(name: Parameters<Action>[0], args: Record<string, unknown>) {
-    setBusy(true);
-    await act(name, args);
-    setBusy(false);
+    await work(() => act(name, args));
   }
   const save = (enabled: boolean) =>
     call(GALLERY.Automations.actions.save, {
@@ -186,7 +186,7 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
                 className="automation-delete"
                 disabled={busy}
                 aria-label={"Delete " + automation.title}
-                onClick={() => setDeleting(true)}
+                onClick={() => setDeleting(automation.title)}
               >
                 Delete
               </button>
@@ -201,10 +201,10 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
             </button>
           )}
         </footer>
-        {deleting && (
+        {deleting !== null && (
           <ConfirmDelete
             title={automation.title}
-            cancel={() => setDeleting(false)}
+            cancel={() => setDeleting(null)}
             confirm={() =>
               void call(GALLERY.Automations.actions.remove, { title: automation.title })
             }

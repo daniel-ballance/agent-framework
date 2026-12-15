@@ -24,10 +24,11 @@ import {
 import { Catalog, CommonSchemas, MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
 import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
-import { PrimitiveSettings } from "./catalog/PrimitiveSettings";
+import { PrimitiveSettings } from "./PrimitiveSettings";
 import { components, isPrimitive } from "./catalog";
 import { blockLabel, blockSettings, CATALOG_ID, firstSetting } from "./catalog/gallery";
 import { Actions } from "./catalog/shared";
+import { Place } from "./catalog/state";
 import { layoutKey, type Action, type Block, type View } from "./lib/console";
 
 export type Placement = { surfaceId: string; index: number; message: string };
@@ -48,6 +49,8 @@ export type SurfaceEditMode = {
 };
 const Target = createContext<Placement | undefined>(undefined);
 const EditMode = createContext<SurfaceEditMode | undefined>(undefined);
+// A chat card reuses this layout. Its blocks have no position on the page.
+const OnPage = createContext(true);
 
 function BlockSettings({
   id,
@@ -219,6 +222,7 @@ function BlockSettings({
 function BlockSlot({ index, children }: { index: number; children: ReactNode }) {
   const placement = useContext(Target);
   const editMode = useContext(EditMode);
+  const onPage = useContext(OnPage);
   const configId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const active = placement?.index === index;
@@ -254,7 +258,7 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
           {placement.message}
         </div>
       )}
-      {children}
+      <Place value={onPage ? index : null}>{children}</Place>
       {block && editMode && settingsOpen && (
         <BlockSettings id={configId} index={index} block={block} editMode={editMode} />
       )}
@@ -392,11 +396,13 @@ export function Surface({
   act,
   placement,
   editMode,
+  card = false,
 }: {
   message: SurfaceMessage;
   act: Action;
   placement?: Placement;
   editMode?: SurfaceEditMode;
+  card?: boolean;
 }) {
   const active = useRef<ReturnType<typeof process> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -445,9 +451,11 @@ export function Surface({
         <Target
           value={placement?.surfaceId === message.createSurface.surfaceId ? placement : undefined}
         >
-          <div ref={containerRef}>
-            {surface && <A2uiSurface key={surface.id} surface={surface} />}
-          </div>
+          <OnPage value={!card}>
+            <div ref={containerRef}>
+              {surface && <A2uiSurface key={surface.id} surface={surface} />}
+            </div>
+          </OnPage>
         </Target>
       </EditMode>
     </Actions>

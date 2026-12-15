@@ -88,6 +88,13 @@ The workspace keeps the fifty most recent changes, each with a sequence number e
 
 Each completed turn records where the person was and the sequence it had seen. On the next turn in that thread the server adds two things to the agent's instructions: the current view, and the activity since that thread's previous turn, marked as untrusted data. Full page data is not pushed; the agent calls `read_console` when it needs it. The context above the composer shows the person the same view line.
 
+A block may also hold values that no tool has saved, such as a half-written form or a
+ticked row. Renderers keep these in `useShared` (`agent-web/src/catalog/state.ts`) under a
+name the gallery declares with its meaning. Each turn carries the non-empty values, the
+block and its position, and the server passes them to the agent as untrusted data after
+checking each name against the catalog. A value over 1,000 characters is reported by its
+size. `make lint-protocols` fails when a renderer keeps state any other way.
+
 A block set to **Stage** only records activity. A block set to **Wake** can also start a turn, when the tab has opted in, a model is enabled and no turn is running. Wake works from level 1: it uses a dedicated read-only agent. The transcript labels this turn as an automatic explanation.
 
 ## Automations
@@ -116,6 +123,7 @@ The browser sends only the new user message. The [AG-UI adapter](https://pydanti
 | --- | --- | --- |
 | Page, stack filters and selection | SQLite visits keyed by browser document | Agent calls use the initiating tab |
 | Incident filter and selection | React state | Local context for a turn |
+| Drafts, choices and open dialogs inside a block | `useShared` in the renderer, sent with each turn | The agent should know what the person sees before it is saved |
 | Workbenches, records, decisions, automation definitions, activity, Ongoing topic | The SQLite workspace document | Two tabs and the agent must agree |
 | When each automation was checked, the rows it has reported, its runs | SQLite, beside the workspace document | The clock must not move the revision |
 | Conversation history, titles, branches, preview settings | SQLite, through the conversation store | The server owns the transcript |
