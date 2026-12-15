@@ -512,8 +512,13 @@ test("earlier topic refreshes when its server version changes and stays chronolo
     vi.mocked(call).mockImplementation(async () => currentView);
     let earlierVersion = "0:";
     let earlierText = "Web preview v0";
+    let loseRefresh = false;
     vi.mocked(readConversation).mockImplementation(async (id) => {
       if (id === "console") {
+        if (loseRefresh) {
+          loseRefresh = false;
+          throw new Error("Lost one earlier-topic reply");
+        }
         return {
           title: "Legacy console topic",
           version: `${earlierVersion}|`,
@@ -600,6 +605,10 @@ test("earlier topic refreshes when its server version changes and stays chronolo
     // Another tab updates the earlier topic's preview version -> next poll refreshes it.
     earlierVersion = "0:change-2";
     earlierText = "Protocols preview v2";
+    loseRefresh = true;
+    await vi.advanceTimersByTimeAsync(4100);
+    await waitFor(() => expect(loseRefresh).toBe(false));
+    expect(screen.getByText("Web preview v0")).toBeTruthy();
     await vi.advanceTimersByTimeAsync(4100);
     expect(await screen.findByText("Protocols preview v2")).toBeTruthy();
 

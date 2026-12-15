@@ -9,7 +9,7 @@ import { ChatContext } from "./ChatTools";
 import { IncidentCard } from "./IncidentCard";
 import { transcript } from "./lib/conversation";
 import { Surface } from "./Surface";
-import { viewSchema } from "./lib/console";
+import { viewSchema, type Action } from "./lib/console";
 
 afterEach(cleanup);
 
@@ -167,7 +167,7 @@ test("automations show their state and call the tools the agent has", async () =
   );
   if (!view?.surface) throw new Error("Missing the automations page");
   expect(view.automationsVersion).toBe(3);
-  const act = vi.fn(async () => true);
+  const act = vi.fn<Action>(async () => true);
   const openThread = vi.fn();
   const { container } = render(
     <AgentLevel value={view.level.number}>
@@ -185,8 +185,7 @@ test("automations show their state and call the tools the agent has", async () =
     replace: asked,
   });
   // The whole definition goes back, so nothing but the switch changes.
-  const [, saved] = act.mock.calls[0] as unknown as [string, { automation: object }];
-  expect(saved.automation).toHaveProperty("schedule.every_seconds", 300);
+  expect(act.mock.calls[0]?.[1].automation).toHaveProperty("schedule.every_seconds", 300);
 
   fireEvent.click(screen.getByRole("button", { name: "Switch off" }));
   expect(act).toHaveBeenLastCalledWith(

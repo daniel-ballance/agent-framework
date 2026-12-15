@@ -1,7 +1,7 @@
 import { tabHeaders } from "./lib/tab";
 import type { Target } from "./lib/conversation";
 import type { Selection } from "./lib/incidents";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { v4 } from "uuid";
 import {
   clearPendingTurn,
@@ -286,22 +286,25 @@ export function useThread(
     };
   }, [draftTitle, id, isDraft, isOngoing, running, setError]);
 
-  const earlierSummaries = isOngoing ? (active?.earlier ?? []) : [];
+  const earlierSummaries = useMemo(
+    () => (isOngoing ? (active?.earlier ?? []) : []),
+    [active?.earlier, isOngoing],
+  );
   const maxRevealedIdx = earlierSummaries.reduce(
     (max, topic, idx) => (revealedIds.includes(topic.id) ? idx : max),
     -1,
   );
-  const revealedSummaries =
-    maxRevealedIdx >= 0 ? earlierSummaries.slice(0, maxRevealedIdx + 1) : [];
-  const revealedKey = revealedSummaries.map((s) => `${s.id}@${s.version}`).join(",");
-
-  // Refresh any revealed earlier topic whose server version changed or was inserted chronologically.
+  const revealedSummaries = useMemo(
+    () => earlierSummaries.slice(0, maxRevealedIdx + 1),
+    [earlierSummaries, maxRevealedIdx],
+  );
+  // A poll may retry a failed read with the same version. A cache write
+  // must not cancel sibling requests or immediately retry a failed read.
+  const staleTopics = useEffectEvent((topics: TopicSummary[]) =>
+    topics.filter((summary) => loadedEarlier[summary.id]?.version !== summary.version),
+  );
   useEffect(() => {
-    if (!isOngoing || !revealedSummaries.length) return;
-    const stale = revealedSummaries.filter((summary) => {
-      const cached = loadedEarlier[summary.id];
-      return !cached || cached.version !== summary.version;
-    });
+    const stale = staleTopics(revealedSummaries);
     if (!stale.length) return;
     let disposed = false;
     const before = previewVersion.current;
@@ -319,8 +322,7 @@ export function useThread(
     return () => {
       disposed = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOngoing, revealedKey]);
+  }, [revealedSummaries]);
 
   async function send(text: string, sendOptions: SendOptions = {}) {
     const { revision = view?.revision, retryId, onStart } = sendOptions;

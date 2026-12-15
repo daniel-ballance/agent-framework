@@ -1,3 +1,4 @@
+import { useLightDismiss } from "../useLightDismiss";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
@@ -70,18 +71,13 @@ function ConfirmDelete({
   confirm: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const dismiss = useLightDismiss();
   const id = useId();
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
-    <dialog
-      ref={ref}
-      className="confirm-delete"
-      aria-labelledby={id}
-      {...({ closedby: "any" } as Record<string, string>)}
-      onClose={cancel}
-    >
+    <dialog ref={ref} className="confirm-delete" aria-labelledby={id} {...dismiss} onClose={cancel}>
       <h1 id={id}>Delete this automation?</h1>
       <p>“{title}” will stop checking. Reports it already wrote stay in Conversations.</p>
       <footer>

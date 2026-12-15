@@ -1,5 +1,14 @@
+import { useLightDismiss } from "./useLightDismiss";
 import { Experience, TaskHome, LessonStrip } from "./Modes";
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ArrowLeft, ArrowRight, Check, Trash2, X } from "lucide-react";
 import { BlockGallery } from "./catalog/BlockGallery";
 import { GroupActions } from "./GroupActions";
@@ -167,7 +176,7 @@ export function DeleteWorkbenchDialog({
 }) {
   const headingId = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  const pressedOutside = useRef(false);
+  const dismiss = useLightDismiss(busy);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -178,32 +187,13 @@ export function DeleteWorkbenchDialog({
 
   if (!title) return null;
 
-  function isOutside(e: React.PointerEvent<HTMLDialogElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return (
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom
-    );
-  }
-
   return (
     <dialog
       ref={ref}
       className="confirm-delete"
       aria-labelledby={headingId}
-      {...({ closedby: "any" } as Record<string, string>)}
+      {...dismiss}
       onClose={onCancel}
-      onPointerDown={(e) => {
-        pressedOutside.current = isOutside(e);
-      }}
-      onPointerUp={(e) => {
-        if (pressedOutside.current && isOutside(e) && !busy) {
-          ref.current?.close();
-        }
-        pressedOutside.current = false;
-      }}
     >
       <h1 id={headingId}>Delete workbench permanently?</h1>
       <p>“{title}” will be removed permanently and cannot be restored.</p>
@@ -255,9 +245,11 @@ export function WorkbenchView({
   const mainRef = useRef<HTMLDivElement>(null);
   const destination = group.title + "\0" + view.page;
   const keepPlace = wb.isEditing || !!placement;
-  useLayoutEffect(() => {
+  const resetForDestination = useEffectEvent(() => {
     if (!keepPlace && mainRef.current) mainRef.current.scrollTop = 0;
-    // Only a change of destination resets the scroll position.
+  });
+  useLayoutEffect(() => {
+    resetForDestination();
   }, [destination]);
   const mode = useContext(Experience);
   const simple = mode === "Use it" && !!view.examples?.length && !view.study;

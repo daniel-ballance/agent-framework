@@ -234,9 +234,7 @@ export function Conversation({
       programmaticTop.current = node.scrollTop;
       scrollMemory?.set(threadKey, { follow: true, scrollTop: node.scrollTop });
     }
-    // Only run on mount of this thread instance (keyed by threadKey).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scrollMemory, threadKey]);
 
   useEffect(() => {
     const node = log.current;
