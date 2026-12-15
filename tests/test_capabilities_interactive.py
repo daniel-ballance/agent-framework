@@ -49,26 +49,45 @@ def _sse_events(text: str) -> list[dict[str, Any]]:
     ]
 
 
-def _ag_ui_body(
+def _chat(
+    client: TestClient,
     thread_id: str,
     run_id: str,
     prompt: str = "",
     *,
-    state: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+    answer: dict[str, Any] | None = None,
+    status: int = 200,
+) -> list[dict[str, Any]]:
     messages = (
         [{"id": f"m-{run_id}", "role": "user", "content": prompt}] if prompt else []
     )
-    return {
+    body = {
         "threadId": thread_id,
         "runId": run_id,
         "protocolVersion": "1.0.0",
         "messages": messages,
-        "state": state or {},
+        "state": {"answer": answer} if answer is not None else {},
         "tools": [],
         "context": [],
         "forwardedProps": {},
     }
+    response = client.post("/ag-ui", json=body, headers={"accept": "text/event-stream"})
+    assert response.status_code == status, response.text
+    events = _sse_events(response.text)
+    if status == 200:
+        assert events[-1]["type"] == "RUN_FINISHED", response.text
+    return events
+
+
+def _ask(client: TestClient, thread: str) -> str:
+    events = _chat(client, thread, "ask", "Add a custom A2UI card here")
+    [call_id] = [
+        e["toolCallId"]
+        for e in events
+        if e["type"] == "TOOL_CALL_START" and e["toolCallName"] == "ask_user_question"
+    ]
+    assert isinstance(call_id, str)
+    return call_id
 
 
 def _mcp_call(
@@ -605,6 +624,19 @@ def test_ask_user_pause_resume_and_validation(tmp_path: Path) -> None:
                     json_args=json.dumps(question_args),
                 )
             }
+        elif "Web" in str(returned.content) and not any(
+            isinstance(part, ToolReturnPart) and part.tool_name == "run_code"
+            for message in messages
+            for part in message.parts
+        ):
+            code = (
+                'await add_component(revision=1, block={"component": "Card", '
+                '"children": [{"component": "TextField", "text": "Web project"}, '
+                '{"component": "CheckBox", "text": "Ready"}]})'
+            )
+            yield {
+                0: DeltaToolCall(name="run_code", json_args=json.dumps({"code": code}))
+            }
         else:
             yield f"Proceeding with {returned.content}."
 
@@ -613,25 +645,22 @@ def test_ask_user_pause_resume_and_validation(tmp_path: Path) -> None:
         FunctionModel(stream_function=interactive_model),
     )
     with TestClient(app) as client:
-        # 1. Initial run pauses on ask_user_question.
-        first = client.post(
-            "/ag-ui",
-            json=_ag_ui_body("ongoing", "ask-1", "Help me narrow the stack"),
-            headers={"accept": "text/event-stream"},
+        _mcp_call(
+            client,
+            "save_group",
+            {
+                "revision": 0,
+                "group": {
+                    "title": "Fieldwork Dashboard",
+                    "pages": [
+                        {"title": "Overview", "blocks": []},
+                        {"title": "Wheee!", "blocks": [{"component": "Summary"}]},
+                    ],
+                },
+                "page": 1,
+            },
         )
-        assert first.status_code == 200
-        events = _sse_events(first.text)
-        assert events[-1]["type"] == "RUN_FINISHED", first.text
-        ask_starts = [
-            e
-            for e in events
-            if e["type"] == "TOOL_CALL_START"
-            and e["toolCallName"] == "ask_user_question"
-        ]
-        assert len(ask_starts) == 1
-        call_id = ask_starts[0]["toolCallId"]
-
-        # 2. Reloading conversation preserves the unanswered question card.
+        call_id = _ask(client, "ongoing")
         saved = History.model_validate(
             _mcp_call(client, "read_conversation", {"thread_id": "ongoing"})
         )
@@ -641,46 +670,24 @@ def test_ask_user_pause_resume_and_validation(tmp_path: Path) -> None:
             and any(
                 tc.get("id") == call_id
                 and tc.get("function", {}).get("name") == "ask_user_question"
+                and json.loads(tc["function"]["arguments"]) == question_args
                 for tc in m.get("toolCalls", [])
             )
             for m in saved.messages
         )
 
-        # 3. Mismatched callId is rejected server-side with 409.
-        bad = client.post(
-            "/ag-ui",
-            json=_ag_ui_body(
-                "ongoing",
-                "ask-bad",
-                state={
-                    "answer": {
-                        "callId": "wrong_id",
-                        "answers": [{"header": "Target layer", "selected": ["Web"]}],
-                    }
-                },
-            ),
-            headers={"accept": "text/event-stream"},
+        answers = [{"header": "Target layer", "selected": ["Web"]}]
+        _chat(
+            client,
+            "ongoing",
+            "bad",
+            answer={"callId": "wrong_id", "answers": answers},
+            status=409,
         )
-        assert bad.status_code == 409
-
-        # 4. Valid PendingAnswer resumes the deferred run and finishes cleanly.
-        resumed = client.post(
-            "/ag-ui",
-            json=_ag_ui_body(
-                "ongoing",
-                "ask-2",
-                state={
-                    "answer": {
-                        "callId": call_id,
-                        "answers": [{"header": "Target layer", "selected": ["Web"]}],
-                    }
-                },
-            ),
-            headers={"accept": "text/event-stream"},
+        assert Store(path).read().revision == 1
+        resumed_events = _chat(
+            client, "ongoing", "resume", answer={"callId": call_id, "answers": answers}
         )
-        assert resumed.status_code == 200
-        resumed_events = _sse_events(resumed.text)
-        assert resumed_events[-1]["type"] == "RUN_FINISHED", resumed.text
         reply = "".join(
             str(e["delta"])
             for e in resumed_events
@@ -688,29 +695,23 @@ def test_ask_user_pause_resume_and_validation(tmp_path: Path) -> None:
         )
         assert "Web" in reply
 
-        # 5. Cancelled (Skip) answer also resolves cleanly in a separate thread.
-        skip_start = client.post(
-            "/ag-ui",
-            json=_ag_ui_body("chat-skip", "skip-1", "Ask me first"),
-            headers={"accept": "text/event-stream"},
+        updated = Store(path).read()
+        assert updated.revision == 2
+        assert updated.group and updated.page == 1
+        assert updated.group.pages[0].blocks == []
+        blocks = updated.group.pages[1].blocks
+        assert [block.component for block in blocks] == ["Summary", "Card"]
+        assert blocks[-1].children is not None
+        assert [(item.component, item.text) for item in blocks[-1].children] == [
+            ("TextField", "Web project"),
+            ("CheckBox", "Ready"),
+        ]
+
+        skip_id = _ask(client, "chat-skip")
+        _chat(
+            client, "chat-skip", "skip", answer={"callId": skip_id, "cancelled": True}
         )
-        skip_id = next(
-            e["toolCallId"]
-            for e in _sse_events(skip_start.text)
-            if e["type"] == "TOOL_CALL_START"
-            and e["toolCallName"] == "ask_user_question"
-        )
-        skipped = client.post(
-            "/ag-ui",
-            json=_ag_ui_body(
-                "chat-skip",
-                "skip-2",
-                state={"answer": {"callId": skip_id, "cancelled": True}},
-            ),
-            headers={"accept": "text/event-stream"},
-        )
-        assert skipped.status_code == 200
-        assert _sse_events(skipped.text)[-1]["type"] == "RUN_FINISHED"
+        assert Store(path).read().revision == 2
 
 
 def test_unattended_agent_uses_deny_unanswered(tmp_path: Path) -> None:

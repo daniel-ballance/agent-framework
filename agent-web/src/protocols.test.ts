@@ -1,6 +1,8 @@
 import { HttpAgent } from "@ag-ui/client";
 import { afterEach, expect, test, vi } from "vitest";
 import { clearWire, readWire } from "./lib/wire";
+import * as consoleApi from "./lib/console";
+import { readConversation } from "./lib/history";
 import { runTurn } from "./lib/conversation";
 
 afterEach(clearWire);
@@ -149,7 +151,7 @@ test("a failed nested Code Mode call suppresses the outer run_code error; a synt
   ]);
 });
 
-test("unanswered ask_user_question yields a Question line and answer resumes via AG-UI state", async () => {
+test("an unanswered question survives history refresh and resumes via AG-UI state", async () => {
   const askArgs = {
     questions: [
       {
@@ -182,7 +184,12 @@ test("unanswered ask_user_question yields a Question line and answer resumes via
             { type: "TOOL_CALL_START", toolCallId: "ask1", toolCallName: "ask_user_question" },
             { type: "TOOL_CALL_ARGS", toolCallId: "ask1", delta: JSON.stringify(askArgs) },
             { type: "TOOL_CALL_END", toolCallId: "ask1" },
-            { type: "RUN_FINISHED", threadId: body.threadId, runId: body.runId },
+            {
+              type: "RUN_FINISHED",
+              threadId: body.threadId,
+              runId: body.runId,
+              outcome: { type: "success", pendingToolCallIds: ["ask1"] },
+            },
           ];
       return new Response(
         events.map((event) => "data: " + JSON.stringify(event) + "\n\n").join(""),
@@ -205,6 +212,18 @@ test("unanswered ask_user_question yields a Question line and answer resumes via
       questions: [expect.objectContaining({ header: "Layer", multiSelect: false })],
     }),
   ]);
+  // useThread replaces the live transcript with saved history after every turn.
+  const read = vi.spyOn(consoleApi, "request").mockResolvedValueOnce({
+    title: "Filter",
+    version: "1",
+    changes: {},
+    messages: agent.messages,
+  });
+  try {
+    expect((await readConversation(agent.threadId)).lines).toEqual(lines);
+  } finally {
+    read.mockRestore();
+  }
   await runTurn(
     agent,
     "",

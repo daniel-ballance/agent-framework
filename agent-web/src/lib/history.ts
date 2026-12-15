@@ -66,7 +66,12 @@ const message = z.object({
   role: z.enum(["assistant", "user", "tool"]),
   content: z.string().nullish(),
   toolCalls: z
-    .array(z.object({ id: z.string(), function: z.object({ name: z.string() }) }))
+    .array(
+      z.object({
+        id: z.string(),
+        function: z.object({ name: z.string(), arguments: z.string().optional() }),
+      }),
+    )
     .optional(),
   toolCallId: z.string().optional(),
 });
