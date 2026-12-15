@@ -73,7 +73,7 @@ Review the wording even when all checks pass. The `review` field flags replies l
 
 All four named providers passed the twelve cases in the final run. Across 60 replies, ten exceeded 60 words. One read-only answer took 109 words to say that the person would need to use the form. In the initial run, ChatGPT correctly drafted the invoice assignment but apologised for answering the earlier payroll question. The prompt now explains that a selection may change legitimately, and the repeat run named the new incident without the apology.
 
-The Grok CLI on this host used Cursor-managed inference and rejected the JSON schema flag. The adapter retries that specific incompatibility with JSON text, keeps the command's tool restrictions, and validates the same decision schema locally. Other failures still surface as errors. Results describe the tested logins and prompts on that day. Repeat the run when the model, permissions or tool descriptions change.
+The Grok CLI on this host used Cursor-managed inference and rejected the JSON schema flag. The adapter now sends the decision schema in the prompt for both Grok account types, keeps the tool restrictions and validates JSON locally in a single attempt. Other failures still surface as errors. Results describe the tested logins and prompts on that day. Repeat the run when the model, permissions or tool descriptions change.
 
 ## Adapt the experiments
 

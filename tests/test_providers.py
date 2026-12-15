@@ -16,8 +16,12 @@ from agent_core.workspace import Store
 _SCRIPT = """
 import json, os, sys
 assert "OPENAI_API_KEY" not in os.environ
-assert "--json-schema" in sys.argv
 payload = sys.stdin.read()
+if "--prompt-file" in sys.argv:
+    assert "--json-schema" not in sys.argv
+    assert '"additionalProperties": false' in payload
+else:
+    assert "--json-schema" in sys.argv
 if "--input-format" in sys.argv:
     payload = json.loads(payload)["message"]["content"]
 context = json.loads(payload.split("\\n", 1)[1])
@@ -86,8 +90,7 @@ def test_cursor_managed_grok_uses_local_validation(
         f"#!{sys.executable}\n"
         + """
 import json,sys
-if "--json-schema" in sys.argv:
-    sys.exit("outputSchema (--json-schema) does not apply to Cursor-managed inference")
+assert "--json-schema" not in sys.argv
 assert "--no-subagents" in sys.argv and "--disable-web-search" in sys.argv
 assert sys.argv[sys.argv.index("--tools")+1]==""
 prompt=sys.stdin.read()

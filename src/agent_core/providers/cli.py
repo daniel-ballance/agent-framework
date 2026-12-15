@@ -27,8 +27,6 @@ from pydantic_ai.models import (
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tools import RunContext
 
-from agent_core.providers._shims.grok import cursor_retry
-
 PROGRAMS = {"claude": "claude", "google-ai": "agy", "x": "grok"}
 
 
@@ -60,13 +58,16 @@ def prompt(messages: list[ModelMessage], params: ModelRequestParameters) -> str:
 
 
 def invocation(prefix: str, model: str, content: str) -> tuple[list[str], bytes]:
-    args = [
-        PROGRAMS[prefix],
-        "--model",
-        model,
-        "--json-schema",
-        json.dumps(Decision.model_json_schema()),
-    ]
+    args = [PROGRAMS[prefix], "--model", model]
+    schema = json.dumps(Decision.model_json_schema())
+    if prefix == "x":
+        # JSON text works with both direct and Cursor-managed accounts. Keep
+        # the full decision schema and validate the reply before tool dispatch.
+        content = (
+            f"Return only a JSON object matching {schema}. No markdown. " + content
+        )
+    else:
+        args += ["--json-schema", schema]
     if prefix == "google-ai":
         settings = {
             "toolPermission": "strict",
@@ -155,13 +156,6 @@ async def complete(prefix: str, model: str, content: str) -> Decision:
             result = await anyio.run_process(
                 args, input=stdin, env=env, cwd=cwd, check=False
             )
-            if prefix == "x" and result.returncode:
-                retry = cursor_retry(args, stdin, result.stderr)
-                if retry:
-                    args, stdin = retry
-                    result = await anyio.run_process(
-                        args, input=stdin, env=env, cwd=cwd, check=False
-                    )
     except OSError, TimeoutError:
         raise UserError(
             f"Unable to run {PROGRAMS[prefix]}. Check installation and login."
