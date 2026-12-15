@@ -130,3 +130,9 @@ forbid = ["fastapi", "uvicorn", "pydantic_settings"]
 
 [tool.uv.sources]
 hypragent = { git = "https://github.com/daniel-ballance/hypragent.git", rev = "0c8c31c1907fcb6d12943a37656583cf143c423c" }
+
+[[tool.hypragent.verify.targets]]
+name = "automation-claims"
+spec = "verification/claims.py"
+covers = ["src/agent_core/automation_log.py", "src/agent_core/automation_runs.py"]
+command = ["uv", "run", "--locked", "python", "verification/claims.py"]
