@@ -3,7 +3,7 @@ SHELL := /usr/bin/env bash
 
 UV ?= uv
 PNPM ?= pnpm
-HYPRAGENT ?= $(or $(wildcard $(HOME)/Code/hypragent/.venv/bin/hypragent),hypragent)
+HYPRAGENT := $(UV) run --locked hypragent
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
@@ -18,8 +18,8 @@ help: ## Show available targets
 
 ##@ Setup
 sync: ## Sync dependencies
-	$(UV) sync
-	$(PNPM) --dir agent-web install
+	$(UV) sync --locked
+	$(PNPM) --dir agent-web install --frozen-lockfile
 
 api: ## Run the loopback API with reload
 	$(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888 --reload --reload-dir src
@@ -100,4 +100,5 @@ check: ## Run full Stage 1 verification gate
 	$(HYPRAGENT) gate
 
 gate-full: ## Run full Stages 0-4 verification pipeline
-	$(HYPRAGENT) gate --full
+	mkdir -p .agent-core/evidence
+	$(HYPRAGENT) gate --full --report .agent-core/evidence/gate.json

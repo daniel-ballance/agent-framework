@@ -42,7 +42,9 @@ def create_server(
     study: bool = False,
 ) -> FastMCP:
     """Build the server. ``enabled`` says whether a model is configured at all."""
-    server = FastMCP("agent-core")
+    # Keep local JSON Schema references on the registry. Only the filtered
+    # agent view needs to expand them for models, after hiding unavailable tools.
+    server = FastMCP("agent-core", dereference_schemas=False)
     store.path.parent.mkdir(parents=True, exist_ok=True)
     console = Console(
         store, level if enabled else Level.HUMAN, label, local_lab, interrupt, study

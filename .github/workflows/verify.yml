@@ -1,0 +1,44 @@
+name: Verify Fieldwork
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.0"
+      - run: npm install --global pnpm@12.29.0
+      - run: make sync
+      - run: make hooks
+      - if: github.event_name == 'pull_request'
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: make check-commits
+      - run: pnpm --dir agent-web exec playwright install --with-deps chromium
+      - run: make gate-full
+      - run: make rehearse-ux
+      - run: make rehearse
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fieldwork-${{ github.sha }}
+          path: .agent-core/evidence/
+          include-hidden-files: true
+          retention-days: 7

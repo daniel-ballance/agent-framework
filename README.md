@@ -111,7 +111,7 @@ make check
 make gate-full
 ```
 
-`make check`, `make gate-full` and the Git hooks run [Hypragent](https://github.com/daniel-ballance/hypragent). Install it with `uv tool install git+https://github.com/daniel-ballance/hypragent.git`. The Makefile prefers a checkout under `~/Code/hypragent` when one exists and otherwise uses `hypragent` on PATH; the hooks look on PATH or in the local virtual environment. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
+`make sync` installs the locked version of [Hypragent](https://github.com/daniel-ballance/hypragent) for both the gates and Git hooks. Run `make hooks` once per clone to enable the managed hooks. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
 
 Run `make rehearse-ux` to open every built-in page, the editor and the assistant in Chromium on disposable data. It checks widths from 320 to 1280 CSS pixels, flags horizontal scrolling outside tables, and checks panel headings and primary actions.
 
