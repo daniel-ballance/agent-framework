@@ -144,7 +144,7 @@ function Inspector() {
 export function LessonStrip({ view, mode, open }: { view: View; mode: Mode; open: Open }) {
   if (mode === "Use it" || view.study) return null;
   const choice = view.examples?.find((e) => e.title === view.group?.title);
-  if (!choice && view.group?.title !== "The Bets") return null;
+  if (!choice && view.group?.title !== view.home) return null;
   if (view.page !== 0) return null;
   return (
     <section className="lesson-strip" aria-label="Explore this example">

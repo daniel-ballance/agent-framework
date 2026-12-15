@@ -1,7 +1,7 @@
-"""The MCP server. The browser and the agent both discover exactly these tools.
+"""One MCP registry for the browser and the filtered agent view.
 
 The browser connects over Streamable HTTP (``api.py`` mounts it at ``/mcp``);
-the agent connects in process (``agent.py``). A tool that changes anything
+the agent connects in process (``agent.py``). A workspace write
 takes the caller's ``revision`` and returns the new ``Snapshot``, so neither
 caller has to ask what happened.
 

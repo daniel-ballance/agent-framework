@@ -1,6 +1,7 @@
 """The built-in subject: every page opens and every reference resolves."""
 
 import asyncio
+import json
 import re
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
@@ -19,6 +20,7 @@ from agent_core.domain.pages import BUILT_INS, HOME, SECTIONS
 from agent_core.domain.prose import ROOT, excerpt, prose
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import TECHNOLOGIES
+from agent_core.export_contract import CONTRACT, contract
 from agent_core.levels import NEEDS
 from agent_core.surface import Snapshot, preview
 from agent_core.tools import create_server
@@ -224,7 +226,6 @@ def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) ->
 
 
 def test_legacy_blocks_survive_a_real_workspace_round_trip(tmp_path: Path) -> None:
-    import json
     import sqlite3
     from contextlib import closing
 
@@ -248,3 +249,8 @@ def test_legacy_blocks_survive_a_real_workspace_round_trip(tmp_path: Path) -> No
     assert saved.saved == loaded.saved and saved.archived == loaded.archived
     with pytest.raises(ValueError):
         Group.model_validate(json.loads(raw)["saved"]["Legacy bench"])
+
+
+def test_shared_contract_matches_registered_mcp_and_models(tmp_path: Path) -> None:
+    actual = asyncio.run(contract(Store(tmp_path / "contract.db")))
+    assert json.loads(CONTRACT.read_text()) == actual, "Run make generate-contract"

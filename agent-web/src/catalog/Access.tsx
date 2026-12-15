@@ -1,3 +1,4 @@
+import type { Action } from "../lib/console";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Clock } from "lucide-react";
@@ -41,7 +42,7 @@ function AccessWorkspace({
   agentEnabled: boolean;
   selected: string | null;
   select: (id: string | null) => void;
-  act: (name: string, args: Record<string, unknown>) => Promise<boolean>;
+  act: Action;
   ask: () => void;
 }) {
   const simFailId = useId();
@@ -66,7 +67,10 @@ function AccessWorkspace({
   const pendingCount = data.requests.filter((req) => req.status === "pending").length;
   const atFriday = /^friday\b/i.test(data.now.trim());
 
-  async function runAction(name: string, args: Record<string, unknown>): Promise<boolean> {
+  async function runAction(
+    name: Parameters<Action>[0],
+    args: Record<string, unknown>,
+  ): Promise<boolean> {
     setBusy(true);
     try {
       return await act(name, args);

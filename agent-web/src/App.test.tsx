@@ -31,6 +31,7 @@ function makeView(overrides: Partial<View> = {}): View {
     revision: 1,
     automationsVersion: 0,
     groups: ["Stack Overview", "MCP Form Demos"],
+    home: "Stack Overview",
     builtIns: {
       "Stack Overview": ["Overview", "Catalog"],
       "MCP Form Demos": ["Live Schema-Driven Form"],
@@ -754,4 +755,16 @@ test("context line, location markers, activity actors, branch marker reopening, 
   fireEvent.submit(renameInput.form!);
   expect(renameConversation).toHaveBeenCalledWith("chat-branch-1", "React 19 deep dive");
   expect(await within(aside).findByText("React 19 deep dive")).toBeTruthy();
+});
+
+test("practice navigation follows a renamed server home", async () => {
+  localStorage.setItem("fieldwork.mode", "Use it");
+  const view = makeView({ examples: [{ title: "MCP Form Demos", label: "Try the form" }] });
+  vi.mocked(call).mockResolvedValue(view);
+  render(<App />);
+  expect(await screen.findByText("What would you like to try?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Practice tasks" }));
+  const home = screen.getByRole("link", { name: "Choose a task" });
+  expect(home.getAttribute("href")).toBe("?group=Stack+Overview&page=1");
+  expect(home.getAttribute("aria-current")).toBe("page");
 });

@@ -26,6 +26,7 @@ function page(revision: number, title: string | null, index = 0, ongoingId = "on
     group: title
       ? { title, version: 1, pages: [definition("Overview"), definition("Devices")] }
       : null,
+    home: "Stack Overview",
     builtIns: { Cases: pages },
     destinations: { [fleet]: pages },
     sections: [],

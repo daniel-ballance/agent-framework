@@ -88,6 +88,10 @@ evaluate: ## Exercise the incident agent (MODELS defaults to demo)
 	PYDANTIC_AI_NO_BANNER=1 $(UV) run --locked python -m agent_core.evaluation $(MODELS)
 
 ##@ Verify & Format
+.PHONY: generate-contract
+generate-contract: ## Refresh MCP, snapshot and catalog metadata shared by the console
+	$(UV) run --locked python -m agent_core.export_contract
+
 fmt: ## Auto-format source and Markdown files
 	$(UV) run ruff format .
 	$(UV) run ruff check --fix .

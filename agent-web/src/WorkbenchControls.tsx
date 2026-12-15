@@ -253,13 +253,13 @@ export function WorkbenchView({
   }, [destination]);
   const mode = useContext(Experience);
   const simple = mode === "Use it" && !!view.examples?.length && !view.study;
-  if (simple && group.title === "The Bets" && view.page === 0)
+  if (simple && group.title === view.home && view.page === 0)
     return <TaskHome view={view} open={open} />;
   return (
     <main className="workbench">
       <div ref={mainRef} className="workbench-page">
         {simple && locked ? (
-          <PageLink group="The Bets" className="tasks-back" navigate={() => open("The Bets", 0)}>
+          <PageLink group={view.home} className="tasks-back" navigate={() => open(view.home, 0)}>
             ← All practice tasks
           </PageLink>
         ) : (

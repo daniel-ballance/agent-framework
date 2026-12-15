@@ -1,9 +1,7 @@
-"""What every tool module is handed: the store, and how to answer.
+"""Build workspace snapshots for both callers.
 
-Tools do not build responses themselves. A read returns ``console.read()``; a
-change returns ``console.change(revision, apply)``. Both produce the same
-``Snapshot``, so the browser and the agent always receive the full current
-state after anything they do.
+Workspace reads and writes share a projection. Other tools can return
+smaller results such as an inspection, a proposal or a conversation.
 """
 
 from collections.abc import Callable

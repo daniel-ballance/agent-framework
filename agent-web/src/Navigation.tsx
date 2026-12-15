@@ -100,7 +100,7 @@ function Rail({
         {
           title: "Practice tasks",
           icon: "compass",
-          groups: ["The Bets", ...(view.examples ?? []).map((e) => e.title)],
+          groups: [view.home, ...(view.examples ?? []).map((e) => e.title)],
         },
       ]
     : view.sections;
@@ -254,7 +254,7 @@ function Rail({
                         }
                         navigate={() => choose(() => open(name, 0))}
                       >
-                        {simple && name === "The Bets" ? "Choose a task" : name}
+                        {simple && name === view.home ? "Choose a task" : name}
                         {view.group?.title === name && pages.length === 1 && <Check />}
                       </PageLink>
                     ) : (

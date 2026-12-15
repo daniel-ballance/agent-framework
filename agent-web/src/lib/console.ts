@@ -1,3 +1,5 @@
+import { blocks, type snapshot, type tools } from "../../../src/agent_core/contract.json";
+import type { Operation } from "./operations";
 import { experimentSchema } from "./trials";
 import { tabHeaders } from "./tab";
 import { deskSchema, querySchema } from "./incidents";
@@ -19,22 +21,10 @@ import { recordCall } from "./wire";
 // legal values arrive in the snapshot (`layers`, `sources`), not in this file.
 const block = z
   .object({
-    component: z.enum([
-      "Summary",
-      "Layers",
-      "StackTable",
-      "Records",
-      "Bets",
-      "Flow",
-      "Ladder",
-      "Note",
-      "Automations",
-      "Incidents",
-      "Experiments",
-      "Access",
-      "Procurement",
-      "Behaviour",
-    ]),
+    component: z.custom<keyof typeof blocks>(
+      (name) => typeof name === "string" && Object.hasOwn(blocks, name),
+      "Unknown catalog component",
+    ),
     notify: z.enum(["stage", "wake"]),
     text: z.string(),
     dataset: z.string().nullish(),
@@ -107,6 +97,7 @@ export const viewSchema = z.object({
   // Requests an empty conversation suggests; the server sends the ones this level can honour.
   starters: z.array(z.object({ label: z.string(), prompt: z.string() })),
   groups: z.array(z.string()),
+  home: z.string(),
   builtIns: z.record(z.array(z.string())),
   sections: z.array(z.object({ title: z.string(), icon: z.string(), groups: z.array(z.string()) })),
   destinations: z.record(z.array(z.string())).default({}),
@@ -144,7 +135,7 @@ export const viewSchema = z.object({
       text: z.string(),
     }),
   ),
-});
+} satisfies Record<keyof typeof snapshot, z.ZodTypeAny>);
 export type View = z.infer<typeof viewSchema>;
 
 export function formatLocation(view: View): string {
@@ -185,35 +176,15 @@ export function uniqueWorkbenchTitle(
   return clean.slice(0, 56) + " " + Date.now().toString().slice(-6);
 }
 
-/** Tools that change the workspace and answer with a snapshot. */
-type WorkspaceTool =
-  | "open_page"
-  | "save_group"
-  | "add_component"
-  | "archive_group"
-  | "restore_group"
-  | "delete_group"
-  | "new_topic"
-  | "filter_stack"
-  | "select_technology"
-  | "save_automation"
-  | "delete_automation"
-  | "run_automation_now";
-type ConversationTool =
-  | "start_conversation"
-  | "fork_conversation"
-  | "rename_conversation"
-  | "update_preview"
-  | "list_conversations"
-  | "read_conversation";
+type Tool = keyof typeof tools;
+type WithFlag<Flag extends string> = {
+  [Name in Tool]: Flag extends keyof (typeof tools)[Name] ? Name : never;
+}[Tool];
 
-/**
- * How a block or shell control changes the workspace. The current revision is
- * added for the caller. Form tools are discovered at runtime (operations.ts),
- * so any tool name is accepted; the union keeps the known ones checked.
- */
+// Only a validated MCP form can introduce a name absent from this build.
+type FormTool = Operation["name"];
 export type Action = (
-  name: WorkspaceTool | (string & {}),
+  name: WithFlag<"revision"> | FormTool,
   args: Record<string, unknown>,
   notify?: Block["notify"],
 ) => Promise<boolean>;
@@ -242,7 +213,7 @@ export function getClient() {
 
 /** Call any MCP tool. Returns its structured content or throws its message. */
 export async function request(
-  name: Parameters<Action>[0] | ConversationTool | "read_console",
+  name: Tool | FormTool,
   args: Record<string, unknown> = {},
 ): Promise<unknown> {
   const started = performance.now();
@@ -264,7 +235,7 @@ export async function request(
 
 /** Call a tool that answers with a snapshot, and validate it. */
 export async function call(
-  name: Parameters<Action>[0] = "read_console",
+  name: WithFlag<"snapshot"> | FormTool = "read_console",
   args: Record<string, unknown> = {},
 ) {
   return viewSchema.parse(await request(name, args));

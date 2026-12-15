@@ -35,6 +35,7 @@ function makeView(overrides: Partial<View> = {}): View {
     revision: 1,
     automationsVersion: 0,
     groups: ["Stack Overview"],
+    home: "Stack Overview",
     builtIns: { "Stack Overview": ["Overview"] },
     sections: [{ title: "Start Here", icon: "compass", groups: ["Stack Overview"] }],
     destinations: {},

@@ -382,7 +382,7 @@ export function App() {
               >
                 <div className="shell" data-mode={view.study ? "study" : mode}>
                   <title>
-                    {mode === "Use it" && group?.title === "The Bets" && view.page === 0
+                    {mode === "Use it" && group?.title === view.home && view.page === 0
                       ? `Practice tasks · ${PRODUCT.name}`
                       : group
                         ? group.pages.length === 1
@@ -421,8 +421,8 @@ export function App() {
                           if (next === "Use it" && group && view.examples?.length) {
                             if (view.examples.some((e) => e.title === group.title)) {
                               if (view.page !== 0) void open(group.title);
-                            } else if (locked && (group.title !== "The Bets" || view.page !== 0))
-                              void open("The Bets");
+                            } else if (locked && (group.title !== view.home || view.page !== 0))
+                              void open(view.home);
                           }
                         }}
                       />

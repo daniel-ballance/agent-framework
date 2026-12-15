@@ -17,7 +17,7 @@ const field = z.object({
   maximum: z.number().optional(),
 });
 const operation = z.object({
-  name: z.string(),
+  name: z.string().min(1).brand<"McpForm">(),
   title: z.string(),
   description: z.string(),
   inputSchema: z.object({

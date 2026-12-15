@@ -26,6 +26,7 @@ function setup(mobile = false) {
     layers: [],
     ongoingId: "ongoing",
     sections: [{ title: "Protocols & Streaming", icon: "cable", groups: ["Stack Overview"] }],
+    home: "Stack Overview",
     builtIns: { "Stack Overview": ["Overview", "Catalog"] },
     destinations: { "Custom Lab": ["Overview", "Summary"] },
     group: {

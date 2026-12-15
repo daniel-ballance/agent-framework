@@ -1,12 +1,6 @@
-/**
- * The catalog: every block type this app can render, and nothing else.
- *
- * The server names these components in its A2UI surface (CATALOG_ID matches
- * agent_core.surface.CATALOG). A name that is not registered here does not
- * render. To add a block type: add it to the `component` enum in
- * lib/console.ts, then TypeScript will ask for a renderer in `renderers` below
- * and an entry in gallery.ts.
- */
+/** Run make generate-contract after changing Block. The renderer and
+ * gallery maps are checked against the resulting component names. */
+export { catalog as CATALOG_ID } from "../../../src/agent_core/contract.json";
 import type { Block } from "../lib/console";
 import { automations } from "./Automations";
 import { experiments } from "./Experiments";
@@ -20,8 +14,6 @@ import { ladderBlock } from "./Ladder";
 import { note } from "./Note";
 import { records } from "./Records";
 import { layers, stackTable, summary } from "./Stack";
-
-export const CATALOG_ID = "urn:agent-core:console:v1";
 
 const renderers = {
   Summary: summary,

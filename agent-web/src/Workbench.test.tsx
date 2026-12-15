@@ -27,6 +27,7 @@ function makeView(overrides: Partial<View> = {}): View {
     revision: 1,
     automationsVersion: 0,
     groups: ["Stack Overview", "MCP Form Demos"],
+    home: "Stack Overview",
     builtIns: {
       "Stack Overview": ["Overview", "Catalog"],
       "MCP Form Demos": ["Live Schema-Driven Form"],

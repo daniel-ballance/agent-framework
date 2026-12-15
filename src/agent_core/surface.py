@@ -8,8 +8,8 @@ block a component id and binds it to a path in the surface's data model:
 ``/dataN``    the named dataset block N asked for, or the automations
 
 The client renders the message with components it registered itself under
-``CATALOG``. ``Snapshot`` is the one response shape: every tool returns it as
-MCP structured content and every agent run ends with it as AG-UI state.
+``CATALOG``. Workspace tools return a ``Snapshot`` as MCP structured content.
+Each interactive agent run ends with a snapshot as AG-UI state.
 """
 
 from datetime import UTC, datetime
@@ -24,7 +24,7 @@ from agent_core.automation_log import Runs, Status
 from agent_core.automations import Automation, matching
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain.incidents import Desk
-from agent_core.domain.pages import BLOCKS, BUILT_INS, EXAMPLES, SECTIONS, Section
+from agent_core.domain.pages import BLOCKS, BUILT_INS, EXAMPLES, HOME, SECTIONS, Section
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import LAYERS, stack_model, visible
 from agent_core.domain.starters import STARTERS
@@ -181,6 +181,7 @@ class Snapshot(SurfacePayload):
     starters: list[Starter]
     # Navigation: every workbench title, the built-in ones with their pages,
     # how the rail groups them, and the editable ones a block can be sent to.
+    home: str
     groups: list[str]
     built_ins: dict[str, list[str]]
     sections: list[Section]
@@ -241,6 +242,7 @@ def snapshot(
         if local_lab and app and level > Level.HUMAN
         else label,
         starters=[starter for starter in STARTERS if starter.needs <= level],
+        home=HOME,
         groups=[*BUILT_INS, *state.saved],
         built_ins={
             name: [page.title for page in definition.pages]

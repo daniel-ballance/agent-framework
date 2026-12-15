@@ -8,6 +8,9 @@ To serve tables from another system, build ``Report`` objects from its
 responses and put them in ``REPORTS``. Nothing else needs to know.
 """
 
+import json
+from pathlib import Path
+
 from pydantic import BaseModel
 
 
@@ -21,6 +24,28 @@ def report(title: str, columns: str, *rows: str) -> Report:
     """Build a table from pipe-separated strings. The first column is the row key."""
     return Report(
         title=title, columns=columns.split("|"), rows=[row.split("|") for row in rows]
+    )
+
+
+def tool_report() -> Report:
+    # Registration itself imports the built-in pages. Read the generated
+    # inventory here so opening the report never needs another running server.
+    path = Path(__file__).parents[1] / "contract.json"
+    tools = json.loads(path.read_text())["tools"] if path.exists() else {}
+    rows = []
+    for name, entry in sorted(tools.items(), key=lambda item: item[1]["level"]):
+        scope = (
+            "Person only · "
+            if entry.get("person")
+            else ("Application · " if entry.get("scoped") else "")
+        )
+        rows.append(
+            [name, f"Level {entry['level']}", entry["kind"], scope + entry["summary"]]
+        )
+    return Report(
+        title="Tool levels and restrictions",
+        columns=["Tool", "Level tag", "Kind", "What it does"],
+        rows=rows,
     )
 
 
@@ -72,11 +97,11 @@ REFERENCE: dict[str, Report] = {
         "The usual shape, and this one",
         "Concern|REST API plus agent wrappers|One MCP server for both",
         "Who can do what|Two lists. The agent's is shorter and lags.|"
-        "One list. A tool exists for both callers or for neither.",
+        "One registry with permissions for each caller.",
         "Validation|Written for the endpoint, then again for the tool schema|"
         "One typed function signature",
         "Conflicting writes|Each path handles staleness its own way|"
-        "Every tool takes a revision and goes through one transaction",
+        "Workspace writes validate a revision in one transaction",
         "No model configured|The app works; the agent code is dead weight|"
         "The app works; it is the same code",
         "Forms|A hand-built modal per endpoint|"
@@ -349,9 +374,9 @@ REFERENCE: dict[str, Report] = {
         "Add a built-in page|A Group in domain/pages/, listed in a Section|"
         "Nothing|tests/test_domain.py",
         "Add an action|A tool with one level tag that takes revision and returns "
-        "console.change()|Call act(name, args) from a renderer|"
-        "A case in tests/test_parity.py; tests/test_levels.py",
-        "Add a block type|Name it in Block.component; give it data in "
+        "console.change(). Run make generate-contract|Call act(name, args)|"
+        "tests/test_parity.py and tests/test_domain.py",
+        "Add a block type|Update Block.component, run make generate-contract. See "
         "domain/sources.py|A renderer in catalog/ and a gallery entry|"
         "agent-web/src/Surface.test.tsx",
         "Change the collection|Rows and Layer in domain/stack.py|"
@@ -363,56 +388,7 @@ REFERENCE: dict[str, Report] = {
         "Ship an automation|An Automation in domain/automations.py that names "
         "one of your tables|Nothing|tests/test_automations.py",
     ),
-    "Tools by Level": report(
-        "Tool levels and restrictions",
-        "Tool|Level tag|Kind|What it does",
-        "replay_behaviour|Level 1|Observe|Person only · Replay a conversation",
-        "find_renewals|Level 1|Observe|Buyer · Find upcoming decisions",
-        "inspect_contract|Level 1|Observe|Buyer · Check a contract",
-        "review_progress|Level 1|Observe|Person only · Read findings",
-        "describe_application|Level 1|Observe|Person only · Inspect agent tools",
-        "run_experiment|Level 1|Observe|Person only · Try an isolated lesson",
-        "read_console|Level 1|Observe|The open page, its data and recent activity",
-        "list_conversations|Level 1|Observe|Saved conversations, newest first",
-        "read_conversation|Level 1|Observe|The public messages of one conversation",
-        "list_automations|Level 1|Observe|Automations, what matches now, recent runs",
-        "render_inline|Level 1|Observe|Show a block in the conversation",
-        "inspect_access|Level 1|Observe|Access review · Check visible grants",
-        "request_access_change|Level 2|Operate|Operator · Submit a request for review",
-        "browse_contracts|Level 2|Operate|Person only · Search Purchasing",
-        "review_contracts|Level 2|Operate|Person only · Start a review",
-        "prepare_renewals|Level 2|Operate|Buyer · Draft requests",
-        "decide_renewals|Level 2|Operate|Person only · Send or reconcile",
-        "simulate_purchasing|Level 2|Operate|Person only · Try a failure",
-        "switch_access_role|Level 2|Operate|Person only · Try another role in this tab",
-        "manage_access|Level 2|Operate|Person only · Decide, retry or undo a request",
-        "find_incidents|Level 1|Observe|Lab only · Search the sample queue",
-        "inspect_incident|Level 1|Observe|Lab only · Read a record and its notes",
-        "propose_incident|Level 2|Operate|Lab only · Draft an update for review",
-        "decide_incident|Level 2|Operate|Person only · Approve or cancel a draft",
-        "undo_incident|Level 2|Operate|Person only · Reverse an assignment or status",
-        "study_step|Level 2|Operate|Person only · Advance a local study",
-        "reset_incidents|Level 2|Operate|Person only · Restore sample data",
-        "open_page|Level 2|Operate|Go to a page or to Conversations",
-        "filter_stack|Level 2|Operate|Filter the stack by layer",
-        "select_technology|Level 2|Operate|Select or clear a row",
-        "update_demo_status|Level 2|Operate|Edit a row of the demo checklist",
-        "update_eval_scenario|Level 2|Operate|Edit a row of the scenario table",
-        "update_sync_demo|Level 2|Operate|Edit a row of the polling sandbox",
-        "start_conversation|Level 2|Operate|Start a named conversation",
-        "new_topic|Level 2|Operate|Start a fresh topic in Ongoing",
-        "rename_conversation|Level 2|Operate|Rename a conversation",
-        "fork_conversation|Level 2|Operate|Branch a thread into a conversation",
-        "update_preview|Level 2|Operate|Change the filter on a card in the chat",
-        "run_automation_now|Level 2|Operate|Run a switched-on automation once",
-        "add_component|Level 3|Compose|Add a block to an editable page",
-        "save_group|Level 3|Compose|Create or rewrite a workbench",
-        "archive_group|Level 3|Compose|Put a workbench away",
-        "restore_group|Level 3|Compose|Bring an archived workbench back",
-        "delete_group|Level 3|Compose|Delete an archived workbench for good",
-        "save_automation|Level 3|Compose|Write an automation; a person switches it on",
-        "delete_automation|Level 3|Compose|Delete an automation",
-    ),
+    "Tools by Level": tool_report(),
     "Before Production": report(
         "What this prototype leaves out on purpose",
         "Gap|Today|Before real use",

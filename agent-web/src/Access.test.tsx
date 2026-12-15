@@ -129,6 +129,7 @@ function makeView(data: unknown, overrides: Partial<View> = {}): View {
     agentEnabled: true,
     starters: [],
     groups: ["Access review"],
+    home: "Stack Overview",
     builtIns: {},
     sections: [],
     sources: {},

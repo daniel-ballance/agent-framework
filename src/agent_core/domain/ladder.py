@@ -7,7 +7,9 @@ is the explanation. ``tests/test_domain.py`` checks that ``unlocks`` matches the
 tags on the real tools and that every cited path and bet exists.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
+
+from agent_core.domain.datasets import REPORTS
 
 ALL_LEVELS = "Four levels"
 
@@ -19,13 +21,21 @@ class Rung(BaseModel):
     forces: str
     builds: list[str]
     without: str
-    # The tools the agent gains at this level.
-    unlocks: list[str]
     try_it: str
     gap: str
     proof: list[str]
     # Titles of the bets this level rests on.
     bets: list[str]
+
+    @computed_field
+    @property
+    def unlocks(self) -> list[str]:
+        """Tools tagged at this level, including those reserved for people."""
+        return [
+            row[0]
+            for row in REPORTS["Tools by Level"].rows
+            if row[1] == f"Level {self.number}"
+        ]
 
 
 class Ladder(BaseModel):
@@ -47,12 +57,11 @@ RUNGS = [
             "select, navigate, edit a row, build a page.",
             "Forms come from tool schemas, so there is one definition of what "
             "an action accepts.",
-            "Every call answers with the whole current view, so the page never "
+            "Workspace changes return the whole current view, so the page never "
             "guesses what happened.",
         ],
         without="Some things can only be done by asking. The product stops when "
         "the model does, and nothing can be tested without one.",
-        unlocks=[],
         try_it="Set AGENT_CORE_LEVEL=0 and restart the API. Every page, form and "
         "editor still works, and the Wire strip only ever says you.",
         gap="One shared workspace and no sign-in. Level 0 here is single-user.",
@@ -84,22 +93,6 @@ RUNGS = [
         ],
         without="A chatbot beside an app. It answers about a page the person "
         "left five minutes ago.",
-        unlocks=[
-            "read_console",
-            "replay_behaviour",
-            "find_renewals",
-            "inspect_contract",
-            "review_progress",
-            "describe_application",
-            "run_experiment",
-            "render_inline",
-            "inspect_access",
-            "find_incidents",
-            "inspect_incident",
-            "list_conversations",
-            "read_conversation",
-            "list_automations",
-        ],
         try_it="Set AGENT_CORE_LEVEL=1. Filter the stack, select a row, open "
         "another page, then ask: What have I been doing since we last spoke?",
         gap="The log records changes to shared state: navigation, filters, "
@@ -134,33 +127,6 @@ RUNGS = [
         ],
         without="The agent works through a private API. Things change that the "
         "page cannot show, and the person cannot do or undo them by hand.",
-        unlocks=[
-            "open_page",
-            "browse_contracts",
-            "review_contracts",
-            "prepare_renewals",
-            "decide_renewals",
-            "simulate_purchasing",
-            "switch_access_role",
-            "request_access_change",
-            "manage_access",
-            "propose_incident",
-            "decide_incident",
-            "undo_incident",
-            "reset_incidents",
-            "study_step",
-            "filter_stack",
-            "select_technology",
-            "update_demo_status",
-            "update_eval_scenario",
-            "update_sync_demo",
-            "start_conversation",
-            "new_topic",
-            "rename_conversation",
-            "fork_conversation",
-            "update_preview",
-            "run_automation_now",
-        ],
         try_it="Set AGENT_CORE_LEVEL=2. Ask the agent to filter to Python and "
         "mark the Layer filter demo as Explored. Watch the Wire strip and Recent "
         "activity, then reverse the edit yourself with the same form.",
@@ -195,15 +161,6 @@ RUNGS = [
         without="With the three levels under it missing, this is generated "
         "interface nobody can verify, built on state the agent does not "
         "understand.",
-        unlocks=[
-            "save_group",
-            "add_component",
-            "archive_group",
-            "restore_group",
-            "delete_group",
-            "save_automation",
-            "delete_automation",
-        ],
         try_it="This is the default. Open Conversations, start one and ask for "
         "a workbench that compares the protocol bets. Or ask to see the SQLite "
         "bet as a preview, then add it to a page.",

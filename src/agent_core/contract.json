@@ -1,0 +1,364 @@
+{
+  "catalog": "urn:agent-core:console:v1",
+  "blocks": {
+    "Summary": "Summary",
+    "Layers": "Layers",
+    "StackTable": "StackTable",
+    "Records": "Records",
+    "Bets": "Bets",
+    "Flow": "Flow",
+    "Ladder": "Ladder",
+    "Automations": "Automations",
+    "Access": "Access",
+    "Procurement": "Procurement",
+    "Behaviour": "Behaviour",
+    "Incidents": "Incidents",
+    "Experiments": "Experiments",
+    "Note": "Note"
+  },
+  "snapshot": {
+    "revision": true,
+    "level": true,
+    "agentEnabled": true,
+    "agentLabel": true,
+    "starters": true,
+    "home": true,
+    "groups": true,
+    "builtIns": true,
+    "sections": true,
+    "destinations": true,
+    "archived": true,
+    "sources": true,
+    "layers": true,
+    "group": true,
+    "page": true,
+    "locked": true,
+    "pageContext": true,
+    "surface": true,
+    "study": false,
+    "experiment": false,
+    "implementation": false,
+    "behaviour": false,
+    "investigation": false,
+    "application": false,
+    "examples": false,
+    "desk": false,
+    "pendingChecks": false,
+    "ongoingId": true,
+    "recent": true,
+    "automationsVersion": true
+  },
+  "tools": {
+    "add_component": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Add or promote a block to this editable page or open a named destination.",
+      "snapshot": true,
+      "revision": true
+    },
+    "archive_group": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Move a custom workbench to the recoverable archive.",
+      "snapshot": true,
+      "revision": true
+    },
+    "browse_contracts": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Fetch one page of supplier, ID or owner matches for this window.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "decide_incident": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Record the person's decision and apply an approved change exactly once.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "decide_renewals": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Send drafts, reconcile outstanding receipts, or discard drafts.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "delete_automation": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Delete an automation. Its past runs stay in Conversations.",
+      "snapshot": true,
+      "revision": true
+    },
+    "delete_group": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Permanently delete a previously archived workbench.",
+      "snapshot": true,
+      "revision": true
+    },
+    "describe_application": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Show the current example's instructions and actual filtered input schemas.",
+      "person": true,
+      "snapshot": true
+    },
+    "filter_stack": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Filter the stack by layer. Pass scope to filter one pinned block instead.",
+      "snapshot": true,
+      "revision": true
+    },
+    "find_incidents": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Find incidents by exact filters. P1 is urgent. Search matches ID or title.",
+      "scoped": true
+    },
+    "find_renewals": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Check every page for notice deadlines within 30 days and flag exceptions.",
+      "scoped": true
+    },
+    "fork_conversation": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Branch Ongoing (or a thread) into a purpose-driven conversation in place."
+    },
+    "inspect_access": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Read active and removed permissions, impacts and requests for one person.",
+      "scoped": true
+    },
+    "inspect_contract": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Check one contract against Purchasing and explain its notice date.",
+      "scoped": true
+    },
+    "inspect_incident": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Read one incident and its notes by ID.",
+      "scoped": true
+    },
+    "list_automations": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "List automations, what each matches now, and what recently ran."
+    },
+    "list_conversations": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "List saved purpose-driven conversations, newest first."
+    },
+    "manage_access": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Decide a request, retry, undo, or run a practice exercise as a person.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "new_topic": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Start a fresh topic in Ongoing. Earlier topics remain readable.",
+      "snapshot": true,
+      "revision": true
+    },
+    "open_page": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Open a page or Conversations. Supply saved page context only to revisit.",
+      "snapshot": true,
+      "revision": true
+    },
+    "prepare_renewals": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Draft approval requests for selected versions. A person must send them.",
+      "scoped": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "propose_incident": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Preview one change. Owners Jo, Sam, Unassigned.",
+      "scoped": true
+    },
+    "read_console": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Read the current page, workbench definition, data and recent activity.",
+      "snapshot": true
+    },
+    "read_conversation": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Read public messages for a conversation, skipping unchanged versions."
+    },
+    "rename_conversation": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Rename a purpose-driven conversation and keep branch markers in sync."
+    },
+    "render_inline": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Show an interactive component in the Agent without changing the page."
+    },
+    "replay_behaviour": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Replay one local script or inspect previously recorded provider traces.",
+      "person": true,
+      "snapshot": true
+    },
+    "request_access_change": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Send a removal request for review. Use grant IDs from inspect_access.",
+      "scoped": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "reset_incidents": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Restore the sample queue. Keep history and invalidate pending proposals.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "restore_group": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Restore and open a previously archived workbench.",
+      "snapshot": true,
+      "revision": true
+    },
+    "review_contracts": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Start a background review of all pages without sending anything.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "review_progress": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Read findings for the current job, including after reopening the page.",
+      "person": true,
+      "snapshot": true
+    },
+    "run_automation_now": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Run an automation once, without waiting for its schedule.",
+      "snapshot": true,
+      "revision": true
+    },
+    "run_experiment": {
+      "level": 1,
+      "kind": "Observe",
+      "summary": "Try a lesson on a disposable copy. Never reads or edits live incidents.",
+      "person": true,
+      "snapshot": true
+    },
+    "save_automation": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Create an automation, or edit one by passing its old name in replace.",
+      "snapshot": true,
+      "revision": true
+    },
+    "save_group": {
+      "level": 3,
+      "kind": "Compose",
+      "summary": "Create/import a workbench, or edit by passing its old name in replace.",
+      "snapshot": true,
+      "revision": true
+    },
+    "select_technology": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Select a visible technology by name, or null to clear the selection.",
+      "snapshot": true,
+      "revision": true
+    },
+    "simulate_purchasing": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Change a fictional upstream condition for a training exercise.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "start_conversation": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Create a new purpose-driven conversation without changing the active page."
+    },
+    "study_step": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Begin the local task, freeze its result or submit follow-up answers.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "switch_access_role": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Change the fictional role in just this window.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "undo_incident": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Reverse an assignment or status while the record is unchanged.",
+      "person": true,
+      "snapshot": true,
+      "revision": true
+    },
+    "update_demo_status": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Update the focus area and walkthrough status for a hands-on demo.",
+      "snapshot": true,
+      "revision": true
+    },
+    "update_eval_scenario": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Change the runner and verification state of a sample scenario.",
+      "snapshot": true,
+      "revision": true
+    },
+    "update_preview": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Update a card or reset it to its original tool result."
+    },
+    "update_sync_demo": {
+      "level": 2,
+      "kind": "Operate",
+      "summary": "Change the sample sync mode and interval. Live timers are unaffected.",
+      "snapshot": true,
+      "revision": true
+    }
+  }
+}
