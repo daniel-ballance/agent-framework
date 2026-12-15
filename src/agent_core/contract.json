@@ -38,7 +38,8 @@
     },
     "archive_group": {
       "snapshot": true,
-      "revision": true
+      "revision": true,
+      "inPlace": true
     },
     "browse_contracts": {
       "person": true,
@@ -61,7 +62,8 @@
     },
     "delete_group": {
       "snapshot": true,
-      "revision": true
+      "revision": true,
+      "inPlace": true
     },
     "describe_application": {
       "person": true,
@@ -86,7 +88,8 @@
     },
     "new_topic": {
       "snapshot": true,
-      "revision": true
+      "revision": true,
+      "inPlace": true
     },
     "open_page": {
       "snapshot": true,
@@ -143,7 +146,8 @@
     },
     "save_group": {
       "snapshot": true,
-      "revision": true
+      "revision": true,
+      "inPlace": "replace"
     },
     "select_technology": {
       "snapshot": true,

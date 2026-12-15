@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GALLERY } from "../catalog/gallery";
 import { limits } from "./limits";
 
 export const priorities = ["P1", "P2", "P3"] as const;
@@ -61,6 +62,25 @@ const receipt = z.object({
   revision: z.number(),
 });
 export const deskSchema = z.object({ rows: z.array(incident), receipts: z.record(receipt) });
+
+/**
+ * A decision carries an operation ID, so it can commit before its reply is
+ * lost. This is the receipt that call should have left, or nothing for a call
+ * that cannot be reconciled.
+ */
+export function expectedReceipt(
+  name: string,
+  args: Record<string, unknown>,
+): { operation: unknown; result: z.infer<typeof receipt>["result"] } | undefined {
+  const { decide, undo } = GALLERY.Incidents.actions;
+  if (name === undo) return { operation: args.operation, result: "undone" };
+  if (name === decide)
+    return {
+      operation: (args.proposal as { operation?: unknown } | undefined)?.operation,
+      result: args.confirm ? "applied" : "cancelled",
+    };
+  return undefined;
+}
 export function matches(rows: Incident[], query: Query) {
   return rows
     .filter(

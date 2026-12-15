@@ -19,8 +19,8 @@ from agent_core.console import Console
 from agent_core.conversations import register_conversations
 from agent_core.definitions import Block, Group, PageContext
 from agent_core.domain import tools as domain_tools
-from agent_core.levels import COMPOSE, OBSERVE, OPERATE, Level
-from agent_core.protocols import A2UIExtension, Protocols
+from agent_core.levels import BUILDER, CARD, COMPOSE, OBSERVE, OPERATE, Level
+from agent_core.protocols import A2UIExtension, Protocols, in_place
 from agent_core.surface import Preview, Snapshot, Watch, preview, watches
 from agent_core.workspace import Store, Workspace
 
@@ -67,7 +67,7 @@ def register_core(server: FastMCP, console: Console) -> None:
         """Read the current page, workbench definition, data and recent activity."""
         return console.read()
 
-    @server.tool(tags={OBSERVE}, annotations={"readOnlyHint": True})
+    @server.tool(tags={OBSERVE, CARD}, annotations={"readOnlyHint": True})
     def render_inline(block: Block, selected: str | None = None) -> Preview:
         """Show an interactive component in the Agent without changing the page."""
         return preview(block, selected, console.store.read())
@@ -89,7 +89,7 @@ def register_core(server: FastMCP, console: Console) -> None:
 
         return console.change(revision, apply)
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER}, meta=in_place("replace"))
     def save_group(
         revision: int, group: Group, replace: str | None = None, page: int | None = None
     ) -> Snapshot:
@@ -103,7 +103,7 @@ def register_core(server: FastMCP, console: Console) -> None:
 
         return console.change(revision, apply)
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER})
     def add_component(
         revision: int, block: Block, title: str | None = None, page: int = 0
     ) -> Snapshot:
@@ -116,17 +116,17 @@ def register_core(server: FastMCP, console: Console) -> None:
 
         return console.change(revision, apply)
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER}, meta=in_place())
     def archive_group(revision: int, title: str) -> Snapshot:
         """Move a custom workbench to the recoverable archive."""
         return console.change(revision, lambda ws: ws.archive(title))
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER})
     def restore_group(revision: int, title: str) -> Snapshot:
         """Restore and open a previously archived workbench."""
         return console.change(revision, lambda ws: ws.restore(title))
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER}, meta=in_place())
     def delete_group(revision: int, title: str) -> Snapshot:
         """Permanently delete a previously archived workbench."""
         return console.change(revision, lambda ws: ws.delete_archived(title))
@@ -152,7 +152,7 @@ def register_automations(server: FastMCP, console: Console) -> None:
             revision, lambda ws: ws.keep_automation(automation, replace)
         )
 
-    @server.tool(tags={COMPOSE})
+    @server.tool(tags={COMPOSE, BUILDER})
     def delete_automation(revision: int, title: str) -> Snapshot:
         """Delete an automation. Its past runs stay in Conversations."""
         return console.change(revision, lambda ws: ws.delete_automation(title))

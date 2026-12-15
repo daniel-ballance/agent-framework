@@ -14,6 +14,8 @@ from agent_core.catalog import CATALOG
 from agent_core.levels import NEEDS
 
 A2UI = "org.a2ui/ui"
+# Fieldwork tool metadata. ``make generate-contract`` copies it to the browser.
+IN_PLACE = "agent-core/in-place"
 CAPABILITIES = CLIENT_CAPABILITIES_META_KEY
 # A request can be running on a different server or in an isolated exercise.
 # Never mutate the shared built-in datasets when rendering its registry.
@@ -26,6 +28,21 @@ def registered() -> list[tuple[Tool, str]]:
         (tag,) = tool.tags.intersection(NEEDS)
         entries.append((tool, tag))
     return entries
+
+
+def tagged(tag: str) -> frozenset[str]:
+    """Names of the tools that declare a trait, read from the live registry."""
+    return frozenset(tool.name for tool in DIRECTORY.get() if tag in tool.tags)
+
+
+def in_place(argument: str | None = None) -> dict[str, Any]:
+    """Mark a tool that edits or retires the open place instead of leaving it.
+
+    The browser then replaces its history entry, so Back never returns to a
+    workbench that was renamed or archived. Name an ``argument`` when only the
+    calls that set it behave this way.
+    """
+    return {IN_PLACE: argument or True}
 
 
 def tool_rows(dataset: str) -> list[list[str]]:

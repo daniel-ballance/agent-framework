@@ -35,6 +35,11 @@ NEEDS: dict[str, Level] = {
     COMPOSE: Level.AGENT,
 }
 
+# Traits a tool declares beside its level. A consumer matches the tag and never
+# a tool name, so renaming or adding a tool cannot leave a stale list behind.
+BUILDER = "builder"  # shapes layouts or conversations; offered only with Builder on
+CARD = "card"  # its result is drawn as a card in the chat, for someone present
+
 NAMES: dict[Level, str] = {
     Level.HUMAN: "Human driven",
     Level.ASSISTED: "Human driven, agent assisted",
@@ -92,23 +97,9 @@ def agent_view(
         return view.disable(components={"tool"})
     view.enable(tags=allowed, only=True, components={"tool"})
     if simple:
-        view.disable(
-            names={
-                "new_topic",
-                "start_conversation",
-                "fork_conversation",
-                "rename_conversation",
-                "update_preview",
-                "delete_automation",
-                "add_component",
-                "save_group",
-                "archive_group",
-                "restore_group",
-                "delete_group",
-            }
-        )
+        view.disable(tags={BUILDER})
     if unattended:
-        view.disable(names={"render_inline"})
+        view.disable(tags={CARD})
     if tools is not None:
         if not tools:
             return view.disable(components={"tool"})

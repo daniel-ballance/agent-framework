@@ -1,6 +1,7 @@
 """The level dial: what the agent can reach at each of the four levels."""
 
 import asyncio
+import re
 from pathlib import Path
 
 import pytest
@@ -11,9 +12,12 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.ui import StateDeps
 
-from agent_core.agent import Cursor, create_agent
+from agent_core.agent import AUTOMATION_INSTRUCTIONS, Cursor, create_agent, guidance
 from agent_core.api import create_app
-from agent_core.levels import NEEDS, Level, agent_view
+from agent_core.domain.pages import APPLICATIONS
+from agent_core.export_contract import contract
+from agent_core.levels import BUILDER, CARD, NEEDS, OPERATE, Level, agent_view
+from agent_core.protocols import IN_PLACE
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
@@ -88,3 +92,108 @@ def test_level_zero_runs_without_an_agent_whatever_model_is_set(
         answer = client.post("/mcp/", json=body, headers=headers).json()
     level = answer["result"]["structuredContent"]["level"]
     assert level == {"number": 2, "name": "Agent driven, human supervised"}
+
+
+def test_a_trait_follows_the_tool_through_a_new_name(tmp_path: Path) -> None:
+    server = create_server(Store(tmp_path / "w.db"), True)
+
+    @server.tool(tags={OPERATE, BUILDER})
+    def rearrange_everything() -> str:
+        """A layout tool this build has never heard of."""
+        return "done"
+
+    @server.tool(tags={OPERATE, CARD})
+    def show_something() -> str:
+        """A card for someone who is present."""
+        return "shown"
+
+    @server.tool(tags={OPERATE})
+    def press_a_control() -> str:
+        """An ordinary control."""
+        return "pressed"
+
+    async def seen(simple: bool = False, unattended: bool = False) -> set[str]:
+        view = agent_view(server, Level.AGENT, simple=simple, unattended=unattended)
+        return {tool.name for tool in await view.list_tools()}
+
+    async def discover() -> None:
+        tools = await server.list_tools()
+        tagged = {
+            tag: {t.name for t in tools if tag in t.tags} for tag in (BUILDER, CARD)
+        }
+        everything, simple, unattended = (
+            await seen(),
+            await seen(simple=True),
+            await seen(unattended=True),
+        )
+        assert {"rearrange_everything", "save_group"} <= tagged[BUILDER] <= everything
+        assert {"show_something", "render_inline"} <= tagged[CARD]
+        assert simple == everything - tagged[BUILDER]
+        assert unattended == everything - tagged[CARD]
+        assert "press_a_control" in simple & unattended
+        # A stale name is ignored by FastMCP. This is why no rule matches names.
+        assert await seen() == {
+            tool.name
+            for tool in await agent_view(server, Level.AGENT)
+            .disable(names={"renamed_long_ago"})
+            .list_tools()
+        }
+
+    asyncio.run(discover())
+
+
+def test_in_place_metadata_names_a_real_argument(tmp_path: Path) -> None:
+    server = create_server(Store(tmp_path / "w.db"), True)
+
+    async def discover() -> dict[str, object]:
+        async with Client(server) as client:
+            return {
+                tool.name: tool.meta[IN_PLACE]
+                for tool in await client.list_tools()
+                if tool.meta and IN_PLACE in tool.meta
+            }
+
+    assert asyncio.run(discover()) == {
+        "archive_group": True,
+        "delete_group": True,
+        "new_topic": True,
+        "save_group": "replace",
+    }
+
+    @server.tool(tags={OPERATE}, meta={IN_PLACE: "missing"})
+    def rename_something(revision: int) -> Snapshot:
+        """Names an argument it does not take."""
+        raise NotImplementedError
+
+    with pytest.raises(ValueError, match="rename_something has no argument"):
+        asyncio.run(contract(Store(tmp_path / "c.db"), server))
+
+
+TOOL_LIKE = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b")
+
+
+@pytest.mark.parametrize("level", [Level.ASSISTED, Level.SUPERVISED, Level.AGENT])
+@pytest.mark.parametrize("simple", [False, True])
+def test_instructions_name_only_tools_the_agent_can_reach(
+    tmp_path: Path, level: Level, simple: bool
+) -> None:
+    store = Store(tmp_path / "w.db")
+    server = create_server(store, True, level=level)
+
+    async def names(
+        reach: Level, simple: bool = False, unattended: bool = False
+    ) -> set[str]:
+        view = agent_view(server, reach, simple=simple, unattended=unattended)
+        return {tool.name for tool in await view.list_tools()}
+
+    text = " ".join(guidance(level, scope=None, simple=simple))
+    assert set(TOOL_LIKE.findall(text)) <= asyncio.run(names(level, simple=simple))
+    assert set(TOOL_LIKE.findall(AUTOMATION_INSTRUCTIONS)) <= asyncio.run(
+        names(Level.ASSISTED, unattended=True)
+    )
+    # An application's prompt may mention a tool its role lacks. It must exist.
+    registered = {tool.name for tool in asyncio.run(server.list_tools())}
+    for app in APPLICATIONS:
+        scope = app.scope(store.read(), level)
+        assert scope.tools <= registered, app.key
+        assert set(TOOL_LIKE.findall(scope.instructions)) <= registered, app.key

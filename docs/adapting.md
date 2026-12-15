@@ -203,6 +203,15 @@ tool needs exactly one. Declare `annotations={"readOnlyHint": True}` for reads.
 The **Tools by Level** table and ladder read the registered tools and tags.
 Run `make generate-contract` to refresh the browser tool types. The agent sees only tools within its level and application scope.
 
+Declare any other trait on the tool as well. The rest of the console matches the trait
+and never a tool name. Add the `BUILDER` tag to a tool that shapes layouts or
+conversations, so the agent gets it only while Builder is on. Add `CARD` when the result
+is drawn as a card in the chat. Transcripts keep those calls and unattended runs do
+without them. Pass `meta=in_place()` when the tool edits or retires the open place, such
+as a rename or an archive, so the browser replaces its history entry and Back skips it.
+The tags are in [levels.py](../src/agent_core/levels.py) and the metadata in
+[protocols.py](../src/agent_core/protocols.py).
+
 For a custom renderer, declare an action such as `assign: "assign_ticket"` in
 the block's `actions` in `catalog/gallery.ts` and use
 `act(GALLERY.Tickets.actions.assign, {...})`. The client adds the revision and
