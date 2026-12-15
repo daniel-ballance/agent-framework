@@ -47,7 +47,7 @@ Start with one task and one workbench. For a report-based application you can re
 1. Define a group with the helpers in `domain/pages/blocks.py`. Use `Records` with a named dataset for a table. Add a catalog component only for interactions the existing blocks cannot express.
 2. Add an `Application` in [domain/scenarios.py](../src/agent_core/domain/scenarios.py). Pass the group, launch label, scope function, tool registration function, local model factory and a tuple of scripted examples. To scope by group title, omit `component`. To follow a block into copied pages, supply its name. The first matching application owns chat on a mixed page. The registry supplies the start section and launch buttons.
 3. Keep the typed business model in the domain package. Store its JSON under `ws.applications[app.key]`. [The access tools](../src/agent_core/domain/access_tools.py) validate that data on read and write it back inside `console.change`. Keep shared activity descriptions generic when people see different details.
-4. Build a `Scope` with a tool allowlist and instructions. Tag scoped tools with `application` plus exactly one level. Mark human decisions with `person`. Check authority again in the transaction. A role switch or suspension between reading and submitting must still be safe. Update the level ladder and tool report.
+4. Build a `Scope` with a tool allowlist and instructions. Tag scoped tools with `application` plus exactly one level. Mark human decisions with `person`. Check authority again in the transaction. A role switch or suspension between reading and submitting must still be safe. Run `make generate-contract` to refresh the ladder and tool report.
 5. For a custom selection, supply a `Panel` with visible target IDs, labels, default selection, questions, effective permissions and projected data. Set `Panel.dataset` to a Records dataset and use its first-column keys as targets to get selection with no browser edits. A custom renderer reads `ApplicationContext` and validates its own data. The browser sends only the ID, key and role as hints. Check each against the current scope and resolve record values on the server. `private_chat=True` keeps the conversation out of shared history and gives each document and role its own thread.
 6. Add `Example` turns with evidence, ordered tool calls and expected committed changes. Run `make evaluate-apps`. Use `make rehearse-access` as a model for testing two live windows.
 
@@ -76,9 +76,9 @@ changes the UI without frontend edits, until you want a block that looks differe
    with everything else the client needs.
 3. Every action is an **MCP tool**. The browser calls it over HTTP and the agent calls it
    in process.
-4. A tool that changes anything takes the **revision** the caller last saw. The server
+4. A tool that changes the workspace takes the **revision** the caller last saw. The server
    checks the shared revision or the version of the record under review.
-5. Each successful change appends an **activity** entry with its actor, and the agent is
+5. Each successful workspace change appends an **activity** entry with its actor, and the agent is
    told about the entries it has not seen at the start of its next turn.
 
 ## Four levels, and why to build them in order
@@ -199,11 +199,11 @@ def assign_ticket(revision: int, ticket: str, owner: str) -> Snapshot:
 
 The tag says which level hands the tool to the agent: `OBSERVE` for a read, `OPERATE`
 for a change to something that exists, `COMPOSE` for creating or removing views. Every
-tool needs exactly one, and `tests/test_levels.py` fails without it. Add the tool to the
-**Tools by Level** table in `domain/datasets.py` and to the matching rung in
-`domain/ladder.py`, which the same test compares against the server.
+tool needs exactly one. Run `make generate-contract` to refresh the shared
+[contract](../src/agent_core/contract.json). The tool report and ladder use this
+inventory. [The domain tests](../tests/test_domain.py) compare it with the server.
 
-The agent can call it as soon as it is registered. To let a person call it, call
+The effective level, role and application scope determine whether the agent can call it. For a page action, call
 `act("assign_ticket", {...})` from a renderer in `agent-web/src/catalog/`. `act` adds the
 revision and replaces the view with the returned snapshot.
 
@@ -246,8 +246,7 @@ This is the one change that touches both sides.
 1. Add the name to `Block.component` in `src/agent_core/definitions.py`.
 2. If it is data-bound, add its datasets to `SOURCES`. The model you register is dumped
    to JSON and handed to the renderer as `props.data`.
-3. Add the name to the `component` enum in `agent-web/src/lib/console.ts`. TypeScript now
-   reports the two places that need it.
+3. Run `make generate-contract`. TypeScript checks the browser catalog and gallery against the generated block names.
 4. Write the renderer in `agent-web/src/catalog/`, parse `props.data` with Zod, and add
    it to `renderers` in `catalog/index.ts`. `catalog/Flow.tsx` is the shortest example.
 5. Describe it in `catalog/gallery.ts` so it appears in the block gallery.
@@ -273,16 +272,12 @@ pages and use Records for everything.
 
 ### Change what the agent is told
 
-The prompt has two halves. `INSTRUCTIONS` in `src/agent_core/agent.py` describes how the
-console works and should not need changing. `INSTRUCTIONS` in
-`src/agent_core/domain/tools.py` describes your subject: what it is, which blocks suit
-which questions, and when to use your tools.
-
-The suggested requests in an empty chat are `STARTERS` in
-`src/agent_core/domain/starters.py`. Each names the lowest level that can honour it, and
-the snapshot carries the ones that fit, so the console never suggests something the
-agent has no tool for. A third part of the prompt, `BRIEFS` in `levels.py`, tells the
-agent which level it is running at.
+[Agent guidance](../src/agent_core/agent.py) selects instructions for the
+active application or the general tour, then adds `REPLY_GUIDE` to interactive
+turns. Application policy belongs with its scope. The tour uses
+[domain instructions](../src/agent_core/domain/tools.py), level guidance and the
+current page context. [Starters](../src/agent_core/domain/starters.py) carry their
+minimum level. Unattended reports have separate instructions and read-only tools.
 
 ### Watch a table
 
@@ -315,7 +310,7 @@ schedule can look.
 
 `FastMCP.mount(other_server, namespace="crm")` adds another server's tools to this one,
 and `fastmcp.server.create_proxy(url)` wraps a remote server so it can be mounted.
-Mounted tools need an allowed level tag before an agent can see them. Leave a tool untagged until you have reviewed its scope.
+Review the scope before mounting a tool. Register it with exactly one level tag and the appropriate application or person restriction.
 
 They are not page actions as they stand. A page action must take `revision` and return a
 `Snapshot`, and a mounted tool does neither, so it would not record activity or refresh

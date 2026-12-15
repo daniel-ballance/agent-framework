@@ -10,7 +10,7 @@ It is also meant to be cloned. The tour and practice data live in `src/agent_cor
 
 ## Try it locally
 
-Use Python 3.15, uv, Node.js and pnpm. For the local practice assistant, run these commands from the repository root. No provider login is needed.
+CI uses Python 3.15, uv 0.11.17, Node.js 26.15.0 and pnpm 12.29.0. For the local practice assistant, run these commands from the repository root. No provider login is needed.
 
 ```sh
 make sync
@@ -113,13 +113,15 @@ make gate-full
 
 `make sync` installs the locked version of [Hypragent](https://github.com/daniel-ballance/hypragent) for both the gates and Git hooks. Run `make hooks` once per clone to enable the managed hooks. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
 
+For a focused browser run, install Chromium with `pnpm --dir agent-web exec playwright install chromium` and run `make verify-ui CASE=workspace-navigation`. The [case map](docs/verification.md) covers navigation, interrupted saves and two-tab access review, along with the evidence each produces.
+
 Run `make rehearse-ux` to open every built-in page, the editor and the assistant in Chromium on disposable data. It checks widths from 320 to 1280 CSS pixels, flags horizontal scrolling outside tables, and checks panel headings and primary actions.
 
 The Python tests cover parity between direct calls and agent calls with Pydantic Evals, AG-UI events, the subscription adapters, revision conflicts, recovery after an interrupted turn, and every file path and code excerpt the built-in pages cite. The web tests render Python's real A2UI output through the React catalog and audit it with axe-core, excluding colour contrast, which jsdom cannot measure. No test calls a live model. The development server sends no telemetry.
 
 ## Further reading
 
-- [AGENTS.md](AGENTS.md): the file map and the contracts that must stay true.
+- [AGENTS.md](AGENTS.md): the file map and design decisions.
 - [docs/adapting.md](docs/adapting.md): recipes for replacing the subject with your own system.
 - [docs/architecture.md](docs/architecture.md): how the pieces fit and what to build next.
 
