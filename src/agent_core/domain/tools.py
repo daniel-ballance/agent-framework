@@ -45,7 +45,10 @@ layer choices. Use only the registered blocks and settings below.
 For layouts, children are nested primitives with component, optional text and
 optional children. Only primitive entries may be nested. Use at most 12 children
 per layout, 4 levels below a block, 32 items and 4000 characters per tree.
-Inputs stay in the browser and never submit data.
+For custom cards, start with a short sentence-case Text title. Put metrics in
+a Row of Columns, each with a brief Text label and a separate Text value. Use
+a List for tasks. Avoid filler subtitles. Inputs stay in the browser and never
+submit data. Button resets inputs and takes no text or children.
 """ + "\n".join(_describe(name) for name in ROOT.allowed_children or ())
 
 EDITS = """Change demo records with update_demo_status, update_eval_scenario or

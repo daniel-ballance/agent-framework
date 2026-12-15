@@ -444,7 +444,7 @@ async function session(browser, cwd, n) {
         AGENT_CORE_WORKSHOP: undefined,
         AGENT_CORE_INTERRUPT_AFTER_SAVE: "false",
         AGENT_CORE_STUDY: n ? String(n) : undefined,
-        AGENT_CORE_MODEL: "demo",
+        AGENT_CORE_MODEL: selectedCase === "live-cards" ? "chatgpt:gpt-6.1-terra" : "demo",
         AGENT_CORE_DATABASE: join(cwd, "disposable.sqlite3"),
         AGENT_CORE_AUTOMATIONS: "false",
         AGENT_CORE_LEVEL: "3",

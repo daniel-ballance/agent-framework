@@ -6,11 +6,30 @@
  */
 :root {
   color: #182839;
-  background: white;
+  background: var(--surface);
   font:
     87.5%/1.5 Inter,
     system-ui,
     sans-serif;
+  color-scheme: light;
+  --surface: white;
+  --surface-subtle: #f3f7fc;
+  --panel-shadow: 0 2px 5px #142a4008;
+  --panel-radius: 12px;
+  --tile-radius: 8px;
+  --panel-padding: 1.4rem;
+  --space-xs: 0.35rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --heading-size: 1.2rem;
+  --heading-weight: 650;
+  --heading-tracking: -0.02em;
+  --metric-size: 1.65rem;
+  --label-size: 0.94rem;
+  --label-weight: 600;
+  --control-radius: 6px;
+  --control-padding: 7px 10px;
+  --control-border: 1px solid #b6c5d4;
   --control-height: 2.75rem;
   --control-gap: 8px;
   --line: #dae2ea;
@@ -51,7 +70,7 @@ h2 {
 }
 h3 {
   font-size: 1rem;
-  font-weight: 650;
+  font-weight: var(--heading-weight);
   color: var(--ink);
 }
 small {
@@ -75,11 +94,11 @@ textarea,
 select {
   font: inherit;
   color: inherit;
-  border: 1px solid #b6c5d4;
+  border: var(--control-border);
   max-inline-size: 100%;
-  background: white;
-  border-radius: 6px;
-  padding: 7px 10px;
+  background: var(--surface);
+  border-radius: var(--control-radius);
+  padding: var(--control-padding);
   min-width: 0;
 }
 button,
@@ -231,7 +250,7 @@ pre {
   grid-template-columns: minmax(0, 1fr);
 }
 .agent-pane {
-  background: white;
+  background: var(--surface);
   flex: 0 0 clamp(355px, 29vw, 460px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -373,7 +392,7 @@ dialog::backdrop {
   position: fixed;
   inset: 8px auto auto 8px;
   padding: 10px;
-  background: white;
+  background: var(--surface);
   z-index: 5;
 }
 .skip:not(:focus),

@@ -1,3 +1,4 @@
+import { cards } from "./cards.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -6,6 +7,8 @@ import { parseArgs } from "node:util";
 import { button, checkPanels, click, visible } from "./controls.mjs";
 
 const cases = {
+  "custom-cards": ["The Bets", cards],
+  "live-cards": ["The Bets", cards],
   "workspace-navigation": ["Incident lab", navigation],
   "incident-recovery": ["Incident lab", recovery],
   "access-collaboration": ["Access review", access],

@@ -436,21 +436,128 @@ tr.selected th {
 }
 
 .block-slot {
+  /* Map the Basic Catalog theme to the same tokens as native controls. */
+  accent-color: var(--action);
+  --a2ui-color-input: var(--surface);
+  --a2ui-color-on-input: var(--ink);
+  --a2ui-color-on-secondary: var(--action);
+  --a2ui-color-secondary-hover: var(--tint);
+  --a2ui-card-margin: 0;
+  --a2ui-card-padding: var(--panel-padding);
+  --a2ui-card-border-radius: var(--panel-radius);
+  --a2ui-card-box-shadow: var(--panel-shadow);
+  --a2ui-column-gap: var(--space-md);
+  --a2ui-row-gap: var(--space-md);
+  --a2ui-divider-spacing: 0;
+  --a2ui-label-font-size: var(--label-size);
+  --a2ui-label-font-weight: var(--label-weight);
+  --a2ui-textfield-padding: var(--control-padding);
+  --a2ui-textfield-border: var(--control-border);
+  --a2ui-textfield-border-radius: var(--control-radius);
+  --a2ui-checkbox-margin: 0;
+  --a2ui-checkbox-gap: var(--control-gap);
+  --a2ui-choicepicker-gap: var(--space-sm);
+  --a2ui-button-margin: 0;
+  --a2ui-button-border-radius: var(--control-radius);
+  --a2ui-button-font-weight: var(--label-weight);
+  --a2ui-button-border: var(--control-border);
   --a2ui-color-primary: var(--action);
   --a2ui-color-on-surface: var(--ink);
   --a2ui-color-on-background: var(--ink);
   --a2ui-color-border: var(--line);
-  --a2ui-color-surface: white;
+  --a2ui-color-surface: var(--surface);
   --a2ui-font-family-monospace: var(--mono);
 }
+.block-slot a2ui-basic-text {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.block-slot .a2ui-card > a2ui-basic-column > a2ui-basic-text:first-child:not(:only-child) {
+  font-size: var(--heading-size);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+}
+.block-slot .a2ui-card > a2ui-basic-column > a2ui-basic-text:first-child + a2ui-basic-text {
+  margin-block-start: calc(var(--space-xs) - var(--space-md));
+  --a2ui-text-color-text: var(--muted);
+}
 .block-slot a2ui-basic-row {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
 }
 .block-slot a2ui-basic-row > * {
-  flex: 1 1 12rem;
   min-inline-size: 0;
 }
-.block-slot :is(a2ui-basic-text, a2ui-basic-textfield, a2ui-choicepicker) {
+.block-slot a2ui-basic-row > a2ui-card {
+  --a2ui-card-padding: var(--space-md);
+  --a2ui-card-background: var(--surface-subtle);
+  --a2ui-card-box-shadow: none;
+  --a2ui-card-border: none;
+  --a2ui-card-border-radius: var(--tile-radius);
+}
+.block-slot a2ui-basic-row > a2ui-card > .a2ui-card {
+  height: 100%;
+}
+.block-slot a2ui-basic-row > a2ui-basic-text {
+  padding: var(--space-md);
+  background: var(--surface-subtle);
+  border-radius: var(--tile-radius);
+  font-weight: var(--label-weight);
+}
+.block-slot a2ui-basic-row > a2ui-card a2ui-basic-text:only-child::first-line {
+  color: var(--action);
+  font-weight: var(--heading-weight);
+  line-height: 2;
+}
+.block-slot :is(a2ui-basic-textfield, a2ui-choicepicker, a2ui-checkbox) {
   overflow-wrap: anywhere;
   max-inline-size: 100%;
+}
+.block-slot a2ui-choicepicker .a2ui-options-group {
+  flex-flow: row wrap;
+}
+.block-slot a2ui-choicepicker .a2ui-option-label {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding: var(--control-padding);
+  min-block-size: var(--control-height);
+  cursor: pointer;
+}
+.block-slot a2ui-choicepicker .a2ui-option-label:has(:checked) {
+  color: var(--action);
+  background: var(--tint);
+  border-color: var(--action);
+}
+.block-slot :is(a2ui-choicepicker, a2ui-checkbox) input {
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+.block-slot a2ui-basic-textfield input {
+  font: inherit;
+}
+.block-slot:has(> a2ui-card) + .block-slot:has(> a2ui-card) {
+  border: 0;
+  padding-block-start: 0;
+}
+.block-slot a2ui-basic-row > a2ui-basic-column:has(> a2ui-basic-text:nth-child(2):last-child) {
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  background: var(--surface-subtle);
+  border-radius: var(--tile-radius);
+  --a2ui-text-color-text: var(--muted);
+}
+.block-slot a2ui-basic-row > a2ui-basic-column > a2ui-basic-text:nth-child(2):last-child {
+  font-size: var(--metric-size);
+  line-height: 1.25;
+  font-weight: var(--heading-weight);
+  font-variant-numeric: tabular-nums;
+  --a2ui-text-color-text: var(--action);
+}
+.block-slot a2ui-list [role="listitem"] {
+  padding-block: var(--space-sm);
+}
+.block-slot a2ui-list [role="listitem"] + [role="listitem"] {
+  border-block-start: 1px solid var(--line);
 }

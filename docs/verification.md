@@ -1,7 +1,7 @@
 # Reproduce a Fieldwork regression
 
 Run from a Git checkout with the [development tools](../README.md#try-it-locally).
-Each case starts loopback servers, a demo assistant, disposable SQLite storage and
+Each CI case starts loopback servers, a demo assistant, disposable SQLite storage and
 a new Chromium context. It removes the database when finished.
 
 ```sh
@@ -16,6 +16,14 @@ make verify-ui CASE=workspace-navigation
 | `workspace-navigation` | [Navigation](../agent-web/src/Navigation.tsx) from Incident lab, page 1 | Top bar at 390, 700, 701 and 1280 px. Escape restores focus on mobile. Keyboard selection opens Access review through MCP and survives reload. |
 | `incident-recovery` | [Incident decision](../agent-web/src/IncidentCard.tsx) on INC001 | Drop the HTTP reply after commit. Show recovery, one decision, one matching operation ID and Jo still assigned after reload. |
 | `access-collaboration` | [Access review](../agent-web/src/catalog/Access.tsx) on Maya | Two roles in two tabs. Show partial failure, retry, undo, cancellation on suspension and the employee's restricted view. |
+| `custom-cards` | Imported project cards in Build it | Preserve line breaks, separate metrics, stack them on phones, follow the shared theme and reset local controls after a reload. |
+
+For a live check, run `make verify-ui CASE=live-cards`. This opt-in case uses
+the signed-in GPT-6.1 Terra subscription and sends a synthetic project request,
+the disposable workspace context and tool definitions to the provider. It asks
+the agent to build the two cards through chat. Check the agent response and the
+desktop and phone screenshots for readable labels, hierarchy and useful content.
+Only the repeatable imported fixture runs in CI.
 
 The command prints a fresh directory under `.agent-core/evidence/<commit>/`.
 Open `results.json` for the exact route, commit, working tree status, browser,

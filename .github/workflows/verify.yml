@@ -10,7 +10,7 @@ on:
         description: Recheck a browser flow on the selected branch or release tag
         type: choice
         default: all
-        options: [all, workspace-navigation, incident-recovery, access-collaboration]
+        options: [all, workspace-navigation, incident-recovery, access-collaboration, custom-cards]
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
           SCENARIO: ${{ inputs.scenario || 'all' }}
         run: |
           failed=0
-          for scenario in workspace-navigation incident-recovery access-collaboration; do
+          for scenario in workspace-navigation incident-recovery access-collaboration custom-cards; do
             if [[ "$SCENARIO" == all || "$SCENARIO" == "$scenario" ]]; then
               make verify-ui CASE="$scenario" || failed=1
             fi
