@@ -25,7 +25,7 @@ import { Catalog, CommonSchemas, MessageProcessor, STRICT_VALIDATION } from "@a2
 import { z } from "zod";
 import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
 import { components } from "./catalog";
-import { blockLabel, CATALOG_ID } from "./catalog/gallery";
+import { blockLabel, blockSettings, CATALOG_ID, firstSetting } from "./catalog/gallery";
 import { Actions } from "./catalog/shared";
 import { layoutKey, type Action, type Block, type View } from "./lib/console";
 
@@ -61,8 +61,10 @@ function BlockSettings({
 }) {
   const fieldId = useId();
   const notifyId = useId();
-  // A block type with named sources picks one; the rest read the shared stack.
+  // The server names the datasets a block type can show. The gallery entry
+  // declares every other setting, so nothing here depends on a block's name.
   const datasets = editMode.sources[block.component];
+  const settings = blockSettings(block.component);
   const [noteText, setNoteText] = useState(block.text);
   useEffect(() => {
     setNoteText(block.text);
@@ -87,11 +89,11 @@ function BlockSettings({
         }
       }}
     >
-      {block.component === "Note" && (
+      {settings.includes("text") && (
         <div className="block-config-note">
-          <label htmlFor={fieldId}>Note text</label>
+          <label htmlFor={fieldId + "-note"}>Note text</label>
           <textarea
-            id={fieldId}
+            id={fieldId + "-note"}
             data-edit-focus={`block-${index}-note`}
             rows={5}
             maxLength={limits.note}
@@ -125,9 +127,9 @@ function BlockSettings({
       )}
       {datasets && (
         <div className="block-config-field">
-          <label htmlFor={fieldId}>Dataset</label>
+          <label htmlFor={fieldId + "-dataset"}>Dataset</label>
           <select
-            id={fieldId}
+            id={fieldId + "-dataset"}
             data-edit-focus={`block-${index}-dataset`}
             disabled={editMode.busy}
             value={block.dataset ?? ""}
@@ -143,11 +145,11 @@ function BlockSettings({
           </select>
         </div>
       )}
-      {block.component !== "Note" && !datasets && (
+      {settings.includes("layer") && (
         <div className="block-config-field">
-          <label htmlFor={fieldId}>Starting filter</label>
+          <label htmlFor={fieldId + "-layer"}>Starting filter</label>
           <select
-            id={fieldId}
+            id={fieldId + "-layer"}
             name="layer"
             data-edit-focus={`block-${index}-layer`}
             disabled={editMode.busy}
@@ -166,9 +168,7 @@ function BlockSettings({
           </select>
         </div>
       )}
-      {(block.component === "StackTable" ||
-        block.component === "Layers" ||
-        block.component === "Records") && (
+      {settings.includes("notify") && (
         <details
           className="advanced-disclosure"
           open={!!editMode.advancedOpen[index]}
@@ -198,6 +198,9 @@ function BlockSettings({
             </p>
           </div>
         </details>
+      )}
+      {!datasets && settings.length === 0 && (
+        <p className="field-hint">This block has no settings.</p>
       )}
     </div>
   );
@@ -276,12 +279,10 @@ function BlockSlot({ index, children }: { index: number; children: ReactNode }) 
               aria-controls={configId}
               aria-label={`Settings for ${label}`}
               onClick={() => {
-                const firstField =
-                  block.component === "Note"
-                    ? "note"
-                    : editMode.sources[block.component]
-                      ? "dataset"
-                      : "layer";
+                const firstField = firstSetting(
+                  block.component,
+                  Boolean(editMode.sources[block.component]),
+                );
                 editMode.onToggleSettings(
                   settingsOpen ? null : index,
                   settingsOpen ? undefined : `block-${index}-${firstField}`,

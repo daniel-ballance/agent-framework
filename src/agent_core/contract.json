@@ -73,12 +73,16 @@
       "snapshot": true,
       "revision": true
     },
-    "find_incidents": {},
+    "find_incidents": {
+      "card": true
+    },
     "find_renewals": {},
     "fork_conversation": {},
     "inspect_access": {},
     "inspect_contract": {},
-    "inspect_incident": {},
+    "inspect_incident": {
+      "card": true
+    },
     "list_automations": {},
     "list_conversations": {},
     "manage_access": {
@@ -99,13 +103,17 @@
       "snapshot": true,
       "revision": true
     },
-    "propose_incident": {},
+    "propose_incident": {
+      "card": true
+    },
     "read_console": {
       "snapshot": true
     },
     "read_conversation": {},
     "rename_conversation": {},
-    "render_inline": {},
+    "render_inline": {
+      "card": true
+    },
     "replay_behaviour": {
       "person": true,
       "snapshot": true

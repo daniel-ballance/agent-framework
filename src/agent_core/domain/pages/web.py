@@ -105,7 +105,7 @@ TESTING = workbench(
             """,
             excerpt(
                 "tests/test_parity.py",
-                "async with Client(create_server(human, True)) as client:",
+                "async with Client(direct_server) as client:",
                 "await agent.run(",
             ),
             """

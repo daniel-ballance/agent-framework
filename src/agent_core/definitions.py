@@ -51,6 +51,12 @@ class Definition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def unused_settings(component: str) -> list[str]:
+    """The optional block settings a component's catalog entry does not declare."""
+    declared = interactions(component).settings
+    return [name for name in ("layer", "notify", "text") if name not in declared]
+
+
 class Block(Definition):
     """One catalog component and its settings.
 
@@ -58,6 +64,10 @@ class Block(Definition):
     ``layer``    pins a collection block to its own filter; ``None`` follows the page.
     ``notify``   whether using the block may wake the agent or only stages activity.
     ``text``     the body of a Note.
+
+    The React catalog declares which of ``layer``, ``notify`` and ``text`` a
+    component takes. A setting it does not declare is refused, so a new
+    component never inherits one by accident.
     """
 
     component: Annotated[
@@ -78,8 +88,12 @@ class Block(Definition):
 
     @model_validator(mode="after")
     def check_dataset(self) -> Self:
-        if self.query is not None and not interactions(self.component).queue_filter:
+        declared = interactions(self.component)
+        if self.query is not None and not declared.queue_filter:
             raise ValueError("This component does not accept a queue filter")
+        for setting in unused_settings(self.component):
+            if getattr(self, setting) != type(self).model_fields[setting].default:
+                raise ValueError(f"{self.component} does not take {setting}")
         names = SOURCES.get(self.component)
         if names is None and self.dataset is not None:
             raise ValueError(f"{self.component} does not take a dataset")

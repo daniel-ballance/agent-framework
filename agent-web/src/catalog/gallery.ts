@@ -2,6 +2,8 @@ import type { Block } from "../lib/console";
 
 export const CATALOG_ID = "urn:agent-core:console:v1";
 
+/** A block setting the editor offers. The server offers datasets itself. */
+type Setting = "text" | "layer" | "notify";
 type Entry = {
   title: string;
   description: string;
@@ -9,6 +11,10 @@ type Entry = {
   actions: Record<string, string>;
   forms?: boolean;
   queueFilter?: true;
+  /** Which settings the block takes. Python rejects any other (definitions.py). */
+  settings?: readonly Setting[];
+  /** Open the settings as soon as the block is added, because it starts empty. */
+  setup?: true;
 };
 
 /** Labels for the editor and the catalog's human-readable reference page. */
@@ -18,18 +24,21 @@ export const GALLERY = {
     description: "Counts for the stack under the current filter.",
     binding: "/stack or /scopeN",
     actions: {},
+    settings: ["layer"],
   },
   Layers: {
     title: "Stack layers",
     description: "A bar per layer. Clicking one filters the page.",
     binding: "/stack or /scopeN",
     actions: { filterLayer: "filter_stack" },
+    settings: ["layer", "notify"],
   },
   StackTable: {
     title: "Technology catalog",
     description: "The stack as a table, with details for the selected row.",
     binding: "/stack or /scopeN",
     actions: { filterLayer: "filter_stack", selectRow: "select_technology" },
+    settings: ["layer", "notify"],
   },
   Records: {
     title: "Records",
@@ -37,6 +46,8 @@ export const GALLERY = {
     binding: "/dataN",
     actions: {},
     forms: true,
+    settings: ["notify"],
+    setup: true,
   },
   Bets: {
     title: "Bets",
@@ -61,6 +72,8 @@ export const GALLERY = {
     description: "Prose with headings, lists, callouts and code.",
     binding: "text",
     actions: {},
+    settings: ["text"],
+    setup: true,
   },
   Experiments: {
     title: "Experiments",
@@ -123,6 +136,26 @@ export const GALLERY = {
 
 type BlockName = keyof typeof GALLERY;
 export const blockNames = Object.keys(GALLERY) as [BlockName, ...BlockName[]];
+
+/** The settings a block type takes, as its gallery entry declares them. */
+export function blockSettings(component: BlockName): readonly Setting[] {
+  const entry: Entry = GALLERY[component];
+  return entry.settings ?? [];
+}
+
+/** Whether a new block opens its settings straight away. */
+export function needsSetup(component: BlockName): boolean {
+  const entry: Entry = GALLERY[component];
+  return entry.setup === true;
+}
+
+/** The field to focus when a block's settings open, or the button itself. */
+export function firstSetting(component: BlockName, hasDatasets: boolean) {
+  const settings = blockSettings(component);
+  if (settings.includes("text")) return "note";
+  if (hasDatasets) return "dataset";
+  return settings.includes("layer") ? "layer" : "settings";
+}
 
 /** The name shown for a block in edit chrome, previews and notices. */
 export function blockLabel(item: Block): string {

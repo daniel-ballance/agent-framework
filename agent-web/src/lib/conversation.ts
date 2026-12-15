@@ -2,7 +2,14 @@ import { GALLERY } from "../catalog/gallery";
 import { cardSchema, type Selection, type Card } from "./incidents";
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
-import { previewSchema, viewSchema, type Preview, type ToolName, type View } from "./console";
+import {
+  drawsCard,
+  previewSchema,
+  viewSchema,
+  type Preview,
+  type ToolName,
+  type View,
+} from "./console";
 import { recordCall, type WireEntry } from "./wire";
 
 export type Target = { key: string; role: string; selected: string | null };
@@ -12,8 +19,6 @@ export type ChatLine =
   | { id: string; role: "Preview"; text?: never; preview: Preview };
 
 const incidents = GALLERY.Incidents.actions;
-const cardTools = new Set<string>([incidents.find, incidents.inspect, incidents.propose]);
-const previewTool: ToolName = "render_inline";
 
 type WireMessage = {
   id: string;
@@ -27,50 +32,35 @@ export function transcript(
   parsed: Map<string, Preview>,
 ): ChatLine[] {
   const lines: ChatLine[] = [];
-  const previews = new Set<string>();
   const cards = new Set<string>();
   for (const message of messages) {
     if (message.role === "assistant") {
+      // The server tags the tools whose results are drawn. No name is listed here.
       for (const tool of message.toolCalls ?? []) {
-        if (cardTools.has(tool.function.name)) cards.add(tool.id);
-        if (tool.function.name === previewTool) previews.add(tool.id);
-      }
-    }
-    if (
-      message.role === "tool" &&
-      message.toolCallId &&
-      cards.delete(message.toolCallId) &&
-      typeof message.content === "string"
-    ) {
-      try {
-        const card = cardSchema.parse(JSON.parse(message.content));
-        lines.push({ id: message.toolCallId, role: "Agent", text: "", card });
-      } catch {
-        lines.push({
-          id: message.toolCallId,
-          role: "Agent",
-          text: "I couldn’t prepare that result. Check the incident details.",
-        });
+        if (drawsCard(tool.function.name)) cards.add(tool.id);
       }
     }
     if (
       message.role === "tool" &&
       typeof message.content === "string" &&
       message.toolCallId &&
-      previews.delete(message.toolCallId)
+      cards.delete(message.toolCallId)
     ) {
+      const id = message.toolCallId;
       try {
         // Agent text deltas replay the transcript. Reuse completed tool results.
-        const preview =
-          parsed.get(message.content) ?? previewSchema.parse(JSON.parse(message.content));
-        parsed.set(message.content, preview);
-        lines.push({ id: message.toolCallId, role: "Preview", preview });
+        const known = parsed.get(message.content);
+        const value: unknown = known ?? JSON.parse(message.content);
+        // A result that carries a surface is a preview. The rest are record cards.
+        if (value && typeof value === "object" && "surface" in value) {
+          const preview = known ?? previewSchema.parse(value);
+          parsed.set(message.content, preview);
+          lines.push({ id, role: "Preview", preview });
+        } else {
+          lines.push({ id, role: "Agent", text: "", card: cardSchema.parse(value) });
+        }
       } catch {
-        lines.push({
-          id: message.toolCallId,
-          role: "Agent",
-          text: "This preview couldn’t be displayed.",
-        });
+        lines.push({ id, role: "Agent", text: "This result couldn’t be displayed." });
       }
     }
     if (message.role !== "assistant" && message.role !== "user") continue;

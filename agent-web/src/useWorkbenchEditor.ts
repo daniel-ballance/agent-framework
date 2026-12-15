@@ -1,7 +1,7 @@
 import { limits } from "./lib/limits";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { importGroup } from "./lib/files";
-import { blockLabel } from "./catalog/gallery";
+import { blockLabel, firstSetting, needsSetup } from "./catalog/gallery";
 import {
   uniqueWorkbenchTitle,
   type Action,
@@ -368,17 +368,15 @@ export function useWorkbenchEditor({
       if (!blocks || blocks.length >= limits.blocks) return;
       blocks.push(block);
       const newIndex = blocks.length - 1;
-      const focusAfter =
-        block.component === "Note"
-          ? `block-${newIndex}-note`
-          : block.component === "Records"
-            ? `block-${newIndex}-dataset`
-            : `block-${newIndex}-settings`;
+      // The gallery entry says whether a new block starts in its settings.
+      const setup = needsSetup(block.component);
+      const field = setup
+        ? firstSetting(block.component, Boolean(view.sources[block.component]))
+        : "settings";
       await commitGroup(updated, {
         confirm: `Added ${blockLabel(block)}`,
-        openBlockSettings:
-          block.component === "Note" || block.component === "Records" ? newIndex : null,
-        focusAfter,
+        openBlockSettings: setup ? newIndex : null,
+        focusAfter: `block-${newIndex}-${field}`,
       });
     });
   }

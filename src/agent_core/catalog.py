@@ -2,6 +2,7 @@
 
 import json
 from importlib.resources import files
+from typing import Literal
 
 from a2ui.core.catalog import Catalog, CatalogApi, ComponentApi
 from a2ui.core.schema.v1_0 import PROTOCOL_VERSION, CatalogDefinition
@@ -39,6 +40,8 @@ class Interactions(BaseModel):
     description: str
     actions: dict[str, str]
     queue_filter: bool = Field(default=False, alias="queueFilter")
+    # The block settings this component takes. A dataset comes from ``SOURCES``.
+    settings: frozenset[Literal["text", "layer", "notify"]] = frozenset()
 
 
 def interactions(component: str) -> Interactions:

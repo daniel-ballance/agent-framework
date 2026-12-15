@@ -22,7 +22,14 @@ from typing import Any, Literal, Self, get_args
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from agent_core.automations import MAX_AUTOMATIONS, Automation
-from agent_core.definitions import MAX_BLOCKS, Block, Group, PageContext
+from agent_core.catalog import ROOT
+from agent_core.definitions import (
+    MAX_BLOCKS,
+    Block,
+    Group,
+    PageContext,
+    unused_settings,
+)
 from agent_core.domain.automations import EXAMPLES
 from agent_core.domain.datasets import Report
 from agent_core.domain.incidents import Desk
@@ -68,6 +75,13 @@ def _upgrade_block(block: Any) -> Any:
         platform = block.pop("platform")
         if platform in get_args(Layer):
             block.setdefault("layer", platform)
+    # The editor once offered every block a filter. Keep the block and drop a
+    # setting its component no longer declares.
+    name = block.get("component")
+    if isinstance(name, str) and name in (ROOT.allowed_children or ()):
+        stray = [setting for setting in unused_settings(name) if setting in block]
+        if stray:
+            block = {key: value for key, value in block.items() if key not in stray}
     return block
 
 

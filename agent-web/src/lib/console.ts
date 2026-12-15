@@ -213,14 +213,20 @@ type WithFlag<Flag extends string> = {
   [Name in ToolName]: Flag extends keyof (typeof tools)[Name] ? Name : never;
 }[ToolName];
 
+const flags: Record<string, Record<string, boolean | string>> = tools;
+
 /**
  * Whether a call edits or retires the open place instead of leaving it. The
  * tool says so in its own metadata (`in_place` in agent_core/protocols.py).
  */
 export function editsInPlace(name: string, args: Record<string, unknown>) {
-  const flags: Record<string, Record<string, boolean | string>> = tools;
   const rule = flags[name]?.inPlace;
   return typeof rule === "string" ? Boolean(args[rule]) : rule === true;
+}
+
+/** Whether a tool's result is drawn as a card in the chat (the `card` tag). */
+export function drawsCard(name: string) {
+  return flags[name]?.card === true;
 }
 
 // Only a validated MCP form can introduce a name absent from this build.
