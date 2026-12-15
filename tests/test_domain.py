@@ -259,6 +259,8 @@ def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) ->
                 assert description == " ".join((tool.description or "").split())
 
     asyncio.run(discover())
+    # A request's discovered tools must not leak to the next server or task.
+    assert all(not rung.unlocks and not rung.person_only for rung in RUNGS)
 
 
 def test_legacy_blocks_survive_a_real_workspace_round_trip(tmp_path: Path) -> None:
