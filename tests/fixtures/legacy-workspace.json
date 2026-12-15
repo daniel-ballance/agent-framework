@@ -1,0 +1,35 @@
+{
+  "active": "Legacy bench",
+  "revision": 7,
+  "saved": {
+    "Legacy bench": {
+      "version": 1,
+      "title": "Legacy bench",
+      "pages": [
+        {
+          "title": "Overview",
+          "blocks": [
+            { "component": "Platforms", "notify": "stage", "platform": null, "text": "" },
+            { "component": "EndpointTable", "notify": "wake", "platform": "Linux", "text": "" },
+            { "component": "Records", "dataset": "Platform Configuration", "notify": "stage", "platform": null, "text": "" }
+          ]
+        }
+      ]
+    }
+  },
+  "archived": {
+    "Old scratch": {
+      "version": 1,
+      "title": "Old scratch",
+      "pages": [
+        {
+          "title": "Overview",
+          "blocks": [
+            { "component": "EndpointTable", "platform": "Windows" },
+            { "component": "Summary", "platform": "Web" }
+          ]
+        }
+      ]
+    }
+  }
+}

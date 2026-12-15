@@ -221,3 +221,30 @@ def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) ->
         needed = NEEDS[tag]
         assert table[tool.name][1:3] == [f"Level {int(needed)}", tag.capitalize()]
         assert tool.name in RUNGS[needed].unlocks
+
+
+def test_legacy_blocks_survive_a_real_workspace_round_trip(tmp_path: Path) -> None:
+    import json
+    import sqlite3
+    from contextlib import closing
+
+    from agent_core.definitions import Group
+    from agent_core.workspace import WORKSPACE_TABLE
+
+    raw = (Path(__file__).parent / "fixtures/legacy-workspace.json").read_text()
+    store = Store(tmp_path / "legacy.db")
+    with closing(sqlite3.connect(store.path)) as db, db:
+        db.execute(WORKSPACE_TABLE)
+        db.execute("INSERT INTO workspace VALUES(1, ?)", (raw,))
+    loaded = store.read()
+    assert loaded.revision == 7
+    blocks = loaded.saved["Legacy bench"].pages[0].blocks
+    assert [block.component for block in blocks] == ["Layers", "StackTable", "Note"]
+    assert blocks[1].notify == "wake" and blocks[1].layer is None
+    old = loaded.archived["Old scratch"].pages[0].blocks
+    assert old[0].component == "StackTable" and old[1].layer == "Web"
+    saved = store.transact(7, lambda ws: ws.navigate("Legacy bench", 0))
+    assert Store(store.path).read() == saved
+    assert saved.saved == loaded.saved and saved.archived == loaded.archived
+    with pytest.raises(ValueError):
+        Group.model_validate(json.loads(raw)["saved"]["Legacy bench"])

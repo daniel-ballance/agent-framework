@@ -55,6 +55,22 @@ class RecordedActivity(Activity):
     tab: str | None = None
 
 
+def _upgrade_block(block: Any) -> Any:
+    """Translate the original platform vocabulary in stored documents only."""
+    if not isinstance(block, dict):
+        return block
+    names = {"Platforms": "Layers", "EndpointTable": "StackTable"}
+    name = block.get("component")
+    if isinstance(name, str) and name in names:
+        block = {**block, "component": names[name]}
+    if "platform" in block:
+        block = block.copy()
+        platform = block.pop("platform")
+        if platform in get_args(Layer):
+            block.setdefault("layer", platform)
+    return block
+
+
 def _retire_blocks(group: Any) -> Any:
     """Swap blocks that no longer validate for a Note that says so."""
     if not isinstance(group, dict):
@@ -63,6 +79,7 @@ def _retire_blocks(group: Any) -> Any:
     for page in group.get("pages", []):
         blocks = []
         for block in page.get("blocks", []) if isinstance(page, dict) else []:
+            block = _upgrade_block(block)
             try:
                 Block.model_validate(block)
             except ValidationError:
