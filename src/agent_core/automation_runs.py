@@ -68,7 +68,6 @@ async def report(
 
 @dataclass
 class Worker:
-    store: Store
     log: AutomationLog
     # Does the run and returns the id of the conversation holding the report.
     run: Callable[[Claim], Awaitable[str]]
@@ -76,14 +75,7 @@ class Worker:
 
     async def tick(self) -> Claim | None:
         """Start and finish at most one run. Returns it, or None if nothing fired."""
-        state = self.store.read()
-        claim = self.log.claim(
-            self.clock(),
-            state.automations,
-            state.automation_requests,
-            state.reports,
-            lease=RUN_SECONDS * 2,
-        )
+        claim = self.log.claim(self.clock(), lease=RUN_SECONDS * 2)
         if claim is None:
             return None
         try:

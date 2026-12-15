@@ -461,6 +461,17 @@ def save_tab(
     return shared
 
 
+WORKSPACE_TABLE = (
+    "CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY, body TEXT)"
+)
+
+
+def load_workspace(db: sqlite3.Connection) -> Workspace:
+    """Read shared state using the caller's transaction, before applying a tab."""
+    row = db.execute("SELECT body FROM workspace WHERE id=1").fetchone()
+    return Workspace.model_validate_json(row[0]) if row else Workspace()
+
+
 class Store:
     """One workspace in one SQLite file."""
 
@@ -484,13 +495,9 @@ class Store:
         """
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS workspace "
-                "(id INTEGER PRIMARY KEY, body TEXT)"
-            )
+            db.execute(WORKSPACE_TABLE)
             db.execute("BEGIN IMMEDIATE" if change else "BEGIN")
-            row = db.execute("SELECT body FROM workspace WHERE id=1").fetchone()
-            state = Workspace.model_validate_json(row[0]) if row else Workspace()
+            state = load_workspace(db)
             tab = CURRENT_TAB.get()
             original = visit_tab(db, state, tab) if tab is not None else None
             if change:

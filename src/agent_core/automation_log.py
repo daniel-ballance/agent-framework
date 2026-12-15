@@ -24,10 +24,12 @@ from pydantic import BaseModel
 
 from agent_core.automations import Automation, matching, table
 from agent_core.domain.datasets import Report
+from agent_core.workspace import WORKSPACE_TABLE, load_workspace
 
 MAX_FAILURES = 3
 KEEP_RUNS = 50
 SCHEMA = (
+    WORKSPACE_TABLE,
     "CREATE TABLE IF NOT EXISTS automation_state (title TEXT PRIMARY KEY, "
     "definition TEXT, next_check REAL, checked REAL, handled TEXT, "
     "consumed INTEGER, failures INTEGER)",
@@ -160,14 +162,7 @@ class AutomationLog:
             )
             return [_run(row) for row in rows]
 
-    def claim(
-        self,
-        now: datetime,
-        automations: Mapping[str, Automation],
-        requests: Mapping[str, int],
-        edited: Mapping[str, Report],
-        lease: float,
-    ) -> Claim | None:
+    def claim(self, now: datetime, lease: float) -> Claim | None:
         """Start the first automation that is due and has something to report.
 
         One run at a time for the whole database. A scheduled check fires for
@@ -175,6 +170,10 @@ class AutomationLog:
         fires whatever matches. A check that finds nothing only moves its clock.
         """
         with self._open(write=True) as db:
+            # Linearize saves, deletes, manual requests and claims on the same
+            # SQLite lock. No caller can supply a stale schedule or table.
+            state = load_workspace(db)
+            automations = state.automations
             changed = self._expire(db, now)
             busy = db.execute(
                 "SELECT 1 FROM automation_runs WHERE status = 'running'"
@@ -182,9 +181,9 @@ class AutomationLog:
             claim = None
             if not busy:
                 for automation in automations.values():
-                    count = requests.get(automation.title, 0)
+                    count = state.automation_requests.get(automation.title, 0)
                     claim, looked = self._check(
-                        db, now, automation, count, edited, lease
+                        db, now, automation, count, state.reports, lease
                     )
                     # A check with nothing to report still moves what the page
                     # shows: the next check, or a stop that was lifted.

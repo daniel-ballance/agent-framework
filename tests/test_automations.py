@@ -26,7 +26,7 @@ from agent_core.levels import Level
 from agent_core.settings import Settings
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
-from agent_core.workspace import CURRENT_ACTOR, Store
+from agent_core.workspace import CURRENT_ACTOR, Store, Workspace
 
 QUEUED = "Queued scenarios"
 START = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
@@ -69,7 +69,6 @@ def make(tmp_path: Path) -> tuple[Store, Any, AutomationLog, Clock, list[Claim]]
 
 
 def worker(
-    store: Store,
     log: AutomationLog,
     clock: Clock,
     done: list[Claim],
@@ -81,7 +80,7 @@ def worker(
             raise RuntimeError("The model did not answer")
         return f"chat-{len(done)}"
 
-    return Worker(store, log, run, clock)
+    return Worker(log, run, clock)
 
 
 def test_a_condition_is_plain_data_checked_in_python() -> None:
@@ -115,7 +114,7 @@ def test_a_condition_is_plain_data_checked_in_python() -> None:
 
 def test_it_fires_once_for_each_row_that_starts_matching(tmp_path: Path) -> None:
     store, server, log, clock, done = make(tmp_path)
-    work = worker(store, log, clock, done)
+    work = worker(log, clock, done)
 
     async def scenario() -> None:
         # Shipped switched off: the clock alone starts nothing.
@@ -169,24 +168,12 @@ def test_one_run_at_a_time_and_a_lost_run_is_closed_not_replayed(
 ) -> None:
     store, server, log, clock, _ = make(tmp_path)
     asyncio.run(switch(server, store, QUEUED, True))
-    state = store.read()
-    check = partial(
-        log.claim,
-        automations=state.automations,
-        requests=state.automation_requests,
-        edited=state.reports,
-        lease=RUN_SECONDS * 2,
-    )
+    check = partial(log.claim, lease=RUN_SECONDS * 2)
     started = check(clock())
     assert started is not None
     version = log.read().version
     # A second copy of the app on the same file finds the run already taken.
-    assert (
-        AutomationLog(store.path).claim(
-            clock(), state.automations, state.automation_requests, state.reports, 1
-        )
-        is None
-    )
+    assert AutomationLog(store.path).claim(clock(), 1) is None
     assert log.read().version == version
     # The process died. Past the lease the run is closed, and the row it was
     # reporting is still unhandled, so the next check takes it up again.
@@ -202,7 +189,7 @@ def test_one_run_at_a_time_and_a_lost_run_is_closed_not_replayed(
 
 def test_three_failures_stop_the_schedule_until_someone_looks(tmp_path: Path) -> None:
     store, server, log, clock, done = make(tmp_path)
-    failing = worker(store, log, clock, done, fail=True)
+    failing = worker(log, clock, done, fail=True)
 
     async def scenario() -> None:
         await switch(server, store, QUEUED, True)
@@ -217,7 +204,7 @@ def test_three_failures_stop_the_schedule_until_someone_looks(tmp_path: Path) ->
         await person(
             server, "run_automation_now", revision=store.read().revision, title=QUEUED
         )
-        working = worker(store, log, clock, done)
+        working = worker(log, clock, done)
         manual = await working.tick()
         assert manual and manual.run.cause == "manual"
         assert not log.read().status[QUEUED].stopped
@@ -228,8 +215,8 @@ def test_three_failures_stop_the_schedule_until_someone_looks(tmp_path: Path) ->
 
 def test_saves_and_requests_between_two_checks_are_not_lost(tmp_path: Path) -> None:
     store, server, log, clock, done = make(tmp_path)
-    failing = worker(store, log, clock, done, fail=True)
-    working = worker(store, log, clock, done)
+    failing = worker(log, clock, done, fail=True)
+    working = worker(log, clock, done)
 
     async def run_now() -> None:
         revision = store.read().revision
@@ -309,7 +296,7 @@ def test_a_run_reads_reports_into_a_conversation_and_changes_nothing(
         return ModelResponse(parts=[TextPart("**EVAL-01** is queued. Run it first.")])
 
     agent = create_automation_agent(server, FunctionModel(reply))
-    work = Worker(store, log, partial(report, agent, history, store), clock)
+    work = Worker(log, partial(report, agent, history, store), clock)
 
     async def scenario() -> Snapshot:
         await person(
@@ -456,3 +443,26 @@ def test_the_server_keeps_checking_while_it_is_up(tmp_path: Path) -> None:
             time.sleep(0.02)
     assert [run["status"] for run in runs] == ["succeeded"]
     assert runs[0]["cause"] == "manual" and runs[0]["thread"].startswith("chat-")
+
+
+def test_disable_before_claim_prevents_scheduled_work(tmp_path: Path) -> None:
+    store, server, log, clock, done = make(tmp_path)
+    asyncio.run(switch(server, store, QUEUED, True))
+
+    def disable_before_claim() -> datetime:
+        # A second process commits after a tick starts but before its write lock.
+        if store.read().revision == 1:
+
+            def disable(ws: Workspace) -> str:
+                off = ws.automations[QUEUED].model_copy(update={"enabled": False})
+                return ws.keep_automation(off, QUEUED)
+
+            Store(store.path).transact(1, disable)
+        return clock()
+
+    work = worker(log, clock, done)
+    work.clock = disable_before_claim
+    assert asyncio.run(work.tick()) is None
+    assert not done and not log.history()
+    assert store.read().revision == 2
+    assert not store.read().automations[QUEUED].enabled

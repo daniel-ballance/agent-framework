@@ -147,7 +147,6 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
     transport = server.http_app(path="/", json_response=True, stateless_http=True)
     worker = (
         Worker(
-            store,
             AutomationLog(settings.database),
             partial(report, create_automation_agent(server, provider), history, store),
         )
