@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      scenario:
+        description: Recheck a browser flow on the selected branch or release tag
+        type: choice
+        default: all
+        options: [all, workspace-navigation, incident-recovery, access-collaboration]
 
 permissions:
   contents: read
@@ -16,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
@@ -32,9 +39,23 @@ jobs:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha }}
         run: make check-commits
       - run: pnpm --dir agent-web exec playwright install --with-deps chromium
+      - name: Capture browser evidence
+        env:
+          SCENARIO: ${{ inputs.scenario || 'all' }}
+        run: |
+          failed=0
+          for scenario in workspace-navigation incident-recovery access-collaboration; do
+            if [[ "$SCENARIO" == all || "$SCENARIO" == "$scenario" ]]; then
+              make verify-ui CASE="$scenario" || failed=1
+            fi
+          done
+          exit "$failed"
       - run: make gate-full
+        if: always() && github.event_name != 'workflow_dispatch'
       - run: make rehearse-ux
+        if: github.event_name != 'workflow_dispatch'
       - run: make rehearse
+        if: github.event_name != 'workflow_dispatch'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -4,6 +4,7 @@ SHELL := /usr/bin/env bash
 UV ?= uv
 PNPM ?= pnpm
 HYPRAGENT := $(UV) run --locked hypragent
+CASE ?= workspace-navigation
 PYTEST_ARGS ?=
 COMMIT_BASE ?=
 
@@ -57,6 +58,10 @@ workshop-reference: ## Check the completed procurement adapter
 	$(UV) run --locked python -m agent_core.workshop reference
 
 ##@ Evaluation
+.PHONY: verify-ui
+verify-ui: ## Verify one disposable browser flow with screenshots, trace and results
+	$(UV) run --locked $(PNPM) --dir agent-web run rehearse --case "$(CASE)"
+
 study: ## Start one isolated usability session (SESSION=1 through 5)
 	@case "$(SESSION)" in [1-5]) ;; *) echo "Use make study SESSION=1 through SESSION=5"; exit 2;; esac
 	AGENT_CORE_STUDY="$(SESSION)" $(UV) run --locked uvicorn agent_core.api:app --host 127.0.0.1 --port 18888

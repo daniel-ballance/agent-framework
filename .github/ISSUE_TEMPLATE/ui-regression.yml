@@ -1,0 +1,27 @@
+name: Reproducible browser regression
+description: Report a failure on a disposable Fieldwork practice task
+body:
+  - type: dropdown
+    id: scenario
+    attributes:
+      label: Verification case
+      options: [workspace-navigation, incident-recovery, access-collaboration]
+    validations:
+      required: true
+  - type: input
+    id: ref
+    attributes:
+      label: Affected version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Steps, expected and observed outcome
+      description: Include browser and width. Use only fictional practice data.
+    validations:
+      required: true
+  - type: input
+    id: evidence
+    attributes:
+      label: Link to verification run
