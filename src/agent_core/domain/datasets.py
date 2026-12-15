@@ -90,11 +90,11 @@ REFERENCE: dict[str, Report] = {
         "The usual shape, and this one",
         "Concern|REST API plus agent wrappers|One MCP server for both",
         "Who can do what|Two lists. The agent's is shorter and lags.|"
-        "One list. A tool exists for both callers or for neither.",
+        "One registry with permissions for each caller.",
         "Validation|Written for the endpoint, then again for the tool schema|"
         "One typed function signature",
         "Conflicting writes|Each path handles staleness its own way|"
-        "Every tool takes a revision and goes through one transaction",
+        "Workspace writes validate a revision in one transaction",
         "No model configured|The app works; the agent code is dead weight|"
         "The app works; it is the same code",
         "Forms|A hand-built modal per endpoint|"
@@ -324,8 +324,8 @@ REFERENCE: dict[str, Report] = {
         "Add a built-in page|A Group in domain/pages/, listed in a Section|"
         "Nothing|tests/test_domain.py",
         "Add an action|A tool with one level tag that takes revision and returns "
-        "console.change()|Call act(name, args) from a renderer|"
-        "A case in tests/test_parity.py; tests/test_levels.py",
+        "console.change(). Run make generate-contract|Declare a gallery action|"
+        "tests/test_parity.py and tests/test_protocols.py",
         "Add a block type|Supply any new data in domain/sources.py|"
         "Register a renderer and gallery entry, then run make export-catalog|"
         "make check-protocols",

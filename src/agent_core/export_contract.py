@@ -1,4 +1,4 @@
-"""Generate the browser and built-in tool inventory from actual registrations."""
+"""Generate browser tool names and snapshot keys from a disposable server."""
 
 import asyncio
 import json

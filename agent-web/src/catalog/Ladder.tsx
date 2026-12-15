@@ -1,14 +1,8 @@
-import { tools } from "../../../src/agent_core/contract.json";
 import { useContext } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
 import { AgentLevel, blockProps } from "./shared";
 
-const personOnly = new Set(
-  Object.entries(tools)
-    .filter(([, info]) => "person" in info)
-    .map(([name]) => name),
-);
 /** Mirrors agent_core.domain.ladder.Rung. */
 const rung = z.object({
   number: z.number(),
@@ -18,6 +12,7 @@ const rung = z.object({
   builds: z.array(z.string()),
   without: z.string(),
   unlocks: z.array(z.string()),
+  person_only: z.array(z.string()).default([]),
   try_it: z.string(),
   gap: z.string(),
   proof: z.array(z.string()),
@@ -81,7 +76,7 @@ export const ladderBlock = createComponentImplementation(
                       {item.unlocks.map((tool) => (
                         <li key={tool}>
                           <code>{tool}</code>
-                          {personOnly.has(tool) ? " · Person only" : ""}
+                          {item.person_only.includes(tool) ? " · Person only" : ""}
                         </li>
                       ))}
                     </ul>

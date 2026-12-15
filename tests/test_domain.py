@@ -212,7 +212,7 @@ def test_a_source_can_fetch_when_read(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) -> None:
     server = create_server(Store(tmp_path / "w.db"), True)
 
-    @server.tool(tags={"observe"}, annotations={"readOnlyHint": True})
+    @server.tool(tags={"observe", "person"}, annotations={"readOnlyHint": True})
     def additional_read() -> Report:
         """An extension not mentioned in the built-in pages."""
         return REPORTS["MCP Form Demos"]
@@ -248,6 +248,9 @@ def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) ->
                     tag.capitalize(),
                 ]
                 assert tool.name in rungs[needed]["unlocks"]
+                assert (tool.name in rungs[needed]["person_only"]) == (
+                    "person" in tool.tags
+                )
             for name, _, args, description in directory:
                 tool = tools[name]
                 assert args == (

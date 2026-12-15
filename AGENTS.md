@@ -40,11 +40,11 @@ Start with the Python domain package for content and policy. The practice applic
 | Path | Holds | Touch it when |
 | --- | --- | --- |
 | `src/agent_core/domain/` | The subject: the collection, named datasets, built-in pages, subject tools, subject prompt, suggested requests | You change what the console is about |
-| `src/agent_core/definitions.py` | `Block`, `Page`, `Group`: the saved and exported page format | You add a block type |
+| `src/agent_core/definitions.py` | `Block`, `Page`, `Group`: the saved and exported page format | You change portable settings |
 | `src/agent_core/catalog.py` | Loads the React-generated A2UI catalog | You change how a layout declares its children |
 | `src/agent_core/workspace.py` | Shared state, tab visits, revisions and the activity log | Storage changes |
 | `src/agent_core/domain/record_commands.py` | Decisions that validate a record or request inside the transaction | Concurrent edits |
-| `src/agent_core/export_contract.py` | `make generate-contract` derives browser action names and snapshot keys from registrations | Changing tools, blocks or snapshot fields |
+| `src/agent_core/export_contract.py` | `make generate-contract` derives browser action names and snapshot keys from registrations | Changing tools or snapshot fields |
 | `agent-web/rehearsal/` | [Browser cases and artifacts](docs/verification.md) | Reproducing user-visible failures |
 | `src/agent_core/surface.py` | Page to A2UI surface and workspace `Snapshot` | A block needs new data, or the snapshot gains a field |
 | `src/agent_core/console.py` | Workspace reads and revision-checked updates | Rarely |

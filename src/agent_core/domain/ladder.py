@@ -29,6 +29,15 @@ class Rung(BaseModel):
         """Read the current registry, including person-only tools at this level."""
         return [tool.name for tool, tag in registered() if NEEDS[tag] == self.number]
 
+    @computed_field
+    @property
+    def person_only(self) -> list[str]:
+        return [
+            tool.name
+            for tool, tag in registered()
+            if NEEDS[tag] == self.number and "person" in tool.tags
+        ]
+
     try_it: str
     gap: str
     proof: list[str]
