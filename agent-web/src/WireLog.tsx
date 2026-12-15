@@ -25,7 +25,7 @@ function Call({ entry }: { entry: WireEntry }) {
       </code>
       <span className="wire-result">
         {entry.error
-          ? "refused: " + entry.error
+          ? "failed: " + entry.error
           : [
               entry.revision === undefined ? null : "revision " + entry.revision,
               entry.ms === undefined ? "local call" : entry.ms + " ms",
@@ -67,8 +67,8 @@ export function WireLog() {
       <section className="wire-body">
         <p className="wire-about">
           Every line is one <code>tools/call</code> on the same MCP server. Yours travel over HTTP
-          to <code>/mcp/</code>; the agent&apos;s run in process during its turn. Both pass the
-          revision they last saw, and the server refuses a stale one. Background reads are counted
+          to <code>/mcp/</code>; the agent&apos;s run in process during its turn. Workspace edits
+          carry the revision last seen. The server refuses stale edits. Background reads are counted
           as polls and left out.
         </p>
         <ol aria-label="Recent tool calls">

@@ -1,3 +1,5 @@
+import { limits } from "./lib/limits";
+import { GALLERY } from "./catalog/gallery";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Builder } from "./LabContext";
@@ -114,18 +116,19 @@ export function PreviewCard({
       (b.layer ?? "All") === (block.layer ?? "All") &&
       JSON.stringify(b.query ?? null) === JSON.stringify(block.query ?? null),
   );
-  const full = page?.blocks.length === 12;
+  const full = (page?.blocks.length ?? 0) >= limits.blocks;
   const title = blockLabel(block);
   // Filtering or selecting inside a card changes the card, not the workspace.
   // Anything else a block does (following a link, say) is a real action.
   const interact: Action = async (name, args, notify) => {
-    if (name !== "filter_stack" && name !== "select_technology") return act(name, args, notify);
+    const actions: Record<string, string> = GALLERY[block.component].actions;
+    if (name !== actions.filterLayer && name !== actions.selectRow) return act(name, args, notify);
     if (busy || !threadId) return false;
     setBusy(true);
     setIssue("");
     try {
       const next =
-        name === "filter_stack"
+        name === actions.filterLayer
           ? await changePreview(threadId, id, args.layer as Block["layer"], null)
           : await changePreview(threadId, id, block.layer, args.name as string | null);
       updatePreview(
@@ -267,7 +270,7 @@ export function PreviewCard({
             Save this view
           </button>
         ) : !locked && group && full ? (
-          <small>Page full · 12 blocks</small>
+          <small>Page full · {limits.blocks} blocks</small>
         ) : !locked && group && page ? (
           <button
             type="button"

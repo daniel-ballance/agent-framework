@@ -20,6 +20,7 @@ def test_sources_have_no_inline_suppressions() -> None:
             "src",
             "tests",
             "verification",
+            "scripts",
             "agent-web/src",
             "agent-web/rehearsal",
         )

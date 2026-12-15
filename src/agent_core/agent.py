@@ -33,6 +33,7 @@ from agent_core.definitions import Block
 from agent_core.domain import tools as domain_tools
 from agent_core.domain.incidents import Selection
 from agent_core.levels import BRIEFS, Level, agent_view
+from agent_core.protocols import DIRECTORY
 from agent_core.providers import LOW_EFFORT_MODEL
 from agent_core.surface import bound
 from agent_core.workspace import CURRENT_ACTOR, Store, Workspace
@@ -101,6 +102,7 @@ class Cursor(BaseModel):
     application: Target | None = None
     record: RecordRef | None = None
     incident: Selection | None = None
+    builder: bool = True
     explain: bool = False
     previews: list[PreviewChange] = Field(default_factory=list, max_length=12)
     revision: int | None = Field(default=None, ge=0)
@@ -111,8 +113,9 @@ class TurnContext(AbstractCapability[StateDeps[Cursor]]):
     """Tell the model what changed since its last reply, and sign its tool calls."""
 
     def __init__(
-        self, store: Store | None = None, history: ConversationStore | None = None
+        self, server: FastMCP, store: Store | None, history: ConversationStore | None
     ) -> None:
+        self._server = server
         self._store = store
         self._history = history
         self._cached: str | None = None
@@ -121,7 +124,7 @@ class TurnContext(AbstractCapability[StateDeps[Cursor]]):
     async def for_run(
         self, ctx: RunContext[StateDeps[Cursor]]
     ) -> AbstractCapability[StateDeps[Cursor]]:
-        return TurnContext(self._store, self._history)
+        return TurnContext(self._server, self._store, self._history)
 
     @override
     def get_instructions(self) -> Any:
@@ -148,7 +151,8 @@ class TurnContext(AbstractCapability[StateDeps[Cursor]]):
                 f"{ws.location_summary!r}."
             )
             if ctx.deps.state.record is not None:
-                parts.append(ctx.deps.state.record.describe(ws))
+                with DIRECTORY.set(await self._server.list_tools()):
+                    parts.append(ctx.deps.state.record.describe(ws))
             target = ctx.deps.state.application
             if target is not None:
                 parts.append("Application selection: " + target.model_dump_json())
@@ -286,7 +290,7 @@ def create_agent(
                     server, level, tools=scope.tools if scope else None, simple=simple
                 )
             ),
-            TurnContext(store, history),
+            TurnContext(server, store, history),
         ],
         defer_model_check=True,
     )

@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.ui import StateDeps
+from pydantic_ai.usage import UsageLimits
 
 from agent_core.agent import Cursor, create_agent
 from agent_core.applications import Application, Target
@@ -36,6 +37,7 @@ async def exercise(app: Application, path: Path) -> list[str]:
             case.prompt,
             deps=StateDeps(Cursor(application=target)),
             message_history=history,
+            usage_limits=UsageLimits(request_limit=6),
         )
         history = result.all_messages()
         calls = tuple(

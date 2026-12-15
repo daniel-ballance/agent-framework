@@ -61,8 +61,8 @@ BETS = [
         costs=[
             "JSON-RPC framing on every call. Keystrokes, drags and hover state "
             "never go through it.",
-            "The tool list is context the model pays for every turn. Twenty-four "
-            "coarse tools, not two hundred endpoints.",
+            "Tool definitions consume context each turn. The server filters "
+            "the registry by level and application.",
             "Authorization has to live inside each tool. Hiding a button "
             "protects nothing.",
         ],
@@ -95,15 +95,15 @@ BETS = [
             "keyboard focus and scroll position survive it.",
             "A block costs a few tokens (component, dataset, layer) instead of "
             "a tree of rows and padding.",
-            "One contract test renders real Python output in React and audits "
-            "it with axe-core.",
+            "The gate checks every built-in page against the React catalog. "
+            "Rendering tests audit representative pages with axe-core.",
             "Text follows the same rule. A Note and an agent reply are parsed "
             "into nodes and drawn as elements, so Markdown renders and markup "
             "typed by anyone stays text.",
         ],
         costs=[
-            "A new kind of visual needs an engineer: a projection in Python, a "
-            "renderer in React and a test.",
+            "A new visual needs a React renderer, a catalog export and a test. "
+            "New data bindings may also need Python changes.",
             "Carrying the surface inside the snapshot is this project's "
             "convention. Zod on the client is what keeps it honest.",
         ],
@@ -112,6 +112,8 @@ BETS = [
         "generic chart or layout block before reaching for generated markup.",
         proof=[
             "src/agent_core/surface.py",
+            "src/agent_core/catalog.py",
+            "agent-web/src/a2ui.test.ts",
             "agent-web/src/Surface.tsx",
             "agent-web/src/lib/note.ts",
             "agent-web/src/Surface.test.tsx",

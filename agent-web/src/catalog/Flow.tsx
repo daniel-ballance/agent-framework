@@ -3,7 +3,7 @@ import { z } from "zod";
 import { blockProps } from "./shared";
 
 /** Mirrors agent_core.domain.flows.Flow. */
-const flow = z.object({
+export const flow = z.object({
   title: z.string(),
   caption: z.string(),
   tracks: z.array(

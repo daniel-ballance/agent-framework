@@ -5,7 +5,7 @@ import json
 import re
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
-from typing import override
+from typing import Any, override
 
 import pytest
 from fastmcp import Client
@@ -211,18 +211,51 @@ def test_a_source_can_fetch_when_read(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_every_tool_declares_one_level_and_the_content_agrees(tmp_path: Path) -> None:
     server = create_server(Store(tmp_path / "w.db"), True)
-    tools = asyncio.run(server.list_tools())
-    table = {row[0]: row for row in REPORTS["Tools by Level"].rows}
-    assert (
-        set(table)
-        == {tool.name for tool in tools}
-        == {name for rung in RUNGS for name in rung.unlocks}
-    )
-    for tool in tools:
-        (tag,) = tool.tags & set(NEEDS)
-        needed = NEEDS[tag]
-        assert table[tool.name][1:3] == [f"Level {int(needed)}", tag.capitalize()]
-        assert tool.name in RUNGS[needed].unlocks
+
+    @server.tool(tags={"observe"}, annotations={"readOnlyHint": True})
+    def additional_read() -> Report:
+        """An extension not mentioned in the built-in pages."""
+        return REPORTS["MCP Form Demos"]
+
+    async def discover() -> None:
+        async with Client(server) as client:
+
+            async def data(component: str, dataset: str) -> dict[str, Any]:
+                result = await client.call_tool(
+                    "render_inline",
+                    {"block": {"component": component, "dataset": dataset}},
+                )
+                assert result.structured_content
+                return result.structured_content["surface"]["createSurface"][
+                    "dataModel"
+                ]["data0"]
+
+            tools = {tool.name: tool for tool in await client.list_tools()}
+            table = {
+                row[0]: row for row in (await data("Records", "Tools by Level"))["rows"]
+            }
+            directory = (await data("Records", "MCP Tool Registry"))["rows"]
+            rungs = (await data("Ladder", ALL_LEVELS))["rungs"]
+            assert "additional_read" in table
+            assert set(table) == set(tools) == {row[0] for row in directory}
+            assert not RUNGS[0].unlocks
+            assert sum(len(rung["unlocks"]) for rung in rungs) == len(tools)
+            for tool in await server.list_tools():
+                (tag,) = tool.tags & set(NEEDS)
+                needed = NEEDS[tag]
+                assert table[tool.name][1:3] == [
+                    f"Level {int(needed)}",
+                    tag.capitalize(),
+                ]
+                assert tool.name in rungs[needed]["unlocks"]
+            for name, _, args, description in directory:
+                tool = tools[name]
+                assert args == (
+                    ", ".join(tool.input_schema.get("required", [])) or "None"
+                )
+                assert description == " ".join((tool.description or "").split())
+
+    asyncio.run(discover())
 
 
 def test_legacy_blocks_survive_a_real_workspace_round_trip(tmp_path: Path) -> None:

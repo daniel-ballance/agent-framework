@@ -10,7 +10,6 @@ notice, and an open form is never made stale by the clock.
 transaction, so two copies of the app on one database cannot both start it.
 """
 
-import hashlib
 import json
 import sqlite3
 from collections.abc import Generator, Mapping
@@ -24,6 +23,7 @@ from pydantic import BaseModel
 
 from agent_core.automations import Automation, matching, table
 from agent_core.domain.datasets import Report
+from agent_core.domain.registry_v1 import REGISTRY, expand_keys, group_count
 from agent_core.workspace import WORKSPACE_TABLE, load_workspace
 
 MAX_FAILURES = 3
@@ -90,6 +90,7 @@ class Claim(BaseModel):
     rows: list[list[str]]
     # Keys that were not matching when this automation last reported.
     fresh: list[str]
+    grouped: bool
 
 
 def _when(value: float | None) -> datetime | None:
@@ -183,7 +184,13 @@ class AutomationLog:
                 for automation in automations.values():
                     count = state.automation_requests.get(automation.title, 0)
                     claim, looked = self._check(
-                        db, now, automation, count, state.reports, lease
+                        db,
+                        now,
+                        automation,
+                        count,
+                        state.reports,
+                        lease,
+                        state.registry_upgrades.get(automation.title),
                     )
                     # A check with nothing to report still moves what the page
                     # shows: the next check, or a stop that was lifted.
@@ -226,10 +233,11 @@ class AutomationLog:
         requested: int,
         edited: Mapping[str, Report],
         lease: float,
+        previous: str | None,
     ) -> tuple[Claim | None, bool]:
         """The run to start, if any, and whether this automation's state moved."""
         title, at = automation.title, now.timestamp()
-        definition = hashlib.sha256(automation.model_dump_json().encode()).hexdigest()
+        definition = automation.fingerprint()
         state = db.execute(
             "SELECT definition, next_check, checked, handled, consumed, failures "
             "FROM automation_state WHERE title = ?",
@@ -245,7 +253,11 @@ class AutomationLog:
         )
         handled = [str(key) for key in json.loads(handled)]
         # A new or edited automation starts over: nothing handled, due now.
-        restart = was != definition
+        grouped = previous is not None and automation.condition.dataset == REGISTRY
+        migrated = previous is not None and previous == was
+        if grouped and migrated:
+            handled = expand_keys(handled)
+        restart = was != definition and not migrated
         if restart:
             handled, failures, next_check = [], 0, at
         manual = requested > consumed
@@ -261,7 +273,8 @@ class AutomationLog:
             next_check = at + automation.schedule.every_seconds
         if manual or due:
             checked = at
-        enough = len(rows) >= automation.condition.at_least and bool(fresh)
+        count = group_count(keys) if grouped else len(rows)
+        enough = count >= automation.condition.at_least and bool(fresh)
         db.execute(
             "REPLACE INTO automation_state VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
@@ -291,7 +304,12 @@ class AutomationLog:
         )
         columns = table(automation.condition.dataset, edited).columns
         claim = Claim(
-            run=run, automation=automation, columns=columns, rows=rows, fresh=fresh
+            run=run,
+            automation=automation,
+            columns=columns,
+            rows=rows,
+            fresh=fresh,
+            grouped=grouped,
         )
         return claim, True
 

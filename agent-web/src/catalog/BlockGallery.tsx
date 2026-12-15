@@ -1,5 +1,5 @@
 import type { Block, View } from "../lib/console";
-import { GALLERY } from "./gallery";
+import { blockNames, GALLERY } from "./gallery";
 
 /** The "Add block" picker. Its cards come from GALLERY, its datasets from the server. */
 export function BlockGallery({
@@ -25,7 +25,7 @@ export function BlockGallery({
 
   return (
     <div className="block-gallery">
-      {(Object.keys(GALLERY) as Block["component"][]).map((component) => (
+      {blockNames.map((component) => (
         <button
           key={component}
           type="button"

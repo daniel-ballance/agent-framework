@@ -12,9 +12,9 @@ MCP = workbench(
             """
             ## What a tool looks like
 
-            A tool is a typed Python function. It takes the revision the caller
+            A workspace edit takes the revision the caller
             last saw, describes the change as a function of the workspace and
-            returns the new snapshot. This is the whole of `filter_stack`:
+            returns the new snapshot. Here is `filter_stack` in full.
             """,
             excerpt(
                 "src/agent_core/domain/tools.py",
@@ -28,7 +28,7 @@ MCP = workbench(
             excerpt(
                 "agent-web/src/lib/console.ts",
                 "export async function request(",
-                "return result.structuredContent;",
+                "return payload;",
             ),
         ),
         records("MCP vs. Separate API"),
@@ -37,20 +37,19 @@ MCP = workbench(
         "Tool Registry",
         note(
             """
-            ## Twenty-four tools, on purpose
+            ## What can the caller discover?
 
-            Every tool's name, description and schema is sent to the model on
-            every turn, so the registry is a budget. The rule here: a tool is
-            something a person would recognise as an action. Reads return the
-            whole snapshot instead of one tool per query, and edits replace a
-            whole workbench instead of one tool per field.
+            This table comes from the running MCP server. A person sees all
+            registered tools. The agent sees a subset selected by its level,
+            the current application and the person's role. The model receives
+            the names, descriptions and argument schemas for that subset.
 
             What is **not** a tool matters as much. Drawer width, draft text,
             focus, undo notices and file export never leave the browser.
 
             > **Try it:** open **Wire** at the bottom of the page and click
-            around. Polling reads are counted, and every action shows its tool
-            name, arguments and the revision it produced.
+            around. Polling reads are counted, and workspace changes show their
+            arguments and the revision they produced.
             """
         ),
         records("MCP Tool Registry"),
@@ -71,6 +70,12 @@ A2UI = workbench(
             """
             ## One loop builds every page
 
+            React registers the layout and blocks. `make export-catalog`
+            writes the renderer's A2UI catalog into the Python package.
+            The layout's `allowedChildren` determine which blocks a person
+            can import and which ones the agent sees in MCP tool schemas.
+            The table below comes from that same catalog.
+
             `project` walks the blocks of the open page, gives each an id and
             points it at a path in the data model. Blocks never carry rows.
             """,
@@ -82,9 +87,9 @@ A2UI = workbench(
             """
             ### Why a filter does not steal focus
 
-            The surface id changes only when the layout does. For the same id
-            the client swaps the data model and leaves the mounted components,
-            and whatever has focus, alone.
+            Each snapshot has a unique surface id. If the layout key and
+            component graph still match, React updates the mounted surface's
+            data model in place. The focused control stays mounted.
             """,
             excerpt(
                 "agent-web/src/Surface.tsx",

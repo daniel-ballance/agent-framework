@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { limits } from "./lib/limits";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { importGroup } from "./lib/files";
 import { blockLabel } from "./catalog/gallery";
 import {
@@ -84,7 +85,9 @@ export function useWorkbenchEditor({
     return () => window.clearTimeout(timer);
   }, [saveReceipt]);
 
-  useEffect(() => {
+  // Reset navigation state before the new page can receive clicks. A late
+  // reset from a locked page would clear the title set by Duplicate to edit.
+  useLayoutEffect(() => {
     if (activeTitle === null || activeLocked) {
       setEditing(false);
       setOpenSettings(null);
@@ -238,7 +241,7 @@ export function useWorkbenchEditor({
   async function importFile(source: File) {
     if (!view) return;
     try {
-      const imported = await importGroup(source);
+      const imported = await importGroup(source, view.sources);
       const title = uniqueWorkbenchTitle(imported.title, view);
       const fromTitle = view.group?.title ?? null;
       const fromPage = view.page;
@@ -269,10 +272,14 @@ export function useWorkbenchEditor({
       } else {
         expectedWorkbenchRef.current = group?.title ?? null;
       }
-    } catch {
+    } catch (error) {
       editBusyRef.current = false;
       setEditBusy(false);
-      setError("Choose a valid workbench JSON export under 256 KB.");
+      setError(
+        error instanceof Error && !(error instanceof SyntaxError)
+          ? error.message
+          : "Choose a valid workbench JSON export.",
+      );
     }
   }
 
@@ -311,7 +318,7 @@ export function useWorkbenchEditor({
     const title = uniqueWorkbenchTitle(`${fromTitle} copy`, view);
     const copy: Group = { ...structuredClone(group), title };
     const targetPage = copy.pages[fromPage];
-    if (!targetPage || targetPage.blocks.length >= 12) return false;
+    if (!targetPage || targetPage.blocks.length >= limits.blocks) return false;
     targetPage.blocks.push(block);
     const addedIndex = targetPage.blocks.length - 1;
     await queue.current;
@@ -358,7 +365,7 @@ export function useWorkbenchEditor({
     return edit(async ({ view, group }) => {
       const updated = structuredClone(group);
       const blocks = updated.pages[view.page]?.blocks;
-      if (!blocks || blocks.length >= 12) return;
+      if (!blocks || blocks.length >= limits.blocks) return;
       blocks.push(block);
       const newIndex = blocks.length - 1;
       const focusAfter =
@@ -427,7 +434,7 @@ export function useWorkbenchEditor({
 
   function addPage() {
     return edit(async ({ group }) => {
-      if (group.pages.length >= 10) return;
+      if (group.pages.length >= limits.pages) return;
       const updated = structuredClone(group);
       const title = uniquePageTitle(updated.pages);
       updated.pages.push({ title, blocks: [] });

@@ -1,14 +1,18 @@
+import { GALLERY } from "../catalog/gallery";
 import { cardSchema, type Selection, type Card } from "./incidents";
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
 import { previewSchema, viewSchema, type Preview, type View } from "./console";
-import { recordCall } from "./wire";
+import { recordCall, type WireEntry } from "./wire";
 
 export type Target = { key: string; role: string; selected: string | null };
 export type RecordRef = { dataset: string; key: string };
 export type ChatLine =
   | { id: string; role: "You" | "Agent"; text: string; automatic?: boolean; card?: Card }
   | { id: string; role: "Preview"; text?: never; preview: Preview };
+
+const incidents = GALLERY.Incidents.actions;
+const cardTools = new Set<string>([incidents.find, incidents.inspect, incidents.propose]);
 
 type WireMessage = {
   id: string;
@@ -27,8 +31,7 @@ export function transcript(
   for (const message of messages) {
     if (message.role === "assistant") {
       for (const tool of message.toolCalls ?? []) {
-        if (["find_incidents", "inspect_incident", "propose_incident"].includes(tool.function.name))
-          cards.add(tool.id);
+        if (cardTools.has(tool.function.name)) cards.add(tool.id);
         if (tool.function.name === "render_inline") previews.add(tool.id);
       }
     }
@@ -119,39 +122,72 @@ export async function runTurn(
   show(agent.messages);
   let finished = false;
   let failure: string | undefined;
-  await agent.runAgent(
-    {},
-    {
-      onMessagesChanged({ messages }) {
-        show(messages);
+  const pending = new Map<string, Pick<WireEntry, "tool" | "args">>();
+  try {
+    await agent.runAgent(
+      {},
+      {
+        onMessagesChanged({ messages }) {
+          show(messages);
+        },
+        onStateSnapshotEvent({ event }) {
+          handlers.accept(viewSchema.parse(event.snapshot));
+        },
+        // The agent's tool calls go in the same log as the browser's (wire.ts).
+        onToolCallStartEvent({ event }) {
+          const messages: Record<string, string> = {
+            inspect_access: "Checking current access…",
+            [GALLERY.Access.actions.requestChange]: "Sending the request for review…",
+            [incidents.find]: "Looking for matching incidents…",
+            [incidents.inspect]: "Reading the work notes…",
+            [incidents.propose]: "Preparing a change for review…",
+            read_console: "Checking the current page…",
+            render_inline: "Preparing a preview…",
+            [GALLERY.Automations.actions.save]: "Preparing a check for review…",
+          };
+          handlers.setProgress?.(messages[event.toolCallName] ?? "Checking the result…");
+        },
+        onToolCallEndEvent({ event, toolCallName, toolCallArgs }) {
+          pending.set(event.toolCallId, { tool: toolCallName, args: toolCallArgs });
+        },
+        onToolCallResultEvent({ event }) {
+          const call = pending.get(event.toolCallId);
+          if (!call) return;
+          pending.delete(event.toolCallId);
+          const content =
+            typeof event.content === "string"
+              ? event.content
+              : event.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+          recordCall({ caller: "agent", ...call, ...toolOutcome(content) });
+        },
+        onRunErrorEvent({ event }) {
+          failure = event.message;
+        },
+        onRunFinishedEvent({ outcome }) {
+          finished = outcome === "success";
+        },
       },
-      onStateSnapshotEvent({ event }) {
-        handlers.accept(viewSchema.parse(event.snapshot));
-      },
-      // The agent's tool calls go in the same log as the browser's (wire.ts).
-      onToolCallStartEvent({ event }) {
-        const messages: Record<string, string> = {
-          inspect_access: "Checking current access…",
-          request_access_change: "Sending the request for review…",
-          find_incidents: "Looking for matching incidents…",
-          inspect_incident: "Reading the work notes…",
-          propose_incident: "Preparing a change for review…",
-          read_console: "Checking the current page…",
-          render_inline: "Preparing a preview…",
-          save_automation: "Preparing a check for review…",
-        };
-        handlers.setProgress?.(messages[event.toolCallName] ?? "Checking the result…");
-      },
-      onToolCallEndEvent({ toolCallName, toolCallArgs }) {
-        recordCall({ caller: "agent", tool: toolCallName, args: toolCallArgs });
-      },
-      onRunErrorEvent({ event }) {
-        failure = event.message;
-      },
-      onRunFinishedEvent({ outcome }) {
-        finished = outcome === "success";
-      },
-    },
-  );
+    );
+  } finally {
+    for (const call of pending.values()) {
+      recordCall({ caller: "agent", ...call, error: "No result received" });
+    }
+  }
   if (failure || !finished) throw new Error(failure || "Incomplete agent response");
+}
+
+// Fieldwork tools return JSON objects. Pydantic AI sends a retry or refusal
+// as text in TOOL_CALL_RESULT, even when the overall run recovers.
+function toolOutcome(content: string): Pick<WireEntry, "revision" | "error"> {
+  try {
+    const value: unknown = JSON.parse(content);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      return "revision" in value && typeof value.revision === "number"
+        ? { revision: value.revision }
+        : {};
+    }
+  } catch {
+    // Retain the diagnostic without exposing the tool adapter's prefix.
+  }
+  return { error: content.replace(/^Error calling tool '[^']+':\s*/, "") || "Empty result" };
 }

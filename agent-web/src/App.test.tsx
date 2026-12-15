@@ -354,8 +354,9 @@ test("New topic reveals divider, focuses composer, and fork passes expectedVersi
   // Start New topic while scrolled to top: scrolls to bottom and focuses composer.
   fireEvent.click(screen.getByRole("button", { name: "New topic" }));
   await screen.findByText(/New topic started/);
+  // The topic divider renders before the next frame focuses the composer.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Message")));
   expect(log.scrollTop).toBe(1200);
-  expect(document.activeElement).toBe(screen.getByLabelText("Message"));
 
   // Reset to page1 to verify fork passes contentVersion and ignores stale switch.
   cleanup();

@@ -469,3 +469,40 @@ def test_disable_before_claim_prevents_scheduled_work(tmp_path: Path) -> None:
     assert not done and not log.history()
     assert store.read().revision == 2
     assert not store.read().automations[QUEUED].enabled
+
+
+def test_clock_sees_the_same_registry_rows_as_the_page(tmp_path: Path) -> None:
+    _, server, log, clock, done = make(tmp_path)
+    work = worker(log, clock, done)
+    work.server = server
+
+    async def scenario() -> None:
+        automation = Automation(
+            title="Check registered tools",
+            prompt="Report the tool",
+            schedule=Interval(every_seconds=60),
+            condition=Condition(
+                dataset="MCP Tool Registry",
+                # All three pre-discovery column names must survive a reload.
+                where=[
+                    Rule(column="Tools", op="equals", value="filter_stack"),
+                    Rule(column="Group", op="not_equals", value=""),
+                    Rule(column="Contract", op="starts_with", value="Filter"),
+                ],
+            ),
+            enabled=True,
+        )
+        await person(
+            server, "save_automation", revision=0, automation=automation.model_dump()
+        )
+        directory = await person(server, "list_automations")
+        watch = next(
+            w
+            for w in directory["automations"]
+            if w["automation"]["title"] == automation.title
+        )
+        assert watch["matching"] == ["filter_stack"]
+        claim = await work.tick()
+        assert claim and claim.fresh == watch["matching"]
+
+    asyncio.run(scenario())

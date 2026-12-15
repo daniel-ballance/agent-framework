@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { useContext } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
@@ -21,7 +22,7 @@ const bet = z.object({
   page: z.number(),
 });
 type Bet = z.infer<typeof bet>;
-const ledger = z.object({ bets: z.array(bet) });
+export const ledger = z.object({ bets: z.array(bet) });
 
 const ordinal = (n: number) => String(n).padStart(2, "0");
 const tone = (status: string) => status.toLowerCase().replace(/\s+/g, "-");
@@ -117,7 +118,10 @@ export const bets = createComponentImplementation(
                       if (e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
                         return;
                       e.preventDefault();
-                      void act("open_page", { title: item.workbench, page: item.page });
+                      void act(GALLERY.Bets.actions.open, {
+                        title: item.workbench,
+                        page: item.page,
+                      });
                     }}
                   >
                     Read the argument

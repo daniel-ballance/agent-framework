@@ -69,7 +69,7 @@ const eventSchema = z.object({
 });
 
 /**
- * Live Access Review state from `view.application.data`.
+ * Live Access Review state from the authorized A2UI data binding.
  * Incoming schemas stay non-strict so additional server fields pass cleanly.
  */
 export const accessSchema = z.object({

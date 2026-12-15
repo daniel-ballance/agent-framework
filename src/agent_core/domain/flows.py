@@ -149,13 +149,13 @@ FLOWS: dict[str, Flow] = {
                 "On the next change",
                 "shared",
                 (
-                    "Same surface id?",
-                    "A filter or row edit keeps the id, so only the data "
+                    "Same layout and components?",
+                    "A filter or row edit keeps the layout, so only the data "
                     "model is replaced.",
                     "agent-web/src/Surface.tsx",
                 ),
                 (
-                    "New surface id",
+                    "Layout changed",
                     "Navigation or a layout edit bumps surface_revision and "
                     "the surface is rebuilt.",
                     "src/agent_core/workspace.py",

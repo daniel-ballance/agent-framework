@@ -1,0 +1,92 @@
+{
+  "groups": {
+    "Read": [
+      "read_console, render_inline",
+      "Read-only. Return the snapshot or a preview card."
+    ],
+    "Incident lab": [
+      "find_incidents, inspect_incident, propose_incident",
+      "Search, cite evidence or draft a change. None writes a record."
+    ],
+    "Incident decisions": [
+      "decide_incident, undo_incident, reset_incidents",
+      "Only a person can confirm, cancel, undo or restore the sample data."
+    ],
+    "Practice": [
+      "run_experiment, study_step",
+      "Try a disposable example or advance an isolated study session."
+    ],
+    "Navigate": [
+      "open_page",
+      "Revision-checked. Clears page filters and selection."
+    ],
+    "Author": [
+      "save_group, add_component, archive_group, restore_group, delete_group",
+      "Revision-checked. Built-in workbenches refuse edits."
+    ],
+    "Collection": [
+      "filter_stack, select_technology",
+      "Revision-checked. Subject-specific; lives in domain/tools.py."
+    ],
+    "Row forms": [
+      "update_demo_status, update_eval_scenario, update_sync_demo",
+      "Carry a form binding so the browser can build the dialog."
+    ],
+    "Conversations": [
+      "start_conversation, fork_conversation, rename_conversation, new_topic, list_conversations, read_conversation, update_preview",
+      "Stored by the harness conversation store."
+    ],
+    "Automations": [
+      "list_automations, save_automation, delete_automation, run_automation_now",
+      "Definitions are revision-checked. The agent's copy waits for a person to switch it on."
+    ]
+  },
+  "descriptions": {
+    "Person only · Replay a conversation": "replay_behaviour",
+    "Buyer · Find upcoming decisions": "find_renewals",
+    "Buyer · Check a contract": "inspect_contract",
+    "Person only · Read findings": "review_progress",
+    "Person only · Inspect agent tools": "describe_application",
+    "Person only · Try an isolated lesson": "run_experiment",
+    "The open page, its data and recent activity": "read_console",
+    "Saved conversations, newest first": "list_conversations",
+    "The public messages of one conversation": "read_conversation",
+    "Automations, what matches now, recent runs": "list_automations",
+    "Show a block in the conversation": "render_inline",
+    "Access review · Check visible grants": "inspect_access",
+    "Operator · Submit a request for review": "request_access_change",
+    "Person only · Search Purchasing": "browse_contracts",
+    "Person only · Start a review": "review_contracts",
+    "Buyer · Draft requests": "prepare_renewals",
+    "Person only · Send or reconcile": "decide_renewals",
+    "Person only · Try a failure": "simulate_purchasing",
+    "Person only · Try another role in this tab": "switch_access_role",
+    "Person only · Decide, retry or undo a request": "manage_access",
+    "Lab only · Search the sample queue": "find_incidents",
+    "Lab only · Read a record and its notes": "inspect_incident",
+    "Lab only · Draft an update for review": "propose_incident",
+    "Person only · Approve or cancel a draft": "decide_incident",
+    "Person only · Reverse an assignment or status": "undo_incident",
+    "Person only · Advance a local study": "study_step",
+    "Person only · Restore sample data": "reset_incidents",
+    "Go to a page or to Conversations": "open_page",
+    "Filter the stack by layer": "filter_stack",
+    "Select or clear a row": "select_technology",
+    "Edit a row of the demo checklist": "update_demo_status",
+    "Edit a row of the scenario table": "update_eval_scenario",
+    "Edit a row of the polling sandbox": "update_sync_demo",
+    "Start a named conversation": "start_conversation",
+    "Start a fresh topic in Ongoing": "new_topic",
+    "Rename a conversation": "rename_conversation",
+    "Branch a thread into a conversation": "fork_conversation",
+    "Change the filter on a card in the chat": "update_preview",
+    "Run a switched-on automation once": "run_automation_now",
+    "Add a block to an editable page": "add_component",
+    "Create or rewrite a workbench": "save_group",
+    "Put a workbench away": "archive_group",
+    "Bring an archived workbench back": "restore_group",
+    "Delete an archived workbench for good": "delete_group",
+    "Write an automation; a person switches it on": "save_automation",
+    "Delete an automation": "delete_automation"
+  }
+}

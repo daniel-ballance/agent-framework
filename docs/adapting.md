@@ -47,7 +47,7 @@ Start with one task and one workbench. For a report-based application you can re
 1. Define a group with the helpers in `domain/pages/blocks.py`. Use `Records` with a named dataset for a table. Add a catalog component only for interactions the existing blocks cannot express.
 2. Add an `Application` in [domain/scenarios.py](../src/agent_core/domain/scenarios.py). Pass the group, launch label, scope function, tool registration function, local model factory and a tuple of scripted examples. To scope by group title, omit `component`. To follow a block into copied pages, supply its name. The first matching application owns chat on a mixed page. The registry supplies the start section and launch buttons.
 3. Keep the typed business model in the domain package. Store its JSON under `ws.applications[app.key]`. [The access tools](../src/agent_core/domain/access_tools.py) validate that data on read and write it back inside `console.change`. Keep shared activity descriptions generic when people see different details.
-4. Build a `Scope` with a tool allowlist and instructions. Tag scoped tools with `application` plus exactly one level. Mark human decisions with `person`. Check authority again in the transaction. A role switch or suspension between reading and submitting must still be safe. Run `make generate-contract` to refresh the ladder and tool report.
+4. Build a `Scope` with a tool allowlist and instructions. Tag scoped tools with `application` plus exactly one level. Mark human decisions with `person`. Check authority again in the transaction. A role switch or suspension between reading and submitting must still be safe. Check the generated level ladder and tool report through `read_console`.
 5. For a custom selection, supply a `Panel` with visible target IDs, labels, default selection, questions, effective permissions and projected data. Set `Panel.dataset` to a Records dataset and use its first-column keys as targets to get selection with no browser edits. A custom renderer reads `ApplicationContext` and validates its own data. The browser sends only the ID, key and role as hints. Check each against the current scope and resolve record values on the server. `private_chat=True` keeps the conversation out of shared history and gives each document and role its own thread.
 6. Add `Example` turns with evidence, ordered tool calls and expected committed changes. Run `make evaluate-apps`. Use `make rehearse-access` as a model for testing two live windows.
 
@@ -57,7 +57,7 @@ A callback passed to `console.change` requires the current workspace revision. T
 
 | Keep | Replace | Extend |
 | --- | --- | --- |
-| The workspace, revisions and activity log | `src/agent_core/domain/stack.py`: your main collection | `definitions.py` and `agent-web/src/catalog/` when you need a new kind of block |
+| The workspace, revisions and activity log | `src/agent_core/domain/stack.py`: your main collection | `agent-web/src/catalog/` when you need a new kind of block |
 | The A2UI projection and `Snapshot` | `src/agent_core/domain/datasets.py`, `bets.py`, `flows.py`, `sources.py`: your named data | `agent-web/src/lib/console.ts` when the snapshot gains a field |
 | Core tools: read, navigate, author, converse | `src/agent_core/domain/tools.py`: your actions and prompt | |
 | The four levels and the agent's view of the tools (`levels.py`) | `src/agent_core/domain/starters.py`: the requests an empty chat suggests | |
@@ -91,7 +91,7 @@ them out under **Start Here → Four Levels**.
 | --- | --- | --- | --- |
 | 0 | A person, with no model | Nothing | A complete product: every capability is a typed, validated, recorded operation |
 | 1 | A person, with the agent reading | `OBSERVE` tools | Context over time: the current view as data, an activity log with actors, a cursor per thread |
-| 2 | The agent, with a person supervising | plus `OPERATE` tools | Parity: one tool surface, one workspace, a revision on every write, visible actors |
+| 2 | The agent, with a person supervising | plus `OPERATE` tools | Parity: one tool surface, one workspace, a revision on every workspace write, visible actors |
 | 3 | The agent | plus `COMPOSE` tools | A closed vocabulary the agent can compose with, and limits on what it does alone |
 
 When you port the console, bring your subject up in the same order. Get level 0 right
@@ -199,13 +199,14 @@ def assign_ticket(revision: int, ticket: str, owner: str) -> Snapshot:
 
 The tag says which level hands the tool to the agent: `OBSERVE` for a read, `OPERATE`
 for a change to something that exists, `COMPOSE` for creating or removing views. Every
-tool needs exactly one. Run `make generate-contract` to refresh the shared
-[contract](../src/agent_core/contract.json). The tool report and ladder use this
-inventory. [The domain tests](../tests/test_domain.py) compare it with the server.
+tool needs exactly one. Declare `annotations={"readOnlyHint": True}` for reads.
+The **Tools by Level** table and ladder read the registered tools and tags.
+Run `make generate-contract` to refresh the browser tool types. The agent sees only tools within its level and application scope.
 
-The effective level, role and application scope determine whether the agent can call it. For a page action, call
-`act("assign_ticket", {...})` from a renderer in `agent-web/src/catalog/`. `act` adds the
-revision and replaces the view with the returned snapshot.
+For a custom renderer, declare an action such as `assign: "assign_ticket"` in
+the block's `actions` in `catalog/gallery.ts` and use
+`act(GALLERY.Tickets.actions.assign, {...})`. The client adds the revision and
+replaces the view with the returned snapshot. For a row form use the binding above.
 
 `apply` runs inside the SQLite write transaction after the revision check. For a
 slow external write, check authority and persist the reviewed intent and a stable
@@ -241,18 +242,27 @@ Proved by `tests/test_domain.py::test_built_ins_open_locked`, which opens every 
 
 ### Add a block type
 
-This is the one change that touches both sides.
+React supplies the block names, schemas and catalog ID to Python.
 
-1. Add the name to `Block.component` in `src/agent_core/definitions.py`.
-2. If it is data-bound, add its datasets to `SOURCES`. The model you register is dumped
-   to JSON and handed to the renderer as `props.data`.
-3. Run `make generate-contract`. TypeScript checks the browser catalog and gallery against the generated block names.
-4. Write the renderer in `agent-web/src/catalog/`, parse `props.data` with Zod, and add
-   it to `renderers` in `catalog/index.ts`. `catalog/Flow.tsx` is the shortest example.
-5. Describe it in `catalog/gallery.ts` so it appears in the block gallery.
-6. Style it in `agent-web/src/styles/catalog.css` with container queries. A block renders
+1. Write the renderer in `agent-web/src/catalog/`, parse `props.data` with Zod, and
+   register `{ renderer, data }` in `catalog/index.ts`. Use the same Zod schema for
+   `data` or `null` for a block that needs no data. See `catalog/Flow.tsx` for an example.
+2. Add its label, description, binding and actions to `catalog/gallery.ts`. TypeScript
+   checks the renderer map against the gallery. The editor and Zod use the same keys.
+3. Run `make export-catalog`. Review and commit the generated `src/agent_core/catalog.json`
+   and `agent-web/src/lib/portable.json` alongside the renderer. Restart the API to reload it and rebuild MCP tool schemas.
+4. If it uses named data, add its datasets to `SOURCES`. The model you register is
+   dumped to JSON and handed to the renderer as `props.data`.
+5. Style it in `agent-web/src/styles/catalog.css` with container queries. A block renders
    full width on a page and narrow in a chat card.
-7. Add a render assertion to `agent-web/src/Surface.test.tsx`.
+6. Add a render assertion to `agent-web/src/Surface.test.tsx` and run `make check-protocols`.
+   The check compares the full catalog with the renderer's advertised capabilities
+   and tests a new component in a temporary catalog to catch a hard-coded server list.
+
+For portable settings change the Pydantic models in `definitions.py` first.
+Run the same export and add positive and negative cases to
+[the import tests](../agent-web/src/portable.test.ts). See the
+[protocol review guide](protocols.md) for the scope and limits of these checks.
 
 ### Change the main collection
 
@@ -301,6 +311,12 @@ Ask the agent to write one, or call the tool yourself. The first column of the t
 the row key, and a row is reported once each time it starts matching. Put the ones a new
 workspace should start with in `src/agent_core/domain/automations.py`; they ship
 switched off. Show them on a page with an `Automations` block.
+
+For a specific tool, match its registered name in `MCP Tool Registry.Tools`
+or `Tools by Level.Tool`. Use a group or description filter only when the
+automation should follow changes to that text. Historical selector values in
+`domain/registry_v1.json` are frozen migration data. Add new tools through
+FastMCP and leave those values unchanged.
 
 To watch something that is not a table, make it one first (**Show data from another
 system**). The condition language is deliberately small, and it is the only place a

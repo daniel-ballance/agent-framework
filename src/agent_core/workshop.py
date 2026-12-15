@@ -107,6 +107,7 @@ CHECKS = [
 async def integrate(path: Path) -> bool:
     from fastmcp import Client
     from pydantic_ai.ui import StateDeps
+    from pydantic_ai.usage import UsageLimits
 
     from agent_core.agent import Cursor, create_agent
     from agent_core.applications import Target
@@ -133,6 +134,7 @@ async def integrate(path: Path) -> bool:
         result = await assistant.run(
             "Prepare an approval request.",
             deps=StateDeps(Cursor(application=target)),
+            usage_limits=UsageLimits(request_limit=6),
             timeout=10,
         )
         calls = [

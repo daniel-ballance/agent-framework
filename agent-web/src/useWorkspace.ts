@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, type Action, type View } from "./lib/console";
+import { call, layoutKey, type Action, type View } from "./lib/console";
 import { clearWire } from "./lib/wire";
 import { PRODUCT } from "./lib/product";
 import { restoreDestination, viewUrl } from "./lib/routes";
@@ -33,7 +33,11 @@ export function useWorkspace() {
       prev.agentEnabled === next.agentEnabled &&
       prev.agentLabel === next.agentLabel &&
       prev.level.number === next.level.number &&
-      JSON.stringify(prev.surface) === JSON.stringify(next.surface)
+      layoutKey(prev.surface) === layoutKey(next.surface) &&
+      JSON.stringify(prev.surface?.createSurface.components) ===
+        JSON.stringify(next.surface?.createSurface.components) &&
+      JSON.stringify(prev.surface?.createSurface.dataModel) ===
+        JSON.stringify(next.surface?.createSurface.dataModel)
     )
       return;
     if (prev?.application?.privateChat && prev.ongoingId !== next.ongoingId) clearWire();

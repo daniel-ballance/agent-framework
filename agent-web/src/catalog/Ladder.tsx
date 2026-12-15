@@ -23,7 +23,7 @@ const rung = z.object({
   proof: z.array(z.string()),
   bets: z.array(z.string()),
 });
-const ladder = z.object({ rungs: z.array(rung) });
+export const ladder = z.object({ rungs: z.array(rung) });
 
 /**
  * The four levels of agent involvement. Several rungs get a staircase above

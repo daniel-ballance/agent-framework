@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { createComponentImplementation } from "@a2ui/react";
 import { useContext, useEffect, useState } from "react";
 import { z } from "zod";
@@ -99,7 +100,7 @@ function Lab() {
     let stopped = false;
     async function load() {
       try {
-        const response = await call("replay_behaviour", { scene, play: run > 0 });
+        const response = await call(GALLERY.Behaviour.actions.replay, { scene, play: run > 0 });
         if (!stopped) setData(lab.parse(response.behaviour));
       } catch {
         if (!stopped) setError(true);

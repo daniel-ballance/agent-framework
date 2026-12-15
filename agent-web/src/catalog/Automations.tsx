@@ -1,4 +1,5 @@
 import { useLightDismiss } from "../useLightDismiss";
+import { GALLERY } from "./gallery";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { z } from "zod";
@@ -35,7 +36,7 @@ const watch = z.object({
     })
     .nullable(),
 });
-const watches = z.object({
+export const watches = z.object({
   automations: z.array(watch),
   // Present only on a page. Preview cards are snapshots and offer no actions.
   revision: z.number().nullish(),
@@ -108,7 +109,7 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
     setBusy(false);
   }
   const save = (enabled: boolean) =>
-    call("save_automation", {
+    call(GALLERY.Automations.actions.save, {
       automation: { ...automation, enabled, awaiting_approval: false },
       replace: automation.title,
     });
@@ -174,7 +175,9 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
                 type="button"
                 // With no agent there is nothing to run (Level 0).
                 disabled={busy || running || level === 0}
-                onClick={() => void call("run_automation_now", { title: automation.title })}
+                onClick={() =>
+                  void call(GALLERY.Automations.actions.run, { title: automation.title })
+                }
               >
                 Run now
               </button>
@@ -202,7 +205,9 @@ function Item({ item, act, live }: { item: Watch; act: Action; live: boolean }) 
           <ConfirmDelete
             title={automation.title}
             cancel={() => setDeleting(false)}
-            confirm={() => void call("delete_automation", { title: automation.title })}
+            confirm={() =>
+              void call(GALLERY.Automations.actions.remove, { title: automation.title })
+            }
           />
         )}
       </article>

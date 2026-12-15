@@ -8,10 +8,9 @@ To serve tables from another system, build ``Report`` objects from its
 responses and put them in ``REPORTS``. Nothing else needs to know.
 """
 
-import json
-from pathlib import Path
-
 from pydantic import BaseModel
+
+from agent_core.catalog import CATALOG
 
 
 class Report(BaseModel):
@@ -27,24 +26,18 @@ def report(title: str, columns: str, *rows: str) -> Report:
     )
 
 
-def tool_report() -> Report:
-    # Registration itself imports the built-in pages. Read the generated
-    # inventory here so opening the report never needs another running server.
-    path = Path(__file__).parents[1] / "contract.json"
-    tools = json.loads(path.read_text())["tools"] if path.exists() else {}
+def catalog_report() -> Report:
+    """Describe exactly the renderers that exported this catalog."""
     rows = []
-    for name, entry in sorted(tools.items(), key=lambda item: item[1]["level"]):
-        scope = (
-            "Person only · "
-            if entry.get("person")
-            else ("Application · " if entry.get("scoped") else "")
-        )
-        rows.append(
-            [name, f"Level {entry['level']}", entry["kind"], scope + entry["summary"]]
-        )
+    for name, component in CATALOG.components.items():
+        entry = (component.metadata or {})["extensions"]["fieldwork"]
+        actions = ", ".join(entry["actions"].values())
+        if entry.get("forms"):
+            actions = "Discovered from MCP form bindings"
+        rows.append([name, entry["binding"], actions or "None", entry["description"]])
     return Report(
-        title="Tool levels and restrictions",
-        columns=["Tool", "Level tag", "Kind", "What it does"],
+        title=f"Components registered under {CATALOG.id}",
+        columns=["Component", "Bound data", "Actions", "Purpose"],
         rows=rows,
     )
 
@@ -97,11 +90,11 @@ REFERENCE: dict[str, Report] = {
         "The usual shape, and this one",
         "Concern|REST API plus agent wrappers|One MCP server for both",
         "Who can do what|Two lists. The agent's is shorter and lags.|"
-        "One registry with permissions for each caller.",
+        "One list. A tool exists for both callers or for neither.",
         "Validation|Written for the endpoint, then again for the tool schema|"
         "One typed function signature",
         "Conflicting writes|Each path handles staleness its own way|"
-        "Workspace writes validate a revision in one transaction",
+        "Every tool takes a revision and goes through one transaction",
         "No model configured|The app works; the agent code is dead weight|"
         "The app works; it is the same code",
         "Forms|A hand-built modal per endpoint|"
@@ -109,30 +102,9 @@ REFERENCE: dict[str, Report] = {
         "What you pay|Glue code and duplicated tests|"
         "JSON-RPC framing, and discipline about what is not a tool",
     ),
+    # Saved automation rules address Tools, Group and Contract by name.
     "MCP Tool Registry": report(
-        "Shared tools by task",
-        "Group|Tools|Contract",
-        "Read|read_console, render_inline|"
-        "Read-only. Return the snapshot or a preview card.",
-        "Incident lab|find_incidents, inspect_incident, propose_incident|"
-        "Search, cite evidence or draft a change. None writes a record.",
-        "Incident decisions|decide_incident, undo_incident, reset_incidents|"
-        "Only a person can confirm, cancel, undo or restore the sample data.",
-        "Practice|run_experiment, study_step|"
-        "Try a disposable example or advance an isolated study session.",
-        "Navigate|open_page|Revision-checked. Clears page filters and selection.",
-        "Author|save_group, add_component, archive_group, restore_group, "
-        "delete_group|Revision-checked. Built-in workbenches refuse edits.",
-        "Collection|filter_stack, select_technology|"
-        "Revision-checked. Subject-specific; lives in domain/tools.py.",
-        "Row forms|update_demo_status, update_eval_scenario, update_sync_demo|"
-        "Carry a form binding so the browser can build the dialog.",
-        "Conversations|start_conversation, fork_conversation, "
-        "rename_conversation, new_topic, list_conversations, read_conversation, "
-        "update_preview|Stored by the harness conversation store.",
-        "Automations|list_automations, save_automation, delete_automation, "
-        "run_automation_now|Definitions are revision-checked. The agent's copy "
-        "waits for a person to switch it on.",
+        "Registered MCP tools", "Tools|Group|Required arguments|Contract"
     ),
     "A2UI vs. Generated UI": report(
         "Three ways for an agent to produce an interface",
@@ -146,29 +118,7 @@ REFERENCE: dict[str, Report] = {
         "Safe to save and import|No|Yes|Yes, and unknown fields are refused",
         "New kind of visual|Free|Compose primitives|An engineer adds a component",
     ),
-    "A2UI Catalog": report(
-        "Components registered under urn:agent-core:console:v1",
-        "Component|Bound data|Actions|Purpose",
-        "Column|Child ids|None|Root layout. Wraps each block in edit chrome.",
-        "Summary|/stack or /scopeN|None|Counts for the visible collection",
-        "Layers|/stack or /scopeN|filter_stack|"
-        "Bars per layer; clicking one filters the page",
-        "StackTable|/stack or /scopeN|filter_stack, select_technology|"
-        "The collection, with a detail strip for the selected row",
-        "Records|/dataN|Any tool with a form binding|"
-        "A named table with optional row actions",
-        "Experiments|Local copy|Run an isolated exercise|Six interactive lessons",
-        "Procurement|Application|Review supplier renewals|Procurement",
-        "Behaviour|Local copy|Replay conversations|Agent behaviour lab",
-        "Access|Application|Review a departure with a manager|Access review",
-        "Incidents|/dataN|Review, assign, update, save query|The practice queue",
-        "Ladder|/dataN|None|What each level allows",
-        "Bets|/dataN|open_page|One decision record, or the whole ledger",
-        "Flow|/dataN|None|Tracks of steps, each naming a file",
-        "Automations|/dataN|save_automation, delete_automation, "
-        "run_automation_now|Each automation, what matches now and its last run",
-        "Note|text|None|Prose: headings, lists, callouts, code",
-    ),
+    "A2UI Catalog": catalog_report(),
     "AG-UI Wire Lifecycle": report(
         "What crosses /ag-ui during one turn",
         "Event|Direction|Carries|Used for",
@@ -341,7 +291,7 @@ REFERENCE: dict[str, Report] = {
         "The collection, datasets, built-in pages, subject tools, prompt, "
         "suggested requests|Replace",
         "Definitions|src/agent_core/definitions.py|"
-        "Block, Page, Group: the portable format|Extend for a new block type",
+        "Block, Page, Group: the portable format|Extend for new settings",
         "Workspace|src/agent_core/workspace.py|"
         "The state document, the revision check, activity|Keep",
         "Surface|src/agent_core/surface.py|"
@@ -357,7 +307,7 @@ REFERENCE: dict[str, Report] = {
         "automation_runs.py|Conditions, what has run, the unattended worker|Keep",
         "HTTP|src/agent_core/api.py|/mcp, /ag-ui, /health|Keep",
         "Renderers|agent-web/src/catalog/|"
-        "One React component per block type|Extend alongside definitions",
+        "One React component per block type|Run make export-catalog after changes",
         "Client contract|agent-web/src/lib/console.ts|"
         "Zod mirror of the snapshot; the MCP client|Extend with the snapshot",
         "Shell|agent-web/src/|Navigation, edit mode, agent drawer, wire log|Keep",
@@ -374,11 +324,11 @@ REFERENCE: dict[str, Report] = {
         "Add a built-in page|A Group in domain/pages/, listed in a Section|"
         "Nothing|tests/test_domain.py",
         "Add an action|A tool with one level tag that takes revision and returns "
-        "console.change(). Run make generate-contract|Call act(name, args)|"
-        "tests/test_parity.py and tests/test_domain.py",
-        "Add a block type|Update Block.component, run make generate-contract. See "
-        "domain/sources.py|A renderer in catalog/ and a gallery entry|"
-        "agent-web/src/Surface.test.tsx",
+        "console.change()|Call act(name, args) from a renderer|"
+        "A case in tests/test_parity.py; tests/test_levels.py",
+        "Add a block type|Supply any new data in domain/sources.py|"
+        "Register a renderer and gallery entry, then run make export-catalog|"
+        "make check-protocols",
         "Change the collection|Rows and Layer in domain/stack.py|"
         "Columns in catalog/Stack.tsx|tests/test_components.py",
         "Change what the agent is told|INSTRUCTIONS in domain/tools.py; "
@@ -388,7 +338,9 @@ REFERENCE: dict[str, Report] = {
         "Ship an automation|An Automation in domain/automations.py that names "
         "one of your tables|Nothing|tests/test_automations.py",
     ),
-    "Tools by Level": tool_report(),
+    "Tools by Level": report(
+        "Tool levels and restrictions", "Tool|Level tag|Kind|What it does"
+    ),
     "Before Production": report(
         "What this prototype leaves out on purpose",
         "Gap|Today|Before real use",

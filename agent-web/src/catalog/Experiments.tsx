@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { useContext, useState } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { AgentLevel, blockProps } from "./shared";
@@ -120,7 +121,7 @@ function Lesson({ index }: { index: number }) {
     setBusy(true);
     setError("");
     try {
-      const { experiment } = await call("run_experiment", {
+      const { experiment } = await call(GALLERY.Experiments.actions.run, {
         mode,
         owner,
         selected: selected || null,

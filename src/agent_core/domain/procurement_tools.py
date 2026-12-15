@@ -151,7 +151,7 @@ def register(server: FastMCP, console: Console) -> None:
 
         return console.change(revision, apply)
 
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def find_renewals() -> Progress:
         """Check every page for notice deadlines within 30 days and flag exceptions."""
         ws = console.store.read()
@@ -167,7 +167,7 @@ def register(server: FastMCP, console: Console) -> None:
             pass
         return progress
 
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def inspect_contract(contract: str) -> Inspection:
         """Check one contract against Purchasing and explain its notice date."""
         ws = console.store.read()
@@ -196,7 +196,7 @@ def register(server: FastMCP, console: Console) -> None:
         reviews.start(progress)
         return result
 
-    @server.tool(tags={OBSERVE, "person"})
+    @server.tool(tags={OBSERVE, "person"}, annotations={"readOnlyHint": True})
     def review_progress() -> Snapshot:
         """Read findings for the current job, including after reopening the page."""
         require_person()

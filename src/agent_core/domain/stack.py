@@ -104,7 +104,7 @@ TECHNOLOGIES: list[dict[str, str]] = [
             "Tooling",
             "Person-versus-agent parity cases",
             "Runs each command through a direct call and through the agent, "
-            "then expects identical workspaces.",
+            "then expects identical workspaces. Also scores the incident cases.",
             "tests/test_parity.py",
         ),
         (

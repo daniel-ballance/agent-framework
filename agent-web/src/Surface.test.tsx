@@ -117,7 +117,34 @@ test("bets and flows render from the server and a ledger tile opens its page", a
 });
 
 test("the ladder shows all four levels and marks the one this console runs at", async () => {
-  const [view] = snapshots("Workspace(active='Four Levels'), Level.SUPERVISED");
+  const view = viewSchema.parse(
+    JSON.parse(
+      execFileSync(
+        "uv",
+        [
+          "run",
+          "--directory",
+          "..",
+          "--locked",
+          "python",
+          "-c",
+          `import asyncio,json,tempfile
+from pathlib import Path
+from fastmcp import Client
+from agent_core.tools import create_server
+from agent_core.workspace import Store
+from agent_core.levels import Level
+async def render(path):
+    async with Client(create_server(Store(path),True,level=Level.SUPERVISED)) as client:
+        page=await client.call_tool('open_page',{'revision':0,'title':'Four Levels'})
+        print(json.dumps(page.structured_content))
+with tempfile.TemporaryDirectory() as d:
+    asyncio.run(render(Path(d)/'db'))`,
+        ],
+        { encoding: "utf8" },
+      ),
+    ),
+  );
   if (!view?.surface) throw new Error("Missing the ladder page");
   expect(view.level).toEqual({ number: 2, name: "Agent driven, human supervised" });
   // The server only suggests what this level can honour.

@@ -136,3 +136,15 @@ def test_replaying_a_decision_checks_the_original_draft(
 
     asyncio.run(exercise())
     assert store.read().revision == 0
+
+
+def test_pydantic_evals_reports_a_failing_incident_case() -> None:
+    from agent_core.evaluation import batch
+
+    cases = [
+        Case(name="evidence", prompt="Should I give this to Jo? Why?", evidence=["Jo"]),
+        Case(name="negative control", draft="INC002"),
+    ]
+    passed, failed = asyncio.run(batch("demo", cases))
+    assert passed.status == "pass" and not passed.reasons
+    assert failed.status == "fail" and failed.reasons

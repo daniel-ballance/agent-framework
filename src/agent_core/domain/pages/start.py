@@ -182,9 +182,9 @@ BUILD_ON_THIS = workbench(
             """,
             excerpt("src/agent_core/domain/sources.py", "SOURCES: dict", '"Flow"'),
             """
-            A new block type is the one change that touches both sides: a name
-            in `Block.component`, a renderer registered here, and a test that
-            renders real server output.
+            Register a new renderer here and describe it in the gallery.
+            Run `make export-catalog` to give Python the React catalog, then
+            `make check-protocols` to verify the tool schemas and surfaces.
             """,
             excerpt(
                 "agent-web/src/catalog/index.ts",

@@ -18,9 +18,11 @@ from pydantic import (
     Field,
     StringConstraints,
     WithJsonSchema,
+    field_validator,
     model_validator,
 )
 
+from agent_core.catalog import ROOT, interactions
 from agent_core.domain.incidents import Query
 from agent_core.domain.sources import SOURCES
 from agent_core.domain.stack import Layer
@@ -28,9 +30,10 @@ from agent_core.domain.stack import Layer
 MAX_PAGES = 10
 MAX_BLOCKS = 12
 MAX_NOTE = 4000
+MAX_TITLE = 64
 
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TITLE)
 ]
 # Advertise the legal names to the model without a hand-maintained Literal.
 SourceName = Annotated[
@@ -57,21 +60,8 @@ class Block(Definition):
     ``text``     the body of a Note.
     """
 
-    component: Literal[
-        "Summary",
-        "Layers",
-        "StackTable",
-        "Records",
-        "Bets",
-        "Flow",
-        "Ladder",
-        "Automations",
-        "Access",
-        "Procurement",
-        "Behaviour",
-        "Incidents",
-        "Experiments",
-        "Note",
+    component: Annotated[
+        str, WithJsonSchema({"type": "string", "enum": ROOT.allowed_children})
     ]
     query: Query | None = None
     dataset: SourceName | None = None
@@ -79,10 +69,17 @@ class Block(Definition):
     layer: Layer | None = None
     text: str = Field(default="", max_length=MAX_NOTE)
 
+    @field_validator("component")
+    @classmethod
+    def registered_component(cls, name: str) -> str:
+        if name not in (ROOT.allowed_children or ()):
+            raise ValueError(f"Choose a registered workbench block instead of {name!r}")
+        return name
+
     @model_validator(mode="after")
     def check_dataset(self) -> Self:
-        if self.query is not None and self.component != "Incidents":
-            raise ValueError("Only Incidents accepts a queue filter")
+        if self.query is not None and not interactions(self.component).queue_filter:
+            raise ValueError("This component does not accept a queue filter")
         names = SOURCES.get(self.component)
         if names is None and self.dataset is not None:
             raise ValueError(f"{self.component} does not take a dataset")

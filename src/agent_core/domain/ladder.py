@@ -9,7 +9,8 @@ tags on the real tools and that every cited path and bet exists.
 
 from pydantic import BaseModel, computed_field
 
-from agent_core.domain.datasets import REPORTS
+from agent_core.levels import NEEDS
+from agent_core.protocols import registered
 
 ALL_LEVELS = "Four levels"
 
@@ -21,21 +22,18 @@ class Rung(BaseModel):
     forces: str
     builds: list[str]
     without: str
+
+    @computed_field
+    @property
+    def unlocks(self) -> list[str]:
+        """Read the current registry, including person-only tools at this level."""
+        return [tool.name for tool, tag in registered() if NEEDS[tag] == self.number]
+
     try_it: str
     gap: str
     proof: list[str]
     # Titles of the bets this level rests on.
     bets: list[str]
-
-    @computed_field
-    @property
-    def unlocks(self) -> list[str]:
-        """Tools tagged at this level, including those reserved for people."""
-        return [
-            row[0]
-            for row in REPORTS["Tools by Level"].rows
-            if row[1] == f"Level {self.number}"
-        ]
 
 
 class Ladder(BaseModel):
@@ -57,7 +55,7 @@ RUNGS = [
             "select, navigate, edit a row, build a page.",
             "Forms come from tool schemas, so there is one definition of what "
             "an action accepts.",
-            "Workspace changes return the whole current view, so the page never "
+            "Workspace edits return the current view, so the page never "
             "guesses what happened.",
         ],
         without="Some things can only be done by asking. The product stops when "
@@ -120,7 +118,7 @@ RUNGS = [
             "validation and transaction.",
             "One workspace both can see, so an agent's change appears on the "
             "person's page as it happens.",
-            "A revision on every write, so neither overwrites a change the "
+            "A revision on every workspace edit, so neither overwrites a change the "
             "other just made.",
             "The actor on every activity entry, and a wire log that lists both "
             "callers' calls side by side.",

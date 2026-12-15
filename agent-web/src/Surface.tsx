@@ -1,3 +1,4 @@
+import { limits } from "./lib/limits";
 /**
  * Renders one A2UI surface: the page layout, plus the edit chrome around blocks.
  *
@@ -15,14 +16,18 @@ import {
   useRef,
   useState,
 } from "react";
-import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
-import { Catalog, CommonSchemas, MessageProcessor } from "@a2ui/web_core/v1_0";
+import {
+  A2uiSurface,
+  createComponentImplementation,
+  type ReactComponentImplementation,
+} from "@a2ui/react";
+import { Catalog, CommonSchemas, MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core/v1_0";
 import { z } from "zod";
 import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
-import { CATALOG_ID, components } from "./catalog";
-import { blockLabel } from "./catalog/gallery";
+import { components } from "./catalog";
+import { blockLabel, CATALOG_ID } from "./catalog/gallery";
 import { Actions } from "./catalog/shared";
-import type { Action, Block, View } from "./lib/console";
+import { layoutKey, type Action, type Block, type View } from "./lib/console";
 
 export type Placement = { surfaceId: string; index: number; message: string };
 export type SurfaceEditMode = {
@@ -89,7 +94,7 @@ function BlockSettings({
             id={fieldId}
             data-edit-focus={`block-${index}-note`}
             rows={5}
-            maxLength={4000}
+            maxLength={limits.note}
             placeholder="Write an explanation or note (supports ## headings, - lists, `code`, **bold**, > callouts)…"
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
@@ -102,7 +107,9 @@ function BlockSettings({
             }}
           />
           <footer className="block-config-note-bar">
-            <small>{noteText.length}/4000</small>
+            <small>
+              {Array.from(noteText).length}/{limits.note}
+            </small>
             <button
               type="button"
               disabled={editMode.busy}
@@ -304,6 +311,16 @@ const column = createComponentImplementation(
   {
     name: "Column",
     schema: z.object({ children: CommonSchemas.ChildList }),
+    allowedParents: ["Surface"],
+    metadata: {
+      extensions: {
+        fieldwork: {
+          binding: "Child ids",
+          actions: {},
+          description: "Root layout. Wraps each block in edit controls.",
+        },
+      },
+    },
   },
   ({ props, buildChild }) => (
     <div className="stack">
@@ -320,15 +337,29 @@ const column = createComponentImplementation(
   ),
 );
 
-const catalog = new Catalog(CATALOG_ID, "1.0", [column, ...components], []);
+export function createCatalog(blocks: ReactComponentImplementation[]) {
+  const layout = { ...column, allowedChildren: blocks.map((block) => block.name) };
+  return new Catalog(CATALOG_ID, "1.0", [layout, ...blocks], [], { schemaId: CATALOG_ID });
+}
+
+export const catalog = createCatalog(components);
+
+export function createProcessor(registered = catalog) {
+  return new MessageProcessor([registered], undefined, { validationConfig: STRICT_VALIDATION });
+}
 
 type SurfaceMessage = NonNullable<View["surface"]>;
 function process(message: SurfaceMessage) {
-  const processor = new MessageProcessor([catalog]);
+  const processor = createProcessor();
   processor.processMessages(message);
   const surface = processor.model.surfacesMap.get(message.createSurface.surfaceId);
   if (!surface) throw new Error("Invalid workbench surface");
-  return { processor, surface };
+  return {
+    processor,
+    surface,
+    layout: layoutKey(message),
+    graph: JSON.stringify(message.createSurface.components),
+  };
 }
 
 export function Surface({
@@ -353,10 +384,15 @@ export function Surface({
     [],
   );
   useLayoutEffect(() => {
-    const { surfaceId, dataModel } = message.createSurface;
-    if (active.current?.surface.id === surfaceId) {
-      // Same page, new data: update in place so focus and scroll survive.
-      // The server changes the surface id only when the layout changes.
+    const { dataModel, components } = message.createSurface;
+    // Each independent snapshot can be played as-is. Preserve the mounted
+    // instance and its focus only when the entire component graph matches.
+    if (
+      active.current &&
+      active.current.layout === layoutKey(message) &&
+      active.current.graph === JSON.stringify(components)
+    ) {
+      const surfaceId = active.current.surface.id;
       active.current.processor.processMessages({
         version: "1.0",
         updateDataModel: { surfaceId, path: "/", value: dataModel },
@@ -368,7 +404,7 @@ export function Surface({
     setSurface(active.current.surface);
   }, [message]);
   const activeEditMode =
-    editMode && surface && surface.id === message.createSurface.surfaceId
+    editMode && surface && active.current?.layout === layoutKey(message)
       ? editMode
       : editMode
         ? { ...editMode, focusKey: null }
@@ -376,7 +412,9 @@ export function Surface({
   return (
     <Actions value={act}>
       <EditMode value={activeEditMode}>
-        <Target value={placement?.surfaceId === surface?.id ? placement : undefined}>
+        <Target
+          value={placement?.surfaceId === message.createSurface.surfaceId ? placement : undefined}
+        >
           <div ref={containerRef}>
             {surface && <A2uiSurface key={surface.id} surface={surface} />}
           </div>

@@ -85,7 +85,7 @@ def agent_view(
     simple: bool = False,
 ) -> FastMCP:
     """Start from no capabilities. A level tag is necessary, never sufficient."""
-    view = FastMCP(server.name)
+    view = FastMCP(server.name, dereference_schemas=False)
     view.mount(server)
     allowed = {tag for tag, needed in NEEDS.items() if needed <= level}
     if not allowed:

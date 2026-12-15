@@ -16,7 +16,7 @@ from functools import partial
 from typing import Any
 from uuid import UUID
 
-from ag_ui.core import StateSnapshotEvent
+from ag_ui.core import RunAgentInput, StateSnapshotEvent
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastmcp import Client
 from pydantic import BaseModel
@@ -29,7 +29,7 @@ from pydantic_ai_harness.conversation_store import SqliteConversationStore
 from pydantic_ai_harness.step_persistence import SqliteStepStore, StepPersistence
 
 from agent_core.agent import Cursor, create_agent, create_automation_agent
-from agent_core.applications import Scope, Target, active_application
+from agent_core.applications import Scope, active_application
 from agent_core.automation_log import AutomationLog
 from agent_core.automation_runs import Worker, report
 from agent_core.conversations import private_path, record_turn
@@ -74,6 +74,13 @@ async def bind_tab(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     """Both transports carry a document ID so agents follow the initiating tab."""
+    origins = request.headers.getlist("origin")
+    if (
+        request.url.path.startswith("/mcp")
+        and origins
+        and (len(origins) != 1 or not origins[0])
+    ):
+        return Response(status_code=403)
     key = request.headers.get("X-Fieldwork-Tab")
     if key is None:
         return await call_next(request)
@@ -85,27 +92,29 @@ async def bind_tab(
         return await call_next(request)
 
 
-async def turn_scope(request: Request, scope: Scope | None) -> tuple[str | None, str]:
+async def turn_scope(request: Request, scope: Scope | None) -> tuple[str, str]:
     """Only the server's open application can grant access to its agent."""
     try:
-        payload = await request.json()
-        thread = payload.get("threadId")
-        if not isinstance(thread, str):
-            thread = None
-        state = payload.get("state") or {}
-        target = state.get("application")
+        payload = RunAgentInput.model_validate_json(await request.body())
+        thread = payload.thread_id
+        state = Cursor.model_validate(
+            payload.state if payload.state is not None else {}
+        )
+        target = state.application
         panel = scope.panel if scope else None
         if panel:
-            panel.resolve(Target.model_validate(target))
+            if target is None:
+                raise ValueError("Choose an application before asking.")
+            panel.resolve(target)
             if panel.private_chat and thread != panel.thread_id():
                 raise ValueError("Your role changed. Start from the current chat.")
         elif target is not None or str(thread).startswith("ongoing-private-"):
             raise ValueError("The page changed. Open the record and ask again.")
-        if (scope is None or panel is not None) and state.get("incident") is not None:
+        if (scope is None or panel is not None) and state.incident is not None:
             raise ValueError("The page changed. Open the incident before asking again.")
-        if state.get("explain"):
+        if state.explain:
             return thread, "observer"
-        return thread, "simple" if state.get("builder") is False else "tour"
+        return thread, "simple" if not state.builder else "tour"
     except (ValueError, AttributeError) as exc:
         raise HTTPException(
             409, "Your page, role or selection changed. Check it and ask again."
@@ -144,11 +153,17 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         agent = build(provider, level=settings.level)
         simple = build(provider, level=settings.level, simple=True)
         observer = build(provider, level=Level.ASSISTED)
-    transport = server.http_app(path="/", json_response=True, stateless_http=True)
+    transport = server.http_app(
+        path="/",
+        json_response=True,
+        stateless_http=True,
+        host_origin_protection=True,
+    )
     worker = (
         Worker(
             AutomationLog(settings.database),
             partial(report, create_automation_agent(server, provider), history, store),
+            server=server,
         )
         if provider is not None and settings.automations
         else None
@@ -203,7 +218,7 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         assert chosen is not None
         deps = StateDeps(Cursor())
         # The harness counts usage per conversation. Budget each turn instead.
-        stored = await turn_history.load(thread) if isinstance(thread, str) else None
+        stored = await turn_history.load(thread)
         used = stored.usage.requests if stored is not None else 0
 
         async def publish(

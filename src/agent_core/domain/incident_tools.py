@@ -27,17 +27,19 @@ def require_person() -> None:
 
 
 def register_incidents(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def find_incidents(query: Query) -> Results:
         """Find incidents by exact filters. P1 is urgent. Search matches ID or title."""
         return Results(query=query, rows=console.store.read().desk.find(query))
 
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def inspect_incident(record: str) -> Detail:
         """Read one incident and its notes by ID."""
         return Detail(row=console.store.read().desk.get(record))
 
-    @server.tool(tags={OPERATE, "application"})
+    @server.tool(
+        tags={OPERATE, "application", "proposal"}, annotations={"readOnlyHint": True}
+    )
     def propose_incident(record: str, field: Action, value: Value) -> Review:
         """Preview one change. Owners Jo, Sam, Unassigned.
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { limits } from "./limits";
 
 export const priorities = ["P1", "P2", "P3"] as const;
 export const owners = ["Unassigned", "Jo", "Sam"] as const;
@@ -8,7 +9,10 @@ export const querySchema = z
     priority: z.enum(priorities).nullable().default(null),
     owner: z.enum(owners).nullable().default(null),
     status: z.enum(statuses).nullable().default(null),
-    search: z.string().max(80).default(""),
+    search: z
+      .string()
+      .refine((text) => Array.from(text).length <= limits.search)
+      .default(""),
     sort: z.enum(["priority", "due"]).default("priority"),
   })
   .strict();

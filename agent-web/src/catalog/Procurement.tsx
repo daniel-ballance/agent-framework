@@ -1,3 +1,4 @@
+import { GALLERY } from "./gallery";
 import { createComponentImplementation } from "@a2ui/react";
 import { useContext, useEffect, useState, type ContextType } from "react";
 import { ApplicationContext } from "../ApplicationContext";
@@ -60,7 +61,9 @@ function Help({ item, book, act, busy, app }: Controls & { item: Finding; app: A
             <button
               type="button"
               disabled={busy}
-              onClick={() => void act("prepare_renewals", { versions: versions([item]) })}
+              onClick={() =>
+                void act(GALLERY.Procurement.actions.prepare, { versions: versions([item]) })
+              }
             >
               Prepare request
             </button>
@@ -91,7 +94,7 @@ function Search({ page, app, ...controls }: Controls & { page: Purchasing["page"
     if (selected !== current) select(current);
   }, [selected, current, select]);
   function find(query: string, offset: number) {
-    void controls.act("browse_contracts", { query, offset });
+    void controls.act(GALLERY.Procurement.actions.browse, { query, offset });
   }
   return (
     <section className="practice-box">
@@ -244,7 +247,9 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void act("browse_contracts", { query: row.id, offset: 0 })}
+                    onClick={() =>
+                      void act(GALLERY.Procurement.actions.browse, { query: row.id, offset: 0 })
+                    }
                   >
                     View {row.id}
                   </button>
@@ -267,7 +272,9 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
             <button
               type="button"
               disabled={busy}
-              onClick={() => void act("prepare_renewals", { versions: versions(routine) })}
+              onClick={() =>
+                void act(GALLERY.Procurement.actions.prepare, { versions: versions(routine) })
+              }
             >
               Keep routine drafts
             </button>
@@ -286,7 +293,9 @@ function Results({ progress, book, act, busy }: Controls & { progress: Progress 
           <button
             type="button"
             disabled={busy || !chosen.length}
-            onClick={() => void act("prepare_renewals", { versions: versions(chosen) })}
+            onClick={() =>
+              void act(GALLERY.Procurement.actions.prepare, { versions: versions(chosen) })
+            }
           >
             Prepare selected ({chosen.length})
           </button>
@@ -310,7 +319,9 @@ function Review(controls: Controls) {
     let timer: number | undefined;
     async function read() {
       try {
-        const value = investigation.parse((await call("review_progress")).investigation);
+        const value = investigation.parse(
+          (await call(GALLERY.Procurement.actions.progress)).investigation,
+        );
         if (stopped || value.job !== job) return;
         setProgress(value);
         if (value.status === "running") timer = window.setTimeout(() => void read(), 500);
@@ -345,7 +356,7 @@ function Review(controls: Controls) {
             key={mode}
             disabled={busy || running}
             aria-pressed={mode === progress?.mode}
-            onClick={() => void act("review_contracts", { mode })}
+            onClick={() => void act(GALLERY.Procurement.actions.review, { mode })}
           >
             {label}
           </button>
@@ -369,7 +380,7 @@ function Requests({ book, act, busy }: Controls) {
   if (!drafts.length) return null;
   const unknown = drafts.some((d) => d.result === "unknown");
   const unsent = drafts.filter((d) => d.result === "draft" || d.result === "unsent").length;
-  const send = (action: string) => void act("decide_renewals", { action });
+  const send = (action: string) => void act(GALLERY.Procurement.actions.decide, { action });
   const outcomes = {
     draft: "Draft · not sent",
     unsent: "Not received · safe to retry",
@@ -437,7 +448,7 @@ function Simulator({ book, busy, act, selected }: Controls & { selected: string 
             <button
               type="button"
               disabled={busy}
-              onClick={() => void act("simulate_purchasing", { mode: "reset" })}
+              onClick={() => void act(GALLERY.Procurement.actions.simulate, { mode: "reset" })}
             >
               Reset practice contracts
             </button>
@@ -457,7 +468,9 @@ function Simulator({ book, busy, act, selected }: Controls & { selected: string 
               type="button"
               key={mode}
               disabled={busy || (mode === "edit" && !selected)}
-              onClick={() => void act("simulate_purchasing", { mode, contract: selected })}
+              onClick={() =>
+                void act(GALLERY.Procurement.actions.simulate, { mode, contract: selected })
+              }
             >
               {title}
             </button>
@@ -500,13 +513,13 @@ function Workspace({ data, app }: { data: Purchasing; app: App }) {
   );
 }
 
-function Procurement() {
+function Procurement({ data }: { data: unknown }) {
   const app = useContext(ApplicationContext);
-  const parsed = purchasing.safeParse(app?.view.application?.data);
+  const parsed = purchasing.safeParse(data);
   if (!app || !parsed.success) return <p>Open Procurement to work with contracts.</p>;
   return <Workspace data={parsed.data} app={app} />;
 }
 export const procurement = createComponentImplementation(
   { name: "Procurement", schema: blockProps },
-  () => <Procurement />,
+  ({ props }) => <Procurement data={props.data} />,
 );

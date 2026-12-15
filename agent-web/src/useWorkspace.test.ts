@@ -5,7 +5,10 @@ import { call, type View, type Group } from "./lib/console";
 import { pageUrl } from "./lib/routes";
 import { useWorkspace } from "./useWorkspace";
 
-vi.mock("./lib/console", () => ({ call: vi.fn() }));
+vi.mock("./lib/console", async (load) => ({
+  ...(await load<typeof import("./lib/console")>()),
+  call: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();

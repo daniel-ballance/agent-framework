@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UserError
+from pydantic_ai.models import override_allow_model_requests
 
 from agent_core.api import create_app
 from agent_core.providers import resolve_model
@@ -50,7 +51,11 @@ def test_subscription_loop(
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "unused")
     settings = Settings(database=tmp_path / "test.db", model=f"{prefix}:demo")
-    with TestClient(create_app(settings)) as client:
+    # PATH contains only the executable fixture created above.
+    with (
+        override_allow_model_requests(True),
+        TestClient(create_app(settings)) as client,
+    ):
         response = client.post(
             "/ag-ui",
             json={

@@ -89,7 +89,7 @@ class Inspection(BaseModel):
 
 
 def register_access(server: FastMCP, console: Console) -> None:
-    @server.tool(tags={OBSERVE, "application"})
+    @server.tool(tags={OBSERVE, "application"}, annotations={"readOnlyHint": True})
     def inspect_access(person: str) -> Inspection:
         """Read active and removed permissions, impacts and requests for one person."""
         ws = console.store.read()
@@ -146,14 +146,13 @@ def register_access(server: FastMCP, console: Console) -> None:
     ) -> Snapshot:
         """Decide a request, retry, undo, or run a practice exercise as a person."""
 
+        def exercise(ws: Workspace) -> str:
+            return manage(ws, action, None, simulate_failure)
+
         if action in ("approve", "reject", "cancel", "undo", "retry"):
             if request is None:
                 raise ValueError("Choose a request.")
-            return console.change(
-                revision, DecideAccess(action, request, simulate_failure)
-            )
-
-        def apply(ws: Workspace) -> str:
-            return manage(ws, action, None, simulate_failure)
-
-        return console.change(revision, apply)
+            command = DecideAccess(action, request, simulate_failure)
+        else:
+            command = exercise
+        return console.change(revision, command)

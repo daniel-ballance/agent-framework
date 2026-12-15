@@ -29,12 +29,13 @@ let log: WireLog = { entries: [], polls: 0 };
 let nextId = 1;
 
 export function recordCall(entry: Omit<WireEntry, "id" | "at">) {
-  log = POLLS.has(entry.tool)
-    ? { ...log, polls: log.polls + 1 }
-    : {
-        ...log,
-        entries: [{ ...entry, id: nextId++, at: Date.now() }, ...log.entries].slice(0, LIMIT),
-      };
+  log =
+    !entry.error && POLLS.has(entry.tool)
+      ? { ...log, polls: log.polls + 1 }
+      : {
+          ...log,
+          entries: [{ ...entry, id: nextId++, at: Date.now() }, ...log.entries].slice(0, LIMIT),
+        };
   for (const notify of listeners) notify();
 }
 

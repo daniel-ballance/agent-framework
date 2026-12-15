@@ -1,4 +1,5 @@
 import { useLightDismiss } from "./useLightDismiss";
+import { limits } from "./lib/limits";
 import { Experience, TaskHome, LessonStrip } from "./Modes";
 import {
   useContext,
@@ -129,7 +130,7 @@ function EditPageBar({
             <input
               id={pageTitleId}
               className="page-title-input"
-              maxLength={64}
+              maxLength={limits.title}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={commit}
@@ -280,7 +281,7 @@ export function WorkbenchView({
               id={titleInputId}
               ref={wb.titleInputRef}
               className="inline-workbench-title"
-              maxLength={64}
+              maxLength={limits.title}
               value={wb.titleDraft}
               onChange={(e) => wb.setTitleDraft(e.target.value)}
               onBlur={() => {
@@ -373,7 +374,7 @@ export function WorkbenchView({
                       sources={view.sources}
                       existingBlocks={currentPage.blocks}
                       busy={wb.editBusy}
-                      full={currentPage.blocks.length >= 12}
+                      full={currentPage.blocks.length >= limits.blocks}
                       onAdd={(block) => void wb.addBlock(block)}
                     />
                   </div>
@@ -385,11 +386,11 @@ export function WorkbenchView({
                     className="add-block-toggle"
                     aria-expanded={wb.galleryOpen}
                     aria-controls={galleryId}
-                    disabled={wb.editBusy || currentPage.blocks.length >= 12}
+                    disabled={wb.editBusy || currentPage.blocks.length >= limits.blocks}
                     onClick={() => wb.setGalleryOpen((o) => !o)}
                   >
-                    {currentPage.blocks.length >= 12
-                      ? "Page full (12 blocks)"
+                    {currentPage.blocks.length >= limits.blocks
+                      ? "Page full (" + limits.blocks + " blocks)"
                       : wb.galleryOpen
                         ? "Hide block gallery"
                         : "Add block"}
@@ -446,7 +447,7 @@ export function WorkbenchView({
               )}
               <button
                 type="button"
-                disabled={wb.editBusy || group.pages.length >= 10}
+                disabled={wb.editBusy || group.pages.length >= limits.pages}
                 onClick={() => void wb.addPage()}
               >
                 Add page

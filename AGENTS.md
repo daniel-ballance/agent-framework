@@ -10,6 +10,12 @@ can be replaced and the console kept. Read this file first, then
 - Treat `pyproject.toml` (and `agent-web/package.json`), `Makefile`, and `.vscode/` as the
   source of truth for config, boundaries, and editor parity.
 - Exercise the requested behavior with a focused example or regression test.
+- Read [docs/protocols.md](docs/protocols.md) before changing protocol bindings,
+  SDK usage, evaluations or instrumentation. Apply its review questions to each change.
+  For protocol changes, check serialized messages against the versioned upstream
+  schema or SDK. Add a failing example for the rule and include the test in
+  `make check-protocols` and the normal test suites. Document local conventions
+  separately from protocol requirements.
 - Prefer public APIs. Isolate dependency workarounds in `_shims/` with
   `SHIM(package): reason` and `Remove when: package >= X.Y` comments.
 - Run `make check` during development and `make gate-full` before delivery.
@@ -35,13 +41,15 @@ Start with the Python domain package for content and policy. The practice applic
 | --- | --- | --- |
 | `src/agent_core/domain/` | The subject: the collection, named datasets, built-in pages, subject tools, subject prompt, suggested requests | You change what the console is about |
 | `src/agent_core/definitions.py` | `Block`, `Page`, `Group`: the saved and exported page format | You add a block type |
+| `src/agent_core/catalog.py` | Loads the React-generated A2UI catalog | You change how a layout declares its children |
 | `src/agent_core/workspace.py` | Shared state, tab visits, revisions and the activity log | Storage changes |
 | `src/agent_core/domain/record_commands.py` | Decisions that validate a record or request inside the transaction | Concurrent edits |
-| `src/agent_core/export_contract.py` | `make generate-contract` derives the tool report, browser actions and catalog from registrations | Changing tools, blocks or snapshot fields |
+| `src/agent_core/export_contract.py` | `make generate-contract` derives browser action names and snapshot keys from registrations | Changing tools, blocks or snapshot fields |
 | `agent-web/rehearsal/` | [Browser cases and artifacts](docs/verification.md) | Reproducing user-visible failures |
 | `src/agent_core/surface.py` | Page to A2UI surface and workspace `Snapshot` | A block needs new data, or the snapshot gains a field |
 | `src/agent_core/console.py` | Workspace reads and revision-checked updates | Rarely |
 | `src/agent_core/tools.py` | The MCP server and the core tools: read, navigate, author | You add an action that suits any subject |
+| `src/agent_core/protocols.py` | FastMCP registry projections and the A2UI MCP extension | You change discovery or capability negotiation |
 | `src/agent_core/levels.py` | The four levels of agent involvement, the tag each tool carries, and the agent's view of the server | You change what the agent may do |
 | `src/agent_core/forms.py` | Row-edit bindings carried in tool metadata | Rarely |
 | `src/agent_core/automations.py` | `Automation`: a schedule, a condition over one table, and a prompt | You change what a schedule can look at |
@@ -71,6 +79,14 @@ Start with the Python domain package for content and policy. The practice applic
   server for data and tool bindings. Treat model and imported content as untrusted.
 - A scheduled report must leave open forms valid. A person's approval belongs
   to the saved definition they reviewed.
+- **React owns the A2UI catalog.** Register a renderer and data schema in
+  `catalog/index.ts`. Declare actions and capabilities in `catalog/gallery.ts`.
+  Use these action names or a discovered form binding in renderers. Python reads
+  the exported layout's `allowedChildren` and metadata. Never duplicate a list.
+- **Pydantic owns the portable format.** After changing either contract run
+  `make export-catalog`. Review and commit both generated files as needed,
+  `src/agent_core/catalog.json` and `agent-web/src/lib/portable.json`. Never edit
+  them by hand. `make check-protocols` checks both and exercises a React-only addition.
 
 ## Running it
 
