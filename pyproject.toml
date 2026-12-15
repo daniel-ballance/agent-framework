@@ -116,7 +116,8 @@ forbid_imports = [
 [[tool.hypragent.live.targets]]
 name = "api-health"
 kind = "api"
-command = ["uv", "run", "uvicorn", "agent_core.api:app", "--host", "127.0.0.1", "--port", "{port}"]
+env = { AGENT_CORE_DATABASE = ".hypragent/live/health.db", AGENT_CORE_MODEL = "", AGENT_CORE_AUTOMATIONS = "false" }
+command = ["uv", "run", "--locked", "uvicorn", "agent_core.api:app", "--host", "127.0.0.1", "--port", "{port}"]
 ready_url = "http://127.0.0.1:{port}/health"
 expect_status = 200
 expect_stdout = "\"status\":\"ok\""

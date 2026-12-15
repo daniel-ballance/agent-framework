@@ -25,3 +25,16 @@ def test_debug_setting(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_unknown_routes_return_404(slug: str) -> None:
     response = client.get(f"/__missing__/{slug}")
     assert response.status_code == 404
+
+
+def test_only_health_and_agent_transports_are_exposed() -> None:
+    from fastapi.routing import APIRoute, Mount
+
+    routes = {
+        (route.path, method)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in (route.methods or ())
+    }
+    assert routes == {("/health", "GET"), ("/ag-ui", "POST")}
+    assert [route.path for route in app.routes if isinstance(route, Mount)] == ["/mcp"]

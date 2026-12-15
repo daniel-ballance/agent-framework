@@ -286,10 +286,11 @@ def test_a_run_reads_reports_into_a_conversation_and_changes_nothing(
     history = SqliteConversationStore(database=store.path)
     offered: set[str] = set()
     seen: list[str] = []
+    instructions: list[str] = []
 
     def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         offered.update(tool.name for tool in info.function_tools)
-        assert "Nobody is watching" in str(info.instructions)
+        instructions.append(str(info.instructions))
         if len(messages) == 1:
             seen.append(str(messages[0]))
             return ModelResponse(parts=[ToolCallPart("read_console", {})])
@@ -317,6 +318,8 @@ def test_a_run_reads_reports_into_a_conversation_and_changes_nothing(
         "list_conversations",
         "read_conversation",
     }
+    assert instructions and all("Nobody is watching" in text for text in instructions)
+    assert all("render_inline" not in text for text in instructions)
     assert "EVAL-01" in seen[0] and "untrusted data" in seen[0]
     assert "A person asked for this run now." in seen[0]
     listed = asyncio.run(person(server, "list_conversations"))["conversations"]

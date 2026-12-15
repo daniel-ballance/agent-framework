@@ -310,7 +310,7 @@ def create_automation_agent(server: FastMCP, model: Model | str) -> Agent[None, 
         model_settings=OpenAIResponsesModelSettings(openai_reasoning_effort="low")
         if model == LOW_EFFORT_MODEL
         else None,
-        instructions=[AUTOMATION_INSTRUCTIONS, domain_tools.INSTRUCTIONS],
+        instructions=AUTOMATION_INSTRUCTIONS,
         # Unattended runs report. They get no tool that changes the workspace,
         # so they cannot move the page a person is looking at.
         capabilities=[MCP(local=agent_view(server, Level.ASSISTED, unattended=True))],

@@ -37,7 +37,7 @@ async def visit(store: Store) -> None:
     async with Client(create_server(store, False)) as client:
         result = await client.call_tool("read_console")
         view = Snapshot.model_validate(result.structured_content)
-        assert view.group and view.group.title == HOME
+        assert view.group and view.group.title == view.home == HOME
         listed = [name for section in view.sections for name in section.groups]
         assert listed == view.groups == list(BUILT_INS)
         assert view.sources["Records"] == list(REPORTS)
