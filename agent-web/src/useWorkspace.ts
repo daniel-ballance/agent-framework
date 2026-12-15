@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, layoutKey, type Action, type View } from "./lib/console";
+import { call, editsInPlace, layoutKey, type Action, type View } from "./lib/console";
+import { expectedReceipt } from "./lib/incidents";
 import { clearWire } from "./lib/wire";
 import { PRODUCT } from "./lib/product";
 import { restoreDestination, viewUrl } from "./lib/routes";
@@ -139,30 +140,19 @@ export function useWorkspace() {
       const next = await writing.current;
       writing.current = undefined;
       // A rename, delete, archive or new topic updates the current entry without adding a Back stop.
-      const push =
-        name !== "archive_group" &&
-        name !== "delete_group" &&
-        name !== "new_topic" &&
-        !(name === "save_group" && args.replace);
-      accept(next, push);
+      accept(next, !editsInPlace(name, args));
       channel.current?.postMessage(next.revision);
       return next;
     } catch (e) {
       writing.current = undefined;
       // The tool can commit before we lose its reply. Reconcile by operation ID.
-      if (name === "decide_incident" || name === "undo_incident") {
-        const id =
-          name === "undo_incident"
-            ? args.operation
-            : (args.proposal as { operation?: unknown })?.operation;
+      const expected = expectedReceipt(name, args);
+      if (expected) {
         await refresh();
-        const result = typeof id === "string" ? latest.current?.desk?.receipts[id] : undefined;
-        if (
-          result &&
-          result.result ===
-            (name === "undo_incident" ? "undone" : args.confirm ? "applied" : "cancelled")
-        ) {
-          setRecovered(result.proposal.operation);
+        const id = expected.operation;
+        const receipt = typeof id === "string" ? latest.current?.desk?.receipts[id] : undefined;
+        if (receipt?.result === expected.result) {
+          setRecovered(receipt.proposal.operation);
           return latest.current;
         }
         return;

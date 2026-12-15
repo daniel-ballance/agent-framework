@@ -1,4 +1,4 @@
-import { type snapshot, type tools } from "../../../src/agent_core/contract.json";
+import { type snapshot, tools } from "../../../src/agent_core/contract.json";
 import type { Operation } from "./operations";
 import { limits } from "./limits";
 import { experimentSchema } from "./trials";
@@ -207,10 +207,21 @@ const A2UI = "org.a2ui/ui";
 const capabilities = { rendererCapabilities: { "1.0": { supportedCatalogIds: [CATALOG_ID] } } };
 const envelopes = z.object({ messages: z.tuple([CreateSurfaceMessageSchema]) });
 
-type Tool = keyof typeof tools;
+/** A tool registered when this build was made. Generated from the server. */
+export type ToolName = keyof typeof tools;
 type WithFlag<Flag extends string> = {
-  [Name in Tool]: Flag extends keyof (typeof tools)[Name] ? Name : never;
-}[Tool];
+  [Name in ToolName]: Flag extends keyof (typeof tools)[Name] ? Name : never;
+}[ToolName];
+
+/**
+ * Whether a call edits or retires the open place instead of leaving it. The
+ * tool says so in its own metadata (`in_place` in agent_core/protocols.py).
+ */
+export function editsInPlace(name: string, args: Record<string, unknown>) {
+  const flags: Record<string, Record<string, boolean | string>> = tools;
+  const rule = flags[name]?.inPlace;
+  return typeof rule === "string" ? Boolean(args[rule]) : rule === true;
+}
 
 // Only a validated MCP form can introduce a name absent from this build.
 type FormTool = Operation["name"];
@@ -254,7 +265,7 @@ export function getClient() {
 
 /** Call any MCP tool. Returns its structured content or throws its message. */
 export async function request(
-  name: Tool | FormTool,
+  name: ToolName | FormTool,
   args: Record<string, unknown> = {},
 ): Promise<unknown> {
   const started = performance.now();

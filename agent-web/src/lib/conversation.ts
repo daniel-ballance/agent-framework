@@ -2,7 +2,7 @@ import { GALLERY } from "../catalog/gallery";
 import { cardSchema, type Selection, type Card } from "./incidents";
 import type { HttpAgent } from "@ag-ui/client";
 import { v4 } from "uuid";
-import { previewSchema, viewSchema, type Preview, type View } from "./console";
+import { previewSchema, viewSchema, type Preview, type ToolName, type View } from "./console";
 import { recordCall, type WireEntry } from "./wire";
 
 export type Target = { key: string; role: string; selected: string | null };
@@ -13,6 +13,7 @@ export type ChatLine =
 
 const incidents = GALLERY.Incidents.actions;
 const cardTools = new Set<string>([incidents.find, incidents.inspect, incidents.propose]);
+const previewTool: ToolName = "render_inline";
 
 type WireMessage = {
   id: string;
@@ -32,7 +33,7 @@ export function transcript(
     if (message.role === "assistant") {
       for (const tool of message.toolCalls ?? []) {
         if (cardTools.has(tool.function.name)) cards.add(tool.id);
-        if (tool.function.name === "render_inline") previews.add(tool.id);
+        if (tool.function.name === previewTool) previews.add(tool.id);
       }
     }
     if (
@@ -135,7 +136,7 @@ export async function runTurn(
         },
         // The agent's tool calls go in the same log as the browser's (wire.ts).
         onToolCallStartEvent({ event }) {
-          const messages: Record<string, string> = {
+          const messages: Partial<Record<ToolName, string>> = {
             inspect_access: "Checking current access…",
             [GALLERY.Access.actions.requestChange]: "Sending the request for review…",
             [incidents.find]: "Looking for matching incidents…",
@@ -145,7 +146,9 @@ export async function runTurn(
             render_inline: "Preparing a preview…",
             [GALLERY.Automations.actions.save]: "Preparing a check for review…",
           };
-          handlers.setProgress?.(messages[event.toolCallName] ?? "Checking the result…");
+          handlers.setProgress?.(
+            messages[event.toolCallName as ToolName] ?? "Checking the result…",
+          );
         },
         onToolCallEndEvent({ event, toolCallName, toolCallArgs }) {
           pending.set(event.toolCallId, { tool: toolCallName, args: toolCallArgs });

@@ -6,6 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from fastmcp import FastMCP
+
+from agent_core.protocols import IN_PLACE
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
 from agent_core.workspace import Store
@@ -13,10 +16,10 @@ from agent_core.workspace import Store
 CONTRACT = Path(__file__).with_name("contract.json")
 
 
-async def contract(store: Store) -> dict[str, Any]:
+async def contract(store: Store, server: FastMCP | None = None) -> dict[str, Any]:
     schema = Snapshot.model_json_schema(by_alias=True, mode="serialization")
     fields = schema["properties"]
-    server = create_server(store, True)
+    server = server or create_server(store, True)
     tools = {}
     for tool in sorted(await server.list_tools(), key=lambda t: t.name):
         info: dict[str, Any] = {}
@@ -31,6 +34,11 @@ async def contract(store: Store) -> dict[str, Any]:
             ):
                 raise ValueError(f"{tool.name} needs a revision and a Snapshot result")
             info["revision"] = True
+        if IN_PLACE in (tool.meta or {}):
+            argument = (tool.meta or {})[IN_PLACE]
+            if argument is not True and argument not in tool.parameters["properties"]:
+                raise ValueError(f"{tool.name} has no argument named {argument}")
+            info["inPlace"] = argument
         tools[tool.name] = info
     return {
         "snapshot": {key: key in schema["required"] for key in fields},

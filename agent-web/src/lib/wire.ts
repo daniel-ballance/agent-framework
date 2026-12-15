@@ -6,6 +6,8 @@
  * `runTurn` in conversation.ts records the agent's as they stream past.
  */
 
+import type { ToolName } from "./console";
+
 export type WireEntry = {
   id: number;
   at: number;
@@ -23,7 +25,11 @@ export type WireLog = { entries: readonly WireEntry[]; polls: number };
 
 const LIMIT = 40;
 // Reads fire on timers. Counting them keeps the log about actions.
-const POLLS = new Set(["read_console", "read_conversation", "list_conversations"]);
+const POLLS: ReadonlySet<string> = new Set<ToolName>([
+  "read_console",
+  "read_conversation",
+  "list_conversations",
+]);
 const listeners = new Set<() => void>();
 let log: WireLog = { entries: [], polls: 0 };
 let nextId = 1;
