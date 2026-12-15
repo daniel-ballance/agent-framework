@@ -22,8 +22,8 @@ from jsonschema import Draft202012Validator
 from referencing import Registry
 from referencing.jsonschema import DRAFT202012
 
-from agent_core.catalog import CATALOG, ROOT
-from agent_core.definitions import Block
+from agent_core.catalog import CATALOG, ROOT, interactions
+from agent_core.definitions import Block, unused_settings
 from agent_core.domain.datasets import REPORTS
 from agent_core.domain.pages import BUILT_INS
 from agent_core.domain.sources import SOURCES
@@ -214,3 +214,38 @@ def test_private_binding_is_scoped_and_not_copied_to_previews(page: str) -> None
         assert redacted.surface.create_surface.data_model == {
             "data0": {"available": False}
         }
+
+
+def test_a_block_takes_only_the_settings_its_catalog_entry_declares() -> None:
+    from pydantic import ValidationError
+
+    from agent_core.workspace import Workspace
+
+    Block(component="StackTable", layer="Python", notify="wake")
+    Block(component="Note", text="Hello")
+    dataset = next(iter(SOURCES["Records"]))
+    Block(component="Records", dataset=dataset, notify="wake")
+    refused: list[dict[str, Any]] = [
+        {"component": "Note", "layer": "Python"},
+        {"component": "Summary", "notify": "wake"},
+        {"component": "Incidents", "layer": "Web"},
+        {"component": "Records", "dataset": dataset, "text": "Hidden"},
+    ]
+    for block in refused:
+        with pytest.raises(ValidationError, match="does not take"):
+            Block.model_validate(block)
+    # Every component is covered: a default is always accepted and the React
+    # entry alone decides the rest. Nothing in Python lists component names.
+    for name in ROOT.allowed_children or ():
+        declared = interactions(name).settings
+        assert declared | set(unused_settings(name)) == {"layer", "notify", "text"}
+    # A stored workbench keeps a block whose stray setting is no longer offered.
+    stored = {
+        "title": "Older bench",
+        "pages": [{"title": "Queue", "blocks": [refused[2], refused[1]]}],
+    }
+    loaded = Workspace.model_validate({"saved": {"Older bench": stored}})
+    assert loaded.saved["Older bench"].pages[0].blocks == [
+        Block(component="Incidents"),
+        Block(component="Summary"),
+    ]

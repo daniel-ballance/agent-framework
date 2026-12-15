@@ -56,7 +56,8 @@
             "title": "Summary",
             "description": "Counts for the stack under the current filter.",
             "binding": "/stack or /scopeN",
-            "actions": {}
+            "actions": {},
+            "settings": ["layer"]
           }
         }
       }
@@ -80,7 +81,8 @@
             "title": "Stack layers",
             "description": "A bar per layer. Clicking one filters the page.",
             "binding": "/stack or /scopeN",
-            "actions": { "filterLayer": "filter_stack" }
+            "actions": { "filterLayer": "filter_stack" },
+            "settings": ["layer", "notify"]
           }
         }
       }
@@ -104,7 +106,8 @@
             "title": "Technology catalog",
             "description": "The stack as a table, with details for the selected row.",
             "binding": "/stack or /scopeN",
-            "actions": { "filterLayer": "filter_stack", "selectRow": "select_technology" }
+            "actions": { "filterLayer": "filter_stack", "selectRow": "select_technology" },
+            "settings": ["layer", "notify"]
           }
         }
       }
@@ -129,7 +132,9 @@
             "description": "A named table, with row actions where a tool offers them.",
             "binding": "/dataN",
             "actions": {},
-            "forms": true
+            "forms": true,
+            "settings": ["notify"],
+            "setup": true
           }
         }
       }
@@ -225,7 +230,9 @@
             "title": "Note",
             "description": "Prose with headings, lists, callouts and code.",
             "binding": "text",
-            "actions": {}
+            "actions": {},
+            "settings": ["text"],
+            "setup": true
           }
         }
       }

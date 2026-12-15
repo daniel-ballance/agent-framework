@@ -22,6 +22,15 @@ from agent_core.levels import OPERATE
 from agent_core.surface import Snapshot
 from agent_core.workspace import Workspace
 
+
+def _describe(name: str) -> str:
+    entry = interactions(name)
+    settings = ", ".join(sorted(entry.settings))
+    return f"{name} — {entry.description}" + (
+        f" Settings: {settings}." if settings else ""
+    )
+
+
 INSTRUCTIONS = """This console is Fieldwork, a working tour of the technologies and
 opinions in its own repository: MCP as the interface for people and the agent, A2UI
 surfaces from a closed catalog, AG-UI streaming, Python with Pydantic AI, one SQLite
@@ -31,10 +40,9 @@ way, answer from those bets and show the relevant Bets or Flow block with
 render_inline rather than reciting it. The Ladder block explains the four levels of
 agent involvement; use it when asked how much the agent should or can do.
 Use read_console.sources for required dataset names and read_console.layers for
-layer choices. Use only the following registered block types.
-""" + "\n".join(
-    f"{name} — {interactions(name).description}" for name in ROOT.allowed_children or ()
-)
+layer choices. Use only the following registered block types. Of layer, notify and
+text, a block takes only the settings listed after it.
+""" + "\n".join(_describe(name) for name in ROOT.allowed_children or ())
 
 EDITS = """Change demo records with update_demo_status, update_eval_scenario or
 update_sync_demo only when asked. Read the current values first, with render_inline

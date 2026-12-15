@@ -40,7 +40,10 @@ test("a component added only in React reaches Python validation, schemas and pro
   // A second renderer build, never installed on disk. Even a Python list that
   // matches every production component would reject this new one.
   const name = "TestGauge";
-  const extended = createCatalog([...components, { ...components[0]!, name }]);
+  // It declares a mix of settings that no production block has.
+  const fieldwork = { ...GALLERY.Summary, settings: ["text", "notify"] };
+  const gauge = { ...components[0]!, name, metadata: { extensions: { fieldwork } } };
+  const extended = createCatalog([...components, gauge]);
   const output = python(
     `import json, sys
 from agent_core import catalog
@@ -48,7 +51,14 @@ catalog.CATALOG, catalog.ROOT = catalog.read_catalog(sys.stdin.read())
 from agent_core.definitions import Block
 from agent_core.domain.tools import INSTRUCTIONS
 from agent_core.surface import preview
-assert sys.argv[1] in INSTRUCTIONS
+assert sys.argv[1] + " — " in INSTRUCTIONS and "Settings: notify, text." in INSTRUCTIONS
+Block(component=sys.argv[1], text="Reading", notify="wake")
+try:
+    Block(component=sys.argv[1], layer="Python")
+except ValueError as refused:
+    assert "does not take layer" in str(refused)
+else:
+    raise AssertionError("An undeclared setting was accepted")
 names = Block.model_json_schema()["properties"]["component"]["enum"]
 print(json.dumps(names))
 print(preview(Block(component=sys.argv[1]), None).model_dump_json())`,

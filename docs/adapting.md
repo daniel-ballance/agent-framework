@@ -207,7 +207,8 @@ Declare any other trait on the tool as well. The rest of the console matches the
 and never a tool name. Add the `BUILDER` tag to a tool that shapes layouts or
 conversations, so the agent gets it only while Builder is on. Add `CARD` when the result
 is drawn as a card in the chat. Transcripts keep those calls and unattended runs do
-without them. Pass `meta=in_place()` when the tool edits or retires the open place, such
+without them. A card result that carries a surface, as `render_inline` returns, is drawn
+as a preview with no browser change. Pass `meta=in_place()` when the tool edits or retires the open place, such
 as a rename or an archive, so the browser replaces its history entry and Back skips it.
 The tags are in [levels.py](../src/agent_core/levels.py) and the metadata in
 [protocols.py](../src/agent_core/protocols.py).
@@ -224,8 +225,9 @@ results by ID before retrying. The [Purchasing exercise](../src/agent_core/domai
 demonstrates the receipt check with a local service. Its synchronous call holds
 the workspace lock, so keep slow network work outside that example's transaction.
 
-Add a case to `tests/test_parity.py`. It runs each case once as a direct call and once
-through the agent, and the two workspaces must match.
+Add a case to `COMMANDS` in `tests/test_parity.py`. It runs each case once as a direct
+call and once through the agent, and the two workspaces must match. The test fails while
+a tool that changes the workspace for both callers has no case.
 
 ### Add a built-in page
 
@@ -258,6 +260,9 @@ React supplies the block names, schemas and catalog ID to Python.
    `data` or `null` for a block that needs no data. See `catalog/Flow.tsx` for an example.
 2. Add its label, description, binding and actions to `catalog/gallery.ts`. TypeScript
    checks the renderer map against the gallery. The editor and Zod use the same keys.
+   List in `settings` which of `layer`, `notify` and `text` the block takes. The editor
+   offers only those, the agent is told about them, and Python refuses any other. Set
+   `setup` when a new block should open its settings straight away.
 3. Run `make export-catalog`. Review and commit the generated `src/agent_core/catalog.json`
    and `agent-web/src/lib/portable.json` alongside the renderer. Restart the API to reload it and rebuild MCP tool schemas.
 4. If it uses named data, add its datasets to `SOURCES`. The model you register is

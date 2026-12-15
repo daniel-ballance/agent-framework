@@ -8,6 +8,7 @@ from typing import Any
 
 from fastmcp import FastMCP
 
+from agent_core.levels import CARD
 from agent_core.protocols import IN_PLACE
 from agent_core.surface import Snapshot
 from agent_core.tools import create_server
@@ -34,6 +35,8 @@ async def contract(store: Store, server: FastMCP | None = None) -> dict[str, Any
             ):
                 raise ValueError(f"{tool.name} needs a revision and a Snapshot result")
             info["revision"] = True
+        if CARD in tool.tags:
+            info["card"] = True
         if IN_PLACE in (tool.meta or {}):
             argument = (tool.meta or {})[IN_PLACE]
             if argument is not True and argument not in tool.parameters["properties"]:

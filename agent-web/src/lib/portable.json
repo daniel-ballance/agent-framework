@@ -2,7 +2,7 @@
   "$defs": {
     "Block": {
       "additionalProperties": false,
-      "description": "One catalog component and its settings.\n\n``dataset``  names the data a data-bound component shows (see ``SOURCES``).\n``layer``    pins a collection block to its own filter; ``None`` follows the page.\n``notify``   whether using the block may wake the agent or only stages activity.\n``text``     the body of a Note.",
+      "description": "One catalog component and its settings.\n\n``dataset``  names the data a data-bound component shows (see ``SOURCES``).\n``layer``    pins a collection block to its own filter; ``None`` follows the page.\n``notify``   whether using the block may wake the agent or only stages activity.\n``text``     the body of a Note.\n\nThe React catalog declares which of ``layer``, ``notify`` and ``text`` a\ncomponent takes. A setting it does not declare is refused, so a new\ncomponent never inherits one by accident.",
       "properties": {
         "component": {
           "enum": [
