@@ -27,6 +27,8 @@ from pydantic_ai.models import (
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tools import RunContext
 
+from agent_core.providers._shims.grok import cursor_retry
+
 PROGRAMS = {"claude": "claude", "google-ai": "agy", "x": "grok"}
 
 
@@ -153,25 +155,13 @@ async def complete(prefix: str, model: str, content: str) -> Decision:
             result = await anyio.run_process(
                 args, input=stdin, env=env, cwd=cwd, check=False
             )
-            if (
-                prefix == "x"
-                and result.returncode
-                and b"outputSchema (--json-schema) does not apply to Cursor-managed"
-                in result.stderr
-            ):
-                # Cursor-managed inference accepts JSON text only. Keep the same
-                # local Decision validation, tool restrictions and login.
-                start = args.index("--json-schema")
-                del args[start : start + 2]
-                result = await anyio.run_process(
-                    args,
-                    input=b"Return only a JSON object with exactly three keys "
-                    b"tool, arguments and answer. Each value must be a string. "
-                    b"No markdown. " + stdin,
-                    env=env,
-                    cwd=cwd,
-                    check=False,
-                )
+            if prefix == "x" and result.returncode:
+                retry = cursor_retry(args, stdin, result.stderr)
+                if retry:
+                    args, stdin = retry
+                    result = await anyio.run_process(
+                        args, input=stdin, env=env, cwd=cwd, check=False
+                    )
     except OSError, TimeoutError:
         raise UserError(
             f"Unable to run {PROGRAMS[prefix]}. Check installation and login."
