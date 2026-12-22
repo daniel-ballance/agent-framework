@@ -475,7 +475,7 @@ def test_the_server_keeps_checking_while_it_is_up(tmp_path: Path) -> None:
                 break
             # The run ends on the server's own loop, and the only sign of it
             # out here is what list_automations answers.
-            # ALLOW_SLEEP: wait between two reads of the run list.
+            # Wait between two reads of the run list.
             time.sleep(0.02)
     assert [run["status"] for run in runs] == ["succeeded"]
     assert runs[0]["cause"] == "manual" and runs[0]["thread"].startswith("chat-")

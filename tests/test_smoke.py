@@ -1,3 +1,10 @@
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given
@@ -14,6 +21,26 @@ def test_health_endpoint_returns_ok() -> None:
     assert response.status_code == 200
     payload = HealthResponse.model_validate(response.json())
     assert payload.status == "ok"
+
+
+def test_a_real_server_starts_and_answers_health(tmp_path: Path) -> None:
+    settings = {
+        "AGENT_CORE_DATABASE": str(tmp_path / "health.db"),
+        "AGENT_CORE_MODEL": "",
+        "AGENT_CORE_AUTOMATIONS": "false",
+    }
+    command = [sys.executable, "-m", "uvicorn", "agent_core.api:app", "--port", "0"]
+    with subprocess.Popen(
+        command, env={**os.environ, **settings}, stderr=subprocess.PIPE, text=True
+    ) as server:
+        try:
+            log = iter(server.stderr or ())
+            address = next(filter(None, (re.search(r"http://[\d.:]+", x) for x in log)))
+            response = httpx2.get(f"{address[0]}/health")
+        finally:
+            server.terminate()
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_debug_setting(monkeypatch: pytest.MonkeyPatch) -> None:

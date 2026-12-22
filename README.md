@@ -114,7 +114,11 @@ make check
 make gate-full
 ```
 
-`make sync` installs the locked version of [Hypragent](https://github.com/daniel-ballance/hypragent) for both the gates and Git hooks. Run `make hooks` once per clone to enable the managed hooks. Use `make check-commits COMMIT_BASE=<base>` to validate subsequent commits.
+`make check` runs the formatters, linters, type checkers, dead code checks, both test suites and the web build. `make gate-full` adds [Slop Guard](https://github.com/daniel-ballance/slop-guard) and the scheduler model.
+
+Run `make guard` for Slop Guard alone. It compares your working tree with `origin/main`. Existing findings may stay or shrink, and new ones fail. The policy is in [slop-guard.toml](slop-guard.toml). The first run downloads the commit pinned in [guard.yml](.github/workflows/guard.yml) to your user cache, so it needs network access. Set `GUARD_BASE` to compare with another ref.
+
+Run `make hooks` once per clone to check commit messages as you write them, or `make check-commits COMMIT_BASE=<base>` to check a branch.
 
 For a focused browser run, install Chromium with `pnpm --dir agent-web exec playwright install chromium` and run `make verify-ui CASE=workspace-navigation`. The [case map](docs/verification.md) covers navigation, interrupted saves and two-tab access review, along with the evidence each produces.
 

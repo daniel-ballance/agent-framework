@@ -33,7 +33,6 @@ jobs:
           node-version: "26.15.0"
       - run: npm install --global pnpm@12.29.0
       - run: make sync
-      - run: make hooks
       - if: github.event_name == 'pull_request'
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha }}

@@ -32,7 +32,6 @@ dev = [
     "deptry>=0.23.0",
     "httpx2>=2.18.0",
     "hypothesis>=6.100.0",
-    "hypragent",
     "jsonschema>=4.0",
     "logfire>=6.2.0",
     "opentelemetry-sdk>=1.39",
@@ -102,47 +101,3 @@ min_confidence = 60
 paths = ["src", "tests"]
 ignore_decorators = ["@override", "@pytest.fixture", "@*.instructions", "@field_serializer", "@*.tool", "@*.command", "@*.callback", "@*.get", "@*.post", "@*.put", "@*.delete", "@*.patch", "@field_validator", "@model_validator"]
 ignore_names = ["cls", "model_config", "test_*"]
-
-[tool.hypragent]
-stacks = ["python", "typescript"]
-web_framework = "react"
-web_dir = "agent-web"
-
-[tool.hypragent.vscode]
-sync = true
-
-[tool.hypragent.tests]
-max_test_duration_ms = 5000
-
-[tool.hypragent.boundaries]
-forbid_imports = [
-    {from = "src/agent_core", exclude = ["src/agent_core/api.py", "src/agent_core/api"], forbid = ["fastapi", "uvicorn"]},
-    {from = "src/agent_core/__init__.py", forbid = ["fastapi", "uvicorn", "pydantic_settings"]},
-    {from = "agent-web/src/lib", forbid = ["react", "react-dom", "svelte"]},
-]
-
-[tool.hypragent.live]
-[[tool.hypragent.live.targets]]
-name = "api-health"
-kind = "api"
-env = { AGENT_CORE_DATABASE = ".hypragent/live/health.db", AGENT_CORE_MODEL = "", AGENT_CORE_AUTOMATIONS = "false" }
-command = ["uv", "run", "--locked", "uvicorn", "agent_core.api:app", "--host", "127.0.0.1", "--port", "{port}"]
-ready_url = "http://127.0.0.1:{port}/health"
-expect_status = 200
-expect_stdout = "\"status\":\"ok\""
-tier = "tier2"
-
-[tool.hypragent.perf]
-[[tool.hypragent.perf.import_budgets]]
-name = "leaf-import"
-import_module = "agent_core"
-forbid = ["fastapi", "uvicorn", "pydantic_settings"]
-
-[tool.uv.sources]
-hypragent = { git = "https://github.com/daniel-ballance/hypragent.git", rev = "0c8c31c1907fcb6d12943a37656583cf143c423c" }
-
-[[tool.hypragent.verify.targets]]
-name = "automation-claims"
-spec = "verification/claims.py"
-covers = ["src/agent_core/automation_log.py", "src/agent_core/automation_runs.py"]
-command = ["uv", "run", "--locked", "python", "verification/claims.py"]

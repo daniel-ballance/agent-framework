@@ -133,7 +133,7 @@ def register_forms(server: FastMCP, console: Console) -> None:
     def update_eval_scenario(
         revision: int,
         scenario: Literal["EVAL-01", "EVAL-02", "EVAL-03", "EVAL-04"],
-        runner: Literal["Pydantic Evals", "Vitest", "Pytest", "Hypragent"],
+        runner: Literal["Pydantic Evals", "Vitest", "Pytest"],
         state: Literal["Queued", "Running", "Verified"],
     ) -> Snapshot:
         """Change the runner and verification state of a sample scenario."""

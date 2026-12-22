@@ -1,0 +1,14 @@
+/.github/ @daniel-ballance
+/.githooks/ @daniel-ballance
+/AGENTS.md @daniel-ballance
+/Makefile @daniel-ballance
+/slop-guard.toml @daniel-ballance
+/waivers.toml @daniel-ballance
+/scripts/ @daniel-ballance
+/verification/ @daniel-ballance
+**/_shims/ @daniel-ballance
+/pyproject.toml @daniel-ballance
+/uv.lock @daniel-ballance
+/agent-web/package.json @daniel-ballance
+/agent-web/pnpm-lock.yaml @daniel-ballance
+/agent-web/lint-*.mjs @daniel-ballance

@@ -108,13 +108,13 @@ TECHNOLOGIES: list[dict[str, str]] = [
             "tests/test_parity.py",
         ),
         (
-            "Hypragent",
+            "Slop Guard",
             "Python",
             "Tooling",
-            "Staged verification gate",
-            "One command runs format, lint, types, dead code, both test "
-            "suites, import boundaries and a live health probe.",
-            "Makefile",
+            "Structure and test integrity ratchet",
+            "Compares each change with main. Existing findings may shrink, and "
+            "new long functions, copied blocks or skipped tests fail.",
+            "slop-guard.toml",
         ),
         (
             "React 19",

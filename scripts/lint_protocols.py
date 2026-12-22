@@ -12,6 +12,7 @@ BYPASSES = {
     "construct",
     "update_forward_refs",
 }
+WEB_FRAMEWORKS = {"fastapi", "uvicorn"}
 RUN_METHODS = {"run", "run_stream", "run_sync", "run_stream_events", "iter"}
 
 
@@ -72,12 +73,27 @@ def check_tool(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
     return None
 
 
-def lint(source: str) -> Iterator[str]:
+def check_import(node: ast.Import | ast.ImportFrom, name: str) -> str | None:
+    modules = [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        if any(m.startswith("_") and not m.startswith("__") for m in modules):
+            return "Import the public name, not a private one"
+        modules = [] if node.level else [node.module or ""]
+    if name != "src/agent_core/api.py" and any(
+        module.partition(".")[0] in WEB_FRAMEWORKS for module in modules
+    ):
+        return "Only api.py imports FastAPI or Uvicorn"
+    return None
+
+
+def lint(source: str, name: str) -> Iterator[str]:
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Call):
             issue = check_call(node)
         elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             issue = check_tool(node)
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            issue = check_import(node, name)
         else:
             continue
         if issue is not None:
@@ -90,6 +106,8 @@ if __name__ == "__main__":
         if sys.argv[1:] == ["-"]
         else ((str(p), p.read_text()) for p in Path("src/agent_core").rglob("*.py"))
     )
-    errors = [f"{name}:{issue}" for name, source in files for issue in lint(source)]
+    errors = [
+        f"{name}:{issue}" for name, source in files for issue in lint(source, name)
+    ]
     if errors:
         sys.exit("\n".join(errors))

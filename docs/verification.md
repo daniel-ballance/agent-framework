@@ -6,7 +6,6 @@ a new Chromium context. It removes the database when finished.
 
 ```sh
 make sync
-make hooks
 pnpm --dir agent-web exec playwright install chromium
 make verify-ui CASE=workspace-navigation
 ```
@@ -42,7 +41,7 @@ pnpm --dir agent-web exec playwright show-trace /absolute/path/to/trace.zip
 
 ## State changes worth checking
 
-[Stage 2](../verification/claims.py) compares a sequential model with SQLite across
+[The scheduler model](../verification/claims.py) compares a sequential model with SQLite across
 120 orderings of two workers, a switch-off, a manual request and a finish, with
 a final poll. The bound covers transaction order, not every thread schedule.
 [Generated sequences](../tests/test_state_sequences.py) add lease expiry, late
@@ -79,10 +78,9 @@ stateDiagram-v2
     Confirmed --> Confirmed: Discard unsent drafts
 ```
 
-Stage 2 uses the Git history of the covered files. After changing the scheduler,
-review the model, commit the implementation, then run
-`uv run --locked hypragent verify --mark-synced` and commit the verified stamp.
-Preserve the referenced commit when merging.
+The model records a digest of each scheduler file it describes, and
+`make gate-full` fails when one changes. Compare the change with the model, update
+the model if needed, then copy the digest from the failure into `REVIEWED`.
 
 ## Measuring the cost of guidance
 

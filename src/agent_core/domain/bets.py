@@ -381,8 +381,8 @@ BETS = [
         "for the two callers. Those are deterministic and should fail in "
         "seconds on every commit.",
         buys=[
-            "The full gate needs no network and runs one pytest worker per "
-            "CPU core. It takes 27 seconds on a 32-core machine.",
+            "The tests need no network and run one pytest worker per "
+            "CPU core. The full gate takes about 30 seconds on 32 cores.",
             "Vitest executes Python, renders its real A2UI output in React "
             "and runs axe-core on the result.",
             "Import boundaries and a startup budget are checked like any other test.",

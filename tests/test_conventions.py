@@ -12,6 +12,10 @@ from agent_core.definitions import Group
 
 def test_protocol_lint_rejects_unsafe_examples() -> None:
     example = """
+from fastapi import FastAPI
+import uvicorn.config
+from agent_core.tools import _hidden
+
 @server.tool(tags={OPERATE})
 def edit(revision):
     return console.change(0,apply)
@@ -42,6 +46,31 @@ Group.model_construct(title="unchecked")
     assert "exactly once" in result.stderr
     assert result.stderr.count("UsageLimits") == 2
     assert "model_construct" in result.stderr
+    assert result.stderr.count("Only api.py") == 2
+    assert "private one" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("message", "complaint"),
+    [
+        ("feat(web): add a page\n\nWhy it helps.\n# git comment\n", ""),
+        ("fix!: drop a field\n", ""),
+        ("Add a page\n", "type(scope)"),
+        ("feat: add a page.\n", "type(scope)"),
+        ("wip: add a page\n", "type(scope)"),
+        (f"feat: {'a' * 100}\n", "100 characters"),
+        ("feat: add a page\nNo gap\n", "blank line"),
+    ],
+)
+def test_commit_messages(message: str, complaint: str, tmp_path: Path) -> None:
+    draft = tmp_path / "COMMIT_EDITMSG"
+    draft.write_text(message)
+    script = Path(__file__).resolve().parents[1] / "scripts" / "commit_message.py"
+    result = subprocess.run(
+        [sys.executable, str(script), str(draft)], text=True, capture_output=True
+    )
+    assert result.returncode == bool(complaint), result.stderr
+    assert complaint in result.stderr
 
 
 def test_pydantic_boundaries_use_v2_validation() -> None:

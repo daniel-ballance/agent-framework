@@ -1,7 +1,6 @@
 """Compare SQLite claims with a sequential model at every operation boundary."""
 
-# Synced-To: 37714095eb570d229632dd83e475b1e87df49e86
-
+import hashlib
 import sys
 from datetime import UTC, datetime, timedelta
 from itertools import permutations
@@ -12,6 +11,26 @@ from agent_core.automation_log import AutomationLog, Claim
 from agent_core.workspace import Store, Workspace
 
 TITLE = "Queued scenarios"
+ROOT = Path(__file__).resolve().parents[1]
+REVIEWED = {
+    "src/agent_core/automation_log.py": (
+        "48d3f18a4975dd7ad9613ece8ead0917bf611a20e4f4756d54d1c99057955fe5"
+    ),
+    "src/agent_core/automation_runs.py": (
+        "6230a364b81eb83ea5d3abb7b868cb0a8b8030b7dccc98d176b916976c57be2b"
+    ),
+}
+
+
+def check_reviewed() -> None:
+    """Stop when the scheduler changed after someone last compared it with the model."""
+    for name, reviewed in REVIEWED.items():
+        digest = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        if digest != reviewed:
+            sys.exit(
+                f"{name} changed. Compare it with the model in {Path(__file__).name}, "
+                f"then set its REVIEWED digest to {digest}"
+            )
 
 
 def switch(ws: Workspace) -> str:
@@ -61,6 +80,7 @@ def play(path: Path, actions: tuple[str, ...]) -> None:
 
 
 def main() -> None:
+    check_reviewed()
     with TemporaryDirectory() as directory:
         orders = list(permutations(("switch", "request", "A", "B", "finish")))
         for index, order in enumerate(orders, 1):
