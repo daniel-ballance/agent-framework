@@ -10,7 +10,7 @@ It is also meant to be cloned. The tour and practice data live in `src/agent_cor
 
 ## Try it locally
 
-CI uses Python 3.15, uv 0.11.17, Node.js 26.15.0 and pnpm 12.29.0. For the local practice assistant, run these commands from the repository root. No provider login is needed.
+CI uses Python 3.15, uv 0.13.15, Node.js 26.15.0 and pnpm 12.29.0. For the local practice assistant, run these commands from the repository root. No provider login is needed.
 
 ```sh
 make sync
