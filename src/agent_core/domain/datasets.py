@@ -58,7 +58,7 @@ EDITABLE: dict[str, Report] = {
         "Pydantic Evals|Queued",
         "EVAL-02|Python's A2UI output renders in React and passes axe|Vitest|Verified",
         "EVAL-03|A stale revision is refused and the caller recovers|Pytest|Verified",
-        "EVAL-04|Import boundaries hold and /health answers|Hypragent|Verified",
+        "EVAL-04|Importing the package stays light and /health answers|Pytest|Verified",
     ),
     "Sync & Polling Sandbox": report(
         "Polling sandbox",
@@ -231,7 +231,7 @@ REFERENCE: dict[str, Report] = {
         "Stateless Streamable HTTP with JSON responses",
         "/ag-ui|Pydantic AI's AG-UI adapter|Cursor model and usage limits|"
         "Server-sent events; 503 when no model is configured",
-        "/health|FastAPI|Response model|Readiness probe for the live gate",
+        "/health|FastAPI|Response model|Readiness probe, tested on a real server",
         "Workbench JSON|Pydantic models|extra='forbid', length limits|"
         "At most 10 pages of 12 blocks; unknown fields are refused",
         "Settings|pydantic-settings|AGENT_CORE_* environment only|"
@@ -283,8 +283,8 @@ REFERENCE: dict[str, Report] = {
         "Tool parity, revision conflicts, provider adapters|make test",
         "Across the wire|vitest, Testing Library, axe-core|"
         "Python output that React cannot render accessibly|make test",
-        "Architecture and live|Hypragent boundaries, import budget, /health|"
-        "FastAPI leaking out of api.py; a server that does not start|"
+        "Structure and models|Slop Guard, a scheduler model|"
+        "New long functions, copied blocks, skipped tests; double claims|"
         "make gate-full",
     ),
     "Project Map": report(

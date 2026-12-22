@@ -1,0 +1,32 @@
+[python]
+source_roots = ["src", "scripts", "verification"]
+test_roots = ["tests"]
+shim_paths = ["src/agent_core/_shims"]
+allowed_tool_configs = ["pyproject.toml", "slop-guard.toml", "waivers.toml"]
+max_file_loc = 350
+max_test_file_loc = 600
+max_function_loc = 60
+max_nesting_depth = 4
+max_public_methods = 12
+
+[ts]
+source_roots = ["agent-web/src"]
+test_roots = []
+shim_paths = ["agent-web/src/_shims"]
+react = true
+extra_allowed_tool_configs = [
+    "agent-web/package.json",
+    "agent-web/pnpm-lock.yaml",
+    "agent-web/tsconfig.json",
+    "agent-web/vite.config.ts",
+]
+max_file_loc = 350
+max_test_file_loc = 600
+max_function_loc = 60
+max_nesting_depth = 4
+max_public_methods = 12
+
+[[ts.layer_rules]]
+name = "lib-stays-framework-free"
+from = ["agent-web/src/lib"]
+forbid = ["react", "react-dom", "svelte"]

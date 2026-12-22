@@ -7,8 +7,9 @@ can be replaced and the console kept. Read this file first, then
 
 ## Rules
 
-- Treat `pyproject.toml` (and `agent-web/package.json`), `Makefile`, and `.vscode/` as the
-  source of truth for config, boundaries, and editor parity.
+- Treat `pyproject.toml`, `agent-web/package.json`, `slop-guard.toml` and `Makefile` as
+  the source of truth for config and boundaries. Update `.vscode/` when a formatter or
+  linter changes.
 - Exercise the requested behavior with a focused example or regression test.
 - Read [docs/protocols.md](docs/protocols.md) before changing protocol bindings,
   SDK usage, evaluations or instrumentation. Apply its review questions to each change.
@@ -16,12 +17,18 @@ can be replaced and the console kept. Read this file first, then
   schema or SDK. Add a failing example for the rule and include the test in
   `make check-protocols` and the normal test suites. Document local conventions
   separately from protocol requirements.
-- Prefer public APIs. Isolate dependency workarounds in `_shims/` with
-  `SHIM(package): reason` and `Remove when: package >= X.Y` comments.
+- Prefer public APIs. Isolate dependency workarounds in `_shims/`. Put
+  `SHIM(package): reason` and `Remove when: package >= X.Y` in the module docstring
+  or leading JSDoc.
 - Run `make check` during development and `make gate-full` before delivery.
   Report what the example demonstrated and any relevant coverage gaps.
+- Run `make guard` after structural edits. It fails on findings that are new since
+  `origin/main`: long files and functions, deep nesting, copied blocks, `Any`, raw
+  `useEffect`, skipped tests, and comments in `src/`, `scripts/`, `verification/` or
+  `agent-web/src/`. Put the reason in a name or docstring instead. Fix the code.
+  Never raise a limit, disable a rule or add a waiver without asking.
 - Use Conventional Commits. Run `make check-commits` once a base branch
-  exists. Activate local hooks with `make hooks`.
+  exists. Activate the local hook with `make hooks`.
 
 ## Web development
 
@@ -31,7 +38,8 @@ can be replaced and the console kept. Read this file first, then
 - Use [.agents/skills/chrome-extensions/SKILL.md](.agents/skills/chrome-extensions/SKILL.md)
   for Chrome extension work only.
 - Both skills come from [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance/tree/583b65a74d801452949eee62242c1e432b804b1e/skills).
-  Keep the project-local Claude links pointing at the same files.
+  Each `.claude/skills/*/SKILL.md` repeats the vendored name and description and points
+  to the vendored file. Update both together.
 
 ## Where things are
 

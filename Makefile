@@ -3,12 +3,12 @@ SHELL := /usr/bin/env bash
 
 UV ?= uv
 PNPM ?= pnpm
-HYPRAGENT := $(UV) run --locked hypragent
 CASE ?= workspace-navigation
 PYTEST_ARGS ?=
-COMMIT_BASE ?=
+COMMIT_BASE ?= origin/main
+GUARD_BASE ?= origin/main
 
-.PHONY: rehearse rehearse-ux rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check gate-full check-commits export-catalog check-protocols lint-protocols
+.PHONY: rehearse rehearse-ux rehearse-access evaluate-apps evaluate study study-report help sync api demo reset-demo web hooks fmt test check guard gate-full check-commits export-catalog check-protocols lint-protocols
 
 ##@ General
 help: ## Show available targets
@@ -34,8 +34,8 @@ reset-demo: ## Restore the four practice records, preserving history and saved v
 web: ## Run the local development UI
 	$(PNPM) --dir agent-web run dev --port 8888 --strictPort
 
-hooks: ## Sync and activate managed git hooks (.githooks/)
-	$(HYPRAGENT) hooks sync
+hooks: ## Activate the commit message hook in .githooks/
+	git config core.hooksPath .githooks
 
 export-catalog: ## Export the React catalog and Pydantic workbench schema
 	$(PNPM) --dir agent-web run export-catalog
@@ -125,12 +125,28 @@ check-protocols: lint-protocols ## Check wire contracts and SDK conventions with
 		tests/test_automations.py::test_a_run_reads_reports_into_a_conversation_and_changes_nothing \
 		tests/test_practice.py::test_pydantic_evals_reports_a_failing_incident_case
 
-check-commits: ## Validate commits since merge-base with target branch
-	$(HYPRAGENT) commits check --range $(if $(COMMIT_BASE),--base "$(COMMIT_BASE)")
+check-commits: ## Validate commit messages since COMMIT_BASE (default origin/main)
+	$(UV) run --locked python scripts/commit_message.py "$(COMMIT_BASE)..HEAD"
 
-check: lint-protocols ## Run full Stage 1 verification gate
-	$(HYPRAGENT) gate
+guard: ## Compare structure and test integrity with GUARD_BASE (default origin/main)
+	scripts/slop-guard.sh python check . --base "$(GUARD_BASE)"
+	scripts/slop-guard.sh ts check . --base "$(GUARD_BASE)"
 
-gate-full: lint-protocols ## Run full Stages 0-4 verification pipeline
-	mkdir -p .agent-core/evidence
-	$(HYPRAGENT) gate --full --report .agent-core/evidence/gate.json
+check: lint-protocols ## Run static checks, both test suites and the web build
+	$(UV) run --locked ruff format --check .
+	$(UV) run --locked ruff check .
+	$(UV) run --locked ty check
+	$(UV) run --locked deptry src
+	$(UV) run --locked vulture
+	$(UV) run --locked rumdl check .
+	$(UV) run --locked pytest
+	$(PNPM) --dir agent-web run fmt:check
+	$(PNPM) --dir agent-web run lint
+	$(PNPM) --dir agent-web run check
+	$(PNPM) --dir agent-web run deadcode
+	$(PNPM) --dir agent-web test
+	$(PNPM) --dir agent-web run build
+	git diff --check HEAD
+
+gate-full: check guard ## Run check, Slop Guard and the scheduler model
+	$(UV) run --locked python verification/claims.py
